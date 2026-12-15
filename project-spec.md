@@ -111,6 +111,10 @@ Tecnico e sobrio. Niente promesse non misurate. Sito, codice e README in inglese
 - **Licenze:** solo skill altrui open source. v1: solo permissive (MIT, Apache-2.0, BSD, CC-BY, CC0) con attribuzione; copyleft e share-alike (GPL, CC-BY-SA) dopo la v1. Niente licenza = niente inclusione.
 - **Sicurezza:** il contenuto è input non fidato per l'host; le skill solo testo sono quelle che girano ovunque senza attrito; script e `allowed-tools` richiedono approvazione dell'host.
 - **Embodied:** nessun formato nuovo: markdown + formati robotici esistenti come asset (es. ROS 2 action, BehaviorTree.CPP). Mai valori fissi prescrittivi; esempi reali solo con condizioni e fonte.
+- **Embodied dentro gli standard esistenti (deciso 2026-12-15):** nessuna estensione né standard nuovo in v1, solo i punti di estensione già previsti.
+  - *Agent Skills:* i dati embodied (es. `embodiment`, sensori e attuatori richiesti) vanno nel campo `metadata` del frontmatter; il contenuto in `references/embodied.md`.
+  - *SEP-2640:* la versione embodied è un'altra risorsa della stessa skill (`skill://.../references/embodied.md`); un eventuale campo per selezionarla è un'estensione con namespace nostro (es. `io.pluganything/embodied`), come le estensioni MCP prevedono.
+  - Proposta a monte (SEP o PR ad Agent Skills) solo dopo che la soluzione ha funzionato in pratica.
 - **Contributi:** sempre legati a una persona responsabile; niente agenti anonimi.
 - **Metodo:** niente codice prima della spec (CDP).
 
@@ -124,6 +128,7 @@ Tecnico e sobrio. Niente promesse non misurate. Sito, codice e README in inglese
 - **Chi scrive le skill da zero iniziali e con quali fonti** (oltre alle 2 dimostrative). Chi chiude: utente.
 - **Indicizzazione di server MCP di terzi** nell'hub: non decisa. Chi chiude: utente.
 - **Valori obiettivo delle metriche** e **valore della quota mensile** di test per contributore. Chi chiude: utente.
+- **Divergenza dagli standard:** i campi `metadata` embodied e l'estensione `io.pluganything/embodied` sono convenzioni nostre; se Agent Skills o SEP-2640 introducono un meccanismo diverso, le skill embodied vanno migrate. Chi chiude: monitoraggio degli standard + proposta a monte quando funziona.
 - **Formati robotici da supportare per primi** come asset: non scelti. Chi chiude: utente + esperto di robotica.
 
 ## 11. References & Source Materials
