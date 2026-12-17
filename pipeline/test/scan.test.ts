@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { hasScripts } from "../checks";
 import { reportLines } from "../report";
-import { interpret, scanArgs } from "../scan";
+import { interpret, mergeSarif, scanArgs } from "../scan";
 
 const finding = (rule_id: string, severity: string, title = "t", file_path: string | null = "SKILL.md") => ({ rule_id, severity, title, file_path });
 
@@ -77,5 +77,24 @@ describe("reportLines", () => {
     const lines = reportLines({ dir: "skills/a/b", errors: ["bad\n::error::x"], warnings: ["w"], notes: ["contains scripts: hosts will ask for approval"] });
     expect(lines).toEqual(["✗ skills/a/b", "  - bad ::error::x", "  ! w", "  · contains scripts: hosts will ask for approval"]);
     expect(reportLines({ dir: "d", errors: [], warnings: [], notes: [] })).toEqual(["✓ d"]);
+  });
+});
+
+describe("mergeSarif", () => {
+  const run = (rules: string[], results: string[]) => ({
+    tool: { driver: { name: "skill-scanner", rules: rules.map((id) => ({ id })) } },
+    results: results.map((ruleId, i) => ({ ruleId, ruleIndex: i, message: { text: ruleId } })),
+  });
+
+  it("merges every run into one, rules unique by id, without stale rule indexes", () => {
+    const merged = mergeSarif([{ version: "2.1.0", runs: [run(["A", "B"], ["A", "B"])] }, { version: "2.1.0", runs: [run(["B", "C"], ["C"])] }])!;
+    expect(merged.runs).toHaveLength(1);
+    expect(merged.runs[0]!.tool.driver.rules!.map((r) => r.id)).toEqual(["A", "B", "C"]);
+    expect(merged.runs[0]!.results.map((r) => r.ruleId)).toEqual(["A", "B", "C"]);
+    expect(merged.runs[0]!.results.every((r) => !("ruleIndex" in r))).toBe(true);
+  });
+
+  it("is null with nothing to merge", () => {
+    expect(mergeSarif([])).toBeNull();
   });
 });

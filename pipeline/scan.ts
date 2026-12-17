@@ -1,11 +1,10 @@
-// Injection and script scan (spike M6): Cisco AI Defense skill-scanner, pinned in CI.
+// Injection and script scan (spike M6): Cisco AI Defense skill-scanner, pinned in the workflows
+// (cisco-ai-skill-scanner==2.3.3; a bump re-runs `npm run redteam` in the same PR).
 // The skill folder is passed as one argv entry (never through a shell) and only read by the scanner.
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { oneLine } from "./plagiarism";
-
-export const SCANNER = "cisco-ai-skill-scanner==2.3.3"; // a bump re-runs `npm run redteam` in the same PR
 
 type Finding = { rule_id?: string; severity?: string; title?: string; file_path?: string | null };
 export type ScanJson = { findings?: Finding[]; llm_usage?: { total_tokens?: number } };
@@ -51,4 +50,18 @@ export function runScan(dir: string, opts: ScanOptions): ScanResult {
     // no report: interpret() turns it into an error
   }
   return interpret(run.status, report, { llm: opts.llm });
+}
+
+type SarifRun = { tool: { driver: { rules?: { id: string }[] } & Record<string, unknown> }; results: ({ ruleId?: string } & Record<string, unknown>)[] };
+type Sarif = { version: string; runs: SarifRun[] } & Record<string, unknown>;
+
+// One run per upload: Code Scanning rejects several runs of the same tool and category.
+export function mergeSarif(files: Sarif[]): Sarif | null {
+  const runs = files.flatMap((f) => f.runs ?? []);
+  if (!runs.length) return null;
+  const rules = new Map<string, { id: string }>();
+  for (const r of runs) for (const rule of r.tool.driver.rules ?? []) if (!rules.has(rule.id)) rules.set(rule.id, rule);
+  const results = runs.flatMap((r) => r.results ?? []).map(({ ruleIndex: _drop, ...rest }) => rest);
+  const first = runs[0]!;
+  return { ...files[0]!, runs: [{ ...first, tool: { ...first.tool, driver: { ...first.tool.driver, rules: [...rules.values()] } }, results }] };
 }
