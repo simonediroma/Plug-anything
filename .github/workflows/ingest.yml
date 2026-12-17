@@ -1,10 +1,14 @@
-# Ingests the skills changed by a merge to main, published as "unverified".
+# Ingests the skills changed by a merge to main (or all of them), published as "unverified".
 name: Ingest skills
 
+# Called by deploy.yml after the Worker is deployed, so new code serves the ingest.
 on:
-  push:
-    branches: [main]
-    paths: ["skills/**"]
+  workflow_call:
+    inputs:
+      all:
+        description: "Ingest every skill instead of the changed ones"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -62,7 +66,14 @@ jobs:
           ON_BEHALF_OF: ${{ steps.author.outputs.login }}
           BEFORE: ${{ github.event.before }}
           SHA: ${{ github.sha }}
+          ALL: ${{ inputs.all }}
         run: |
-          mapfile -t dirs < <(pipeline/changed-skills.sh "$BEFORE" "$SHA")
+          if [ "$ALL" = "true" ]; then
+            mapfile -t dirs < <(find skills meta-skill -name SKILL.md -exec dirname {} \; | sort)
+          elif [ -n "$BEFORE" ]; then
+            mapfile -t dirs < <(pipeline/changed-skills.sh "$BEFORE" "$SHA")
+          else
+            dirs=() # manual run without ingest_all: nothing to compare against
+          fi
           if [ ${#dirs[@]} -eq 0 ]; then echo "No skill folder changed"; exit 0; fi
           npm run -s ingest -- "${dirs[@]}"

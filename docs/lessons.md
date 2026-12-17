@@ -51,3 +51,9 @@ Consolidated patterns and errors to avoid. Seeded from the translator prototype 
 - **Cap checks need serial consumers:** `test-jobs` runs with `max_concurrency = 1`; parallel consumers could both pass the check. Over the cap, the job is re-sent with a delay (≤ 12 h, the Queues limit) until the month rolls over.
 - **Enqueue before recording:** ingest sends the job, then inserts the row (`INSERT OR IGNORE`, the consumer does the same), so a failed send is retried by the next ingest of that version.
 - **Tests never reach a provider:** `fakeAiAndVectorize` also stubs `TEST_JOBS.send` (a local queue would run the real consumer); LLM calls are faked by spying on `globalThis.fetch`.
+
+## From M12 (2026-12-17)
+
+- **Deploy from Actions, not from a proxied session:** `wrangler deploy` uploads static assets with a short-lived JWT in `Authorization`; a proxy that injects the account token into that header turns the upload into 401. API calls (resources, D1 migrations, `secret put`) work through it.
+- **`[secrets] required` blocks deploys:** wrangler refuses to deploy while any listed secret is missing, so every required secret must exist (or be synced in the same job) before the first deploy.
+- **GitHub secret names can't start with `GITHUB_`:** the OAuth app credentials are `OAUTH_GITHUB_CLIENT_*` on GitHub and synced to the Worker as `GITHUB_CLIENT_*`.

@@ -21,17 +21,19 @@
 - [x] M11 — Embodied layer: conventions + 2 demo skills (needs M2) — `prompts/M11_embodied.md`
 - [x] UI-1 — SSR site: catalog and skill pages — `prompts/UI-1_site_catalog.md`
 - [x] UI-2 — Docs pages, `llms.txt`, Markdown versions — `prompts/UI-2_site_docs_agent_ready.md`
-- [ ] M12 — Deploy — `prompts/M12_deploy.md`
+- [ ] M12 — Deploy — `prompts/M12_deploy.md` — infra + workflow merged; first deploy waits for GitHub secrets
 
 ---
 
 ## Current Session
 
 **Last session:** 2026-12-17
-**Branch:** `claude/plug-m11-embodied` (M11)
-**Current PR:** M11 (see PR list; open, not merged)
+**Branch:** `claude/plug-m12-deploy` (M12)
+**Current PR:** M12 deploy (see PR list)
 
 **Next session — start here:**
+M12: Cloudflare resources created (D1 `plug-anything` 8ab26cf4…, KV 7a87d6e5…, R2, queue `test-jobs`, Vectorize `skills-index` + metadata indexes), migrations 0001–0004 applied remotely, Worker-only secrets `KEY_ENCRYPTION_KEY`/`SESSION_SECRET` set. Deploy runs from `.github/workflows/deploy.yml` (proxied sessions can't upload assets). Owner: add GitHub secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `INGEST_TOKEN`, `OAUTH_GITHUB_CLIENT_ID`/`SECRET` (OAuth App callback `https://pluganything.com/auth/github/callback`), `APP_URL`; then Actions → Deploy → Run workflow with `ingest_all`. Then verify `/health` + `/mcp initialize`, mark M12 `[x]`.
+
 M11 (#19): owner reviewed both embodied demo skills (`reviewedBy: simonediroma`). Next: M12 deploy on `pluganything.com`.
 
 M11 decisions (to fold into "Decisions made" on merge):
@@ -113,6 +115,7 @@ M6 decisions (to fold into "Decisions made" on merge):
 - UI-2: Markdown twin at `<url>.md` for every HTML page (`/` → `/index.md`), advertised with `<link rel="alternate" type="text/markdown">`; twin routes precede the pages they mirror. Skill-derived text in twins and `llms.txt` goes through `mdText` (one line, Markdown/HTML syntax backslash-escaped)
 - UI-2: declared extensions live in `EXTENSIONS` (`worker/src/site/extensions.ts`, today `io.pluganything/embodied` and `io.pluganything/origin` from M4 #13); a test keeps `docs/site/extensions.md` in sync — M11 must take its ids from there
 - UI-2: `/llms.txt` links hub endpoint, docs twins and catalog twins (≤200 skills, verified first); cached like pages
+- M12: production on `pluganything.com` (custom domain, `workers_dev = false`); `APP_URL` passed with `--var` at deploy, localhost kept in `[vars]` for dev/tests; GitHub secrets are the source for `INGEST_TOKEN`, `ANTHROPIC_API_KEY`, `GITHUB_CLIENT_*` (synced each deploy); `KEY_ENCRYPTION_KEY`/`SESSION_SECRET` live only on the Worker; ingest runs as a reusable workflow after deploy (`needs: deploy`), `ingest_all` on manual runs
 - Ticket prefix `PLUG`, branches `claude/plug-m<N>-<slug>`; memory committed; no git hooks
 
 ---
