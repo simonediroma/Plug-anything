@@ -1,0 +1,8 @@
+{
+  "onBehalfOf": "simonediroma",
+  "createdByAgent": "claude-code",
+  "sources": [
+    "https://agentskills.io/specification",
+    "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/2640"
+  ]
+}
