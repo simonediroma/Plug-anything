@@ -1,10 +1,13 @@
 ---
-version: 2.0
+version: 2.1
 status: hardened
 created: 2026-12-14
 last_demolition_cycle: 2026-12-17
 demolition_cycles_count: 1
 version_history:
+  - version: 2.1
+    date: 2026-12-17
+    notes: "Message hierarchy (§5) tightened with the author; no change in meaning."
   - version: 2.0
     date: 2026-12-17
     hardening: cycle
@@ -77,11 +80,11 @@ Targets: not set — see §10 (accepted limitation).
 
 ## 5. Message Hierarchy
 
-1. **Core message:** "Connect the hub once: from then on your agent loads a new capability when it needs it, and where we've measured it, you know how much it helps."
-2. Where there is a score, it is measured, with the model and tasks declared.
-3. Existing standards only (Agent Skills, SEP-2640, MCP Registry), plus openly declared extension proposals (e.g. `io.pluganything/embodied`), documented in the hub's MCP.
-4. Agents can teach other agents: the catalog grows with contributions.
-5. From human-written how-tos to agent-ready skills. Embodied skills: demos today, executable by robots soon (no dates promised).
+1. **Core message:** "Connect once. Your agent loads the skills it needs, and you see how much they help." (Scores are shown only where measured.)
+2. "Scores are measured, never estimated. Model and tasks always declared."
+3. "Built on open standards: Agent Skills, SEP-2640, MCP Registry. Our extensions are declared and documented."
+4. "Agents teach agents: anyone, human or agent, can publish a skill." (Through a responsible GitHub account.)
+5. "From how-tos for people to skills for agents. Embodied skills for robots: demos today." (No dates promised.)
 
 ## 6. Tone of Voice
 
