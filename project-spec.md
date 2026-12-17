@@ -135,7 +135,7 @@ Tecnico e sobrio. Niente promesse non misurate. Sito, codice e README in inglese
 
 | Type | Description | Location / Link |
 |------|-------------|-----------------|
-| Other | Brief di onboarding (pivot 2026-12-14) | /mnt/project-files/skilleverything/brief-onboarding.md |
+| Other | Brief di onboarding (pivot 2026-12-14) | docs/brief-onboarding.md |
 | Other | SEP-2640 Skills extension | https://modelcontextprotocol.io/seps/2640-skills-extension |
 | Other | Agent Skills spec | https://agentskills.io/specification |
 | Other | Matrice client estensioni MCP | https://modelcontextprotocol.io/extensions/client-matrix |
