@@ -12,7 +12,7 @@ export default defineConfig(async () => {
               wrangler: { configPath: "./wrangler.toml" },
               // Vectorize and Workers AI exist only remotely: tests inject fakes instead.
               remoteBindings: false,
-              miniflare: { bindings: { TEST_MIGRATIONS: migrations, INGEST_TOKEN: "test-token" } },
+              miniflare: { bindings: { TEST_MIGRATIONS: migrations, INGEST_TOKEN: "test-token", ANTHROPIC_API_KEY: "sk-test-not-a-real-key" } },
             }),
           ],
           test: { name: "worker", include: ["worker/test/**/*.test.ts"], setupFiles: ["./worker/test/apply-migrations.ts"] },

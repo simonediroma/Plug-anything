@@ -38,3 +38,10 @@ Consolidated patterns and errors to avoid. Seeded from the translator prototype 
 - **One rule set for CI and ingest:** the pipeline imports `validateBundle` and `parseProvenance` from the Worker; never re-implement a check in two places.
 - **pr-checks runs PR code:** a PR can edit the pipeline it is checked by. Fine without secrets, but checks that must hold against a hostile PR (M6) run on `workflow_run` with base-branch code.
 - **Untrusted values in workflows go through `env:`,** never inline `${{ }}` in `run:` (script injection via PR titles, logins, paths).
+
+## From M7 (2026-12-17)
+
+- **Every LLM call is metered, failures included:** the runner wraps calls in one `ask` that adds `usage` cost even on refusals and errors; spend is the sum of `test_runs.cost_usd` by `finished_at` month, no separate counter.
+- **Cap checks need serial consumers:** `test-jobs` runs with `max_concurrency = 1`; parallel consumers could both pass the check. Over the cap, the job is re-sent with a delay (≤ 12 h, the Queues limit) until the month rolls over.
+- **Enqueue before recording:** ingest sends the job, then inserts the row (`INSERT OR IGNORE`, the consumer does the same), so a failed send is retried by the next ingest of that version.
+- **Tests never reach a provider:** `fakeAiAndVectorize` also stubs `TEST_JOBS.send` (a local queue would run the real consumer); LLM calls are faked by spying on `globalThis.fetch`.
