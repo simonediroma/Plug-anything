@@ -72,7 +72,7 @@ M2 decisions: entry built from the stored manifest + full frontmatter (`parseFro
 - UI-1: Routes: `GET /`, `/skills/:id+`, `/sitemap.xml`, `/robots.txt` in `worker/src/site/routes.ts`; MCP server URL built as `${APP_URL}/s/<id>/mcp` (no import from M2)
 - UI-2: docs pages are `docs/site/*.md`, bundled as Text modules via a `[[rules]]` block in `wrangler.toml` (owner-approved; works in wrangler and the vitest plugin); `{{APP_URL}}` is replaced at render. `renderMarkdown` (`worker/src/site/docs.ts`) handles only the docs subset, escapes all text, links only relative/http(s) — never for skill content
 - UI-2: Markdown twin at `<url>.md` for every HTML page (`/` → `/index.md`), advertised with `<link rel="alternate" type="text/markdown">`; twin routes precede the pages they mirror. Skill-derived text in twins and `llms.txt` goes through `mdText` (one line, Markdown/HTML syntax backslash-escaped)
-- UI-2: declared extensions live in `EXTENSIONS` (`worker/src/site/extensions.ts`, today `io.pluganything/embodied`); a test keeps `docs/site/extensions.md` in sync — M11 must take its ids from there
+- UI-2: declared extensions live in `EXTENSIONS` (`worker/src/site/extensions.ts`, today `io.pluganything/embodied` and `io.pluganything/origin` from M4 #13); a test keeps `docs/site/extensions.md` in sync — M11 must take its ids from there
 - UI-2: `/llms.txt` links hub endpoint, docs twins and catalog twins (≤200 skills, verified first); cached like pages
 - Ticket prefix `PLUG`, branches `claude/plug-m<N>-<slug>`; memory committed; no git hooks
 

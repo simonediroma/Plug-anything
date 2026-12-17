@@ -18,7 +18,7 @@ Only permissive licenses are accepted: `MIT`, `Apache-2.0`, `BSD-2-Clause`, `BSD
 
 After merge, a skill is tested with and without its content on a declared model and tasks; a measured score makes it **verified**. Only measured scores are shown.
 
-Tests we pay for run within a monthly budget. To get your skills tested on your own API key, sign in with GitHub and add it on the [contributor keys page](/contribute/keys): keys are stored encrypted and never shown again.
+Tests we pay for run within a monthly budget. Optionally, to get your skills tested on your own API key, sign in with GitHub on the [contributor keys page](/contribute/keys) and add it there: keys are stored encrypted and never shown again. You don't need a key to contribute.
 
 ## Publish to the MCP Registry
 
