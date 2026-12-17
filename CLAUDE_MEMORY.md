@@ -7,6 +7,7 @@
 ## Macro Status
 
 - [x] M0 — Scaffold: Worker TS, router, errors, Vitest, `/health` — `prompts/M0_scaffold.md`
+- [x] M0.1 — Prep for parallel sessions: router path params, per-module route files, assets binding — no prompt (owner-approved prep, 2026-12-17)
 - [x] M1 — Catalog ingest: skill folders → D1 + R2, manifest — `prompts/M1_catalog_ingest.md`
 - [ ] M2 — SEP-2640 server per skill — `prompts/M2_skill_servers.md`
 - [x] M3 — Hub `search` / `fetch` — `prompts/M3_hub_search_fetch.md`
@@ -27,11 +28,16 @@
 ## Current Session
 
 **Last session:** 2026-12-17
-**Branch:** `claude/plug-m5-pr-pipeline`
-**Current PR:** https://github.com/simonediroma/Plug-anything/pull/8
+**Branch:** `claude/plug-m0-1-routing`
+**Current PR:** see M0.1 PR (M5 #8 already merged)
 
 **Next session — start here:**
-M3 merged (#7); M5 done (PR #8, `main` merged in, conflicts resolved). Next: UI-1 (`prompts/UI-1_site_catalog.md`) on a new branch `claude/plug-ui-1-site-catalog` from `main` once M5 merges. Order: UI-1 → M2 → M4 → M9 → M10 → M11 → UI-2 → M7 → M8 → M6 → M12.
+M0.1 removes the shared hotspots (router.ts, index.ts routes, assets in wrangler.toml). Once it merges, run up to 3 parallel sessions, each on its own branch from `main`, in waves:
+- Wave 1: M2 · UI-1 · M7
+- Wave 2: M4 (needs M2) · UI-2 (needs UI-1) · M8 (needs M7)
+- Wave 3: M9 · M10 · M6 (needs M7)
+- Wave 4: M11 (after M6: both touch `pipeline/`), then M12 alone
+Routes go in the module's own `routes.ts` (`skills/`, `site/`, `keys/`, `hub/registry/`), not in `index.ts`. M7 is the only Wave 1 session that edits `index.ts` (queue handler) and `wrangler.toml` (queue, vars).
 
 ---
 
@@ -58,6 +64,7 @@ M3 merged (#7); M5 done (PR #8, `main` merged in, conflicts resolved). Next: UI-
 - M5: `on_behalf_of` — pr-checks fails if `onBehalfOf` ≠ PR author; ingest.yml overrides it with the merged PR's author (`ON_BEHALF_OF`, fallback `github.actor`). Re-ingesting identical content keeps the old provenance (no-op)
 - M5: conversions read `LICENSE`/`LICENSE.md`/`LICENSE.txt` from raw.githubusercontent.com at `origin.commit` and detect the SPDX id by text (allowlisted licenses only)
 - M5: pipeline runs in Node via `tsx` (vitest project `pipeline`, `pipeline/tsconfig.json`); `skills-ref==0.1.1` (`agentskills validate`) in pr-checks; ingest.yml skips with a notice until `APP_URL`/`INGEST_TOKEN` secrets exist (M12)
+- M0.1: router paths support `:name` (one segment) and `:name+` (one or more, for skill ids with `/`); params URL-decoded and passed as the handler's 3rd arg; malformed encoding → 400 `invalid_request`. Each module exports `routes` from its own `routes.ts`, spread in `index.ts`. `[assets]` dir `site/assets`, binding `ASSETS`
 - Ticket prefix `PLUG`, branches `claude/plug-m<N>-<slug>`; memory committed; no git hooks
 
 ---
