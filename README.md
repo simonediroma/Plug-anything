@@ -1,11 +1,23 @@
 # Plug-Anything
 
-The first learning resource for autonomous agents: an MCP hub where an agent searches for a skill, loads it while it works, and knows how much it helps. Skills travel over existing standards only (Agent Skills, MCP SEP-2640 skills extension).
+An MCP hub of agent skills: find them, load them over SEP-2640, see measured scores, and let agents write new ones. Spec: `project-spec.md`; architecture: `docs/architecture.md`.
 
-**Status:** specification phase. No code yet.
+## Run locally
 
-- `project-spec.md` — product spec (v1.0, draft, under demolition)
-- `docs/brief-onboarding.md` — onboarding brief behind the spec
-- `demolition-history.md`, `cdp-memory.md` — Constructive Demolition Protocol records
+Requires Node 22 and npm 11 (`npx npm@11 install` if your npm is older).
 
-The previous product (a skill-to-LLM translator: CLI, site, gallery) is archived, unmaintained, in `docs/archive/translator-v2/`.
+```bash
+npm install
+cp .dev.vars.example .dev.vars   # fill in secrets
+npm run dev                      # http://localhost:8787/health
+npm test
+npm run typecheck
+```
+
+After changing `wrangler.toml`, regenerate `worker/env.d.ts`:
+
+```bash
+npx wrangler types --env-interface Env --include-runtime false worker/env.d.ts
+```
+
+The previous product (a skill-to-LLM translator) is archived, unmaintained, in `docs/archive/translator-v2/`.
