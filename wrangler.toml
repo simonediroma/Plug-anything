@@ -17,3 +17,13 @@ migrations_dir = "migrations"
 [[r2_buckets]]
 binding = "SKILL_FILES"
 bucket_name = "plug-anything-skill-files"
+
+[[kv_namespaces]]
+binding = "CACHE"
+
+[[vectorize]]
+binding = "VECTORIZE"
+index_name = "skills-index"
+
+[ai]
+binding = "AI"

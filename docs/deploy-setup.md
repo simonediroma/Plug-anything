@@ -19,7 +19,7 @@
 
 ## Setup steps
 
-1. Create resources: `npx wrangler d1 create plug-anything`, `npx wrangler r2 bucket create plug-anything-skills`, `npx wrangler kv namespace create CACHE`, `npx wrangler queues create test-jobs`, `npx wrangler vectorize create skills-index --dimensions=768 --metric=cosine`
+1. Create resources: `npx wrangler d1 create plug-anything`, `npx wrangler r2 bucket create plug-anything-skills`, `npx wrangler kv namespace create CACHE`, `npx wrangler queues create test-jobs`, `npx wrangler vectorize create skills-index --dimensions=768 --metric=cosine`, then its filter indexes (M3 `search` filters return nothing without them, and they apply only to vectors upserted afterwards): `npx wrangler vectorize create-metadata-index skills-index --property-name=hasEmbodied --type=boolean`, `npx wrangler vectorize create-metadata-index skills-index --property-name=license --type=string`
 2. Paste the returned ids into `wrangler.toml`
 3. Apply migrations: `npx wrangler d1 migrations apply DB --remote`
 4. Set secrets: `npx wrangler secret put INGEST_TOKEN`, `KEY_ENCRYPTION_KEY`, and the LLM keys chosen in spike M7

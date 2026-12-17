@@ -2,6 +2,7 @@ import { env, exports } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { parseSkillMd } from "../src/catalog/frontmatter";
 import { getSkill, getVersionFiles } from "../src/catalog/store";
+import { fakeAiAndVectorize } from "./fakes";
 
 type File = { path: string; content: string | Uint8Array };
 
@@ -57,6 +58,7 @@ describe("parseSkillMd", () => {
 
 describe("POST /admin/ingest", () => {
   beforeEach(async () => {
+    fakeAiAndVectorize();
     await env.DB.batch([env.DB.prepare("DELETE FROM skill_files"), env.DB.prepare("DELETE FROM skill_versions"), env.DB.prepare("DELETE FROM skills")]);
     const { objects } = await env.SKILL_FILES.list();
     if (objects.length) await env.SKILL_FILES.delete(objects.map((o) => o.key));

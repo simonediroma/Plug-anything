@@ -9,7 +9,7 @@
 - [x] M0 — Scaffold: Worker TS, router, errors, Vitest, `/health` — `prompts/M0_scaffold.md`
 - [x] M1 — Catalog ingest: skill folders → D1 + R2, manifest — `prompts/M1_catalog_ingest.md`
 - [ ] M2 — SEP-2640 server per skill — `prompts/M2_skill_servers.md`
-- [ ] M3 — Hub `search` / `fetch` — `prompts/M3_hub_search_fetch.md`
+- [x] M3 — Hub `search` / `fetch` — `prompts/M3_hub_search_fetch.md`
 - [ ] M4 — Hub proxy of the found skill + install link (needs M2) — `prompts/M4_hub_proxy.md`
 - [x] M5 — PR pipeline: format, limits, license, provenance → "unverified" — `prompts/M5_pr_pipeline.md`
 - [ ] M6 — Plagiarism check + injection/script scan — `prompts/M6_scan_plagiarism.md`
@@ -28,10 +28,10 @@
 
 **Last session:** 2026-12-17
 **Branch:** `claude/plug-m5-pr-pipeline`
-**Current PR:** https://github.com/simonediroma/Plug-anything/pull/8 (M3: https://github.com/simonediroma/Plug-anything/pull/7)
+**Current PR:** https://github.com/simonediroma/Plug-anything/pull/8
 
 **Next session — start here:**
-M5 done (pending PR merge); M3 also pending (PR #7, branch `claude/plug-m3-hub-search-fetch`). Both branch from `main` after M1 and both touch `worker/src/catalog/store.ts`: whichever merges second must merge `main` in and update M3's `worker/test/search.test.ts` (`ingestSkill` now takes a third `provenance` argument). Next: UI-1 (`prompts/UI-1_site_catalog.md`) on a new branch `claude/plug-ui-1-site-catalog` from `main` once M3 and M5 merge. Order: UI-1 → M2 → M4 → M9 → M10 → M11 → UI-2 → M7 → M8 → M6 → M12.
+M3 merged (#7); M5 done (PR #8, `main` merged in, conflicts resolved). Next: UI-1 (`prompts/UI-1_site_catalog.md`) on a new branch `claude/plug-ui-1-site-catalog` from `main` once M5 merges. Order: UI-1 → M2 → M4 → M9 → M10 → M11 → UI-2 → M7 → M8 → M6 → M12.
 
 ---
 
@@ -49,6 +49,10 @@ M5 done (pending PR merge); M3 also pending (PR #7, branch `claude/plug-m3-hub-s
 - M1: identical content under a different skill id → 400 `duplicate_content` (version digest is the PK)
 - M1: frontmatter parsed with `yaml` 2.9.1; skill id = folder path below its root (`skills/`, `meta-skill/`); ingest script sends every file in the folder (M5 decides on `PROVENANCE.json`)
 - M1: `INGEST_TOKEN` declared via `[secrets] required` in wrangler.toml so `wrangler types` types it; tests reset D1/R2 in `beforeEach` (storage is shared across tests in a file)
+- M3: hub `/mcp` uses the low-level `Server` (not `McpServer.registerTool`) so `search`/`fetch` argument errors and unknown ids are JSON-RPC `-32602`, not `isError` results
+- M3: search re-reads D1 for the Vectorize matches (topK 20): D1 decides filters, status and ranking (verified first, then similarity); index metadata is only a pre-filter. Ingest embeds before any write, upserts after D1; M7 must also refresh the vector's `status` metadata (not used for ranking)
+- M3: budget = (JSON results block + warning blocks) chars / 4; whole results dropped from the tail with a warning; query >500 chars truncated with a warning; `maxTokenBudget` integer ≥ 100; `/mcp` body ≤ 64 KiB; rate limit 60/min/IP fixed window in KV
+- M3: tests run with `remoteBindings: false` and spy on Workers AI / Vectorize (`worker/test/fakes.ts`); deploy needs Vectorize metadata indexes `hasEmbodied` (boolean) and `license` (string) — in `docs/deploy-setup.md`
 - M5: `PROVENANCE.json` is not a skill file: excluded from the bundle, manifest and limits; sent to `/admin/ingest` as `provenance` and stored on `skills` (migration 0002). `parseProvenance` (`worker/src/catalog/provenance.ts`) is shared by the pipeline and the endpoint; unknown fields are rejected
 - M5: license allowlist is enforced in `validateBundle` (shared by pipeline and ingest): a skill without an allowed `license` is never ingested
 - M5: `on_behalf_of` — pr-checks fails if `onBehalfOf` ≠ PR author; ingest.yml overrides it with the merged PR's author (`ON_BEHALF_OF`, fallback `github.actor`). Re-ingesting identical content keeps the old provenance (no-op)
