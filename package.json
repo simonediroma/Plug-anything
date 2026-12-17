@@ -6,8 +6,8 @@
   "scripts": {
     "dev": "wrangler dev",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p scripts",
-    "pipeline": "echo \"pipeline: not implemented yet (M5)\" && exit 1",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p scripts && tsc --noEmit -p pipeline",
+    "pipeline": "tsx pipeline/cli.ts",
     "ingest": "node scripts/ingest.ts"
   },
   "devDependencies": {

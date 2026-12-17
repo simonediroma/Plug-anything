@@ -1,0 +1,82 @@
+// PR checks for one skill folder. Skill files are only read, never executed.
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, sep } from "node:path";
+import { parseProvenance } from "../worker/src/catalog/provenance";
+import { validateBundle } from "../worker/src/catalog/store";
+
+export type CheckOptions = { author?: string; fetch?: typeof fetch };
+
+const LICENSE_FILES = ["LICENSE", "LICENSE.md", "LICENSE.txt"];
+
+// skills/cooking/fry-an-egg → cooking/fry-an-egg
+export function skillIdOf(dir: string): string {
+  const parts = dir.split(/[\\/]/).filter(Boolean);
+  return parts.slice(parts.lastIndexOf("skills") + 1).join("/");
+}
+
+function readFolder(dir: string): { path: string; bytes: Uint8Array }[] {
+  return readdirSync(dir, { recursive: true, encoding: "utf8" })
+    .filter((p) => statSync(join(dir, p)).isFile())
+    .map((p) => ({ path: p.split(sep).join("/"), bytes: readFileSync(join(dir, p)) }));
+}
+
+// SPDX id from the text of a LICENSE file, for the allowlisted licenses only.
+export function detectLicense(text: string): string | null {
+  const t = text.replace(/\s+/g, " ");
+  if (/Apache License,? Version 2\.0/i.test(t)) return "Apache-2.0";
+  if (/Permission is hereby granted, free of charge/i.test(t)) return "MIT";
+  if (/CC0 1\.0 Universal/i.test(t)) return "CC0-1.0";
+  if (/Attribution 4\.0 International/i.test(t)) return "CC-BY-4.0";
+  if (/Redistribution and use in source and binary forms/i.test(t)) return /Neither the name/i.test(t) ? "BSD-3-Clause" : "BSD-2-Clause";
+  return null;
+}
+
+async function originLicense(repo: string, commit: string, fetchFn: typeof fetch): Promise<string | undefined> {
+  for (const name of LICENSE_FILES) {
+    const res = await fetchFn(`https://raw.githubusercontent.com/${repo}/${commit}/${name}`);
+    if (res.ok) return res.text();
+  }
+  return undefined;
+}
+
+// Returns readable reasons; empty means the skill passes.
+export async function checkSkill(dir: string, opts: CheckOptions = {}): Promise<string[]> {
+  const errors: string[] = [];
+  const all = readFolder(dir);
+  const files = all.filter((f) => f.path !== "PROVENANCE.json");
+
+  let license: string | null = null;
+  try {
+    license = validateBundle({ id: skillIdOf(dir), files }).license;
+  } catch (err) {
+    errors.push(err instanceof Error ? err.message : String(err));
+  }
+
+  const provFile = all.find((f) => f.path === "PROVENANCE.json");
+  if (!provFile) return [...errors, "PROVENANCE.json is missing"];
+  let raw: unknown;
+  try {
+    raw = JSON.parse(new TextDecoder().decode(provFile.bytes));
+  } catch {
+    return [...errors, "PROVENANCE.json is not valid JSON"];
+  }
+  let provenance;
+  try {
+    provenance = parseProvenance(raw);
+  } catch (err) {
+    return [...errors, err instanceof Error ? err.message : String(err)];
+  }
+
+  if (opts.author && provenance.onBehalfOf !== opts.author) {
+    errors.push(`PROVENANCE.json: onBehalfOf "${provenance.onBehalfOf}" must be the PR author "${opts.author}"`);
+  }
+  if (provenance.origin && license) {
+    const { repo, commit } = provenance.origin;
+    const text = await originLicense(repo, commit, opts.fetch ?? fetch);
+    const spdx = text === undefined ? undefined : detectLicense(text);
+    if (text === undefined) errors.push(`origin ${repo}@${commit}: no LICENSE file found`);
+    else if (spdx === null) errors.push(`origin ${repo}@${commit}: LICENSE not recognized as an allowed license`);
+    else if (spdx !== license) errors.push(`origin ${repo} is licensed ${spdx}, but SKILL.md says ${license}`);
+  }
+  return errors;
+}
