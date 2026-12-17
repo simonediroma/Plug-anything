@@ -28,7 +28,7 @@
 
 **Last session:** 2026-12-17
 **Branch:** `claude/plug-m1-catalog-ingest`
-**Current PR:** — (M1 branch pushed, PR not opened yet; M0 merged as #5)
+**Current PR:** https://github.com/simonediroma/Plug-anything/pull/6
 
 **Next session — start here:**
 M1 done (pending PR merge). Next: M3 (`prompts/M3_hub_search_fetch.md`) on a new branch `claude/plug-m3-hub-search-fetch` from `main` once M1 merges. Order: M3 → M5 → UI-1 → M2 → M4 → M9 → M10 → M11 → UI-2 → M7 → M8 → M6 → M12.
