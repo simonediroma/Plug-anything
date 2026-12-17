@@ -7,6 +7,8 @@ export default defineConfig(async () => {
     plugins: [
       cloudflareTest({
         wrangler: { configPath: "./wrangler.toml" },
+        // Vectorize and Workers AI exist only remotely: tests inject fakes instead.
+        remoteBindings: false,
         miniflare: { bindings: { TEST_MIGRATIONS: migrations, INGEST_TOKEN: "test-token" } },
       }),
     ],
