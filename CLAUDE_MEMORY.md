@@ -19,7 +19,7 @@
 - [ ] M9 — Registry and discovery (needs M2) — `prompts/M9_registry_discovery.md`
 - [ ] M10 — Meta-skill "create a skill" (needs M2) — `prompts/M10_meta_skill.md`
 - [ ] M11 — Embodied layer: conventions + 2 demo skills (needs M2) — `prompts/M11_embodied.md`
-- [ ] UI-1 — SSR site: catalog and skill pages — `prompts/UI-1_site_catalog.md`
+- [x] UI-1 — SSR site: catalog and skill pages — `prompts/UI-1_site_catalog.md`
 - [ ] UI-2 — Docs pages, `llms.txt`, Markdown versions — `prompts/UI-2_site_docs_agent_ready.md`
 - [ ] M12 — Deploy — `prompts/M12_deploy.md`
 
@@ -28,16 +28,22 @@
 ## Current Session
 
 **Last session:** 2026-12-17
-**Branch:** `claude/plug-m0-1-routing`
-**Current PR:** see M0.1 PR (M5 #8 already merged)
+**Branch:** `claude/plug-ui-1-site-catalog`
+**Current PR:** UI-1 PR (Wave 1, parallel with M2 and M7)
 
 **Next session — start here:**
-M0.1 removes the shared hotspots (router.ts, index.ts routes, assets in wrangler.toml). Once it merges, run up to 3 parallel sessions, each on its own branch from `main`, in waves:
-- Wave 1: M2 · UI-1 · M7
+Wave 1 in progress (M2 · UI-1 · M7); UI-1 done, PR open. Remaining waves, each session on its own branch from `main`:
 - Wave 2: M4 (needs M2) · UI-2 (needs UI-1) · M8 (needs M7)
 - Wave 3: M9 · M10 · M6 (needs M7)
 - Wave 4: M11 (after M6: both touch `pipeline/`), then M12 alone
-Routes go in the module's own `routes.ts` (`skills/`, `site/`, `keys/`, `hub/registry/`), not in `index.ts`. M7 is the only Wave 1 session that edits `index.ts` (queue handler) and `wrangler.toml` (queue, vars).
+Routes go in the module's own `routes.ts`, not in `index.ts`. UI-2: add docs routes to `worker/src/site/routes.ts`, reuse `html`/`htmlPage`/`cachedPage`/`seoHead` from `worker/src/site/`.
+
+UI-1 decisions (to fold into "Decisions made" on merge):
+- Site pages render through `html` tagged template (`worker/src/site/html.ts`): every interpolation escaped unless `SafeHtml`; JSON-LD escapes `<` as `\u003c`. CSP `default-src 'none'`, only same-origin CSS/JS
+- Edge cache (`caches.default`) keyed by catalog version `count(*):max(updated_at)` of `skills` → any ingest purges every page; `s-maxage=300` caps staleness. **M7: bump `skills.updated_at` when setting status/scores**, or pages stay stale up to 5 min. Cache API is a no-op on `workers.dev`: real edge caching needs a custom domain (M12)
+- `/?q=` reuses the hub's `searchSkills` (same ranking), then reads D1 rows in that order; rate limited 30/min/IP in KV only on cache misses; search pages are `noindex`, canonical `/`
+- Errors (unknown skill 404, 429) stay JSON from the central router (architectural constraint), not HTML pages
+- Routes: `GET /`, `/skills/:id+`, `/sitemap.xml`, `/robots.txt` in `worker/src/site/routes.ts`; MCP server URL built as `${APP_URL}/s/<id>/mcp` (no import from M2)
 
 ---
 
