@@ -1,9 +1,12 @@
 import { getSkill, getVersionFiles } from "../catalog/store";
-import { callLlm, LlmError } from "../lib/llm";
+import { contributorCredential } from "../keys/store";
+import { callLlm, LlmError, type Credential } from "../lib/llm";
 import { deferDelaySeconds, estimateCost, monthlyCap, spentThisMonth } from "./budget";
 import { generatePlan, planFromEvals, TASKS, type Ask } from "./plan";
 import { runTest } from "./run";
 
+// keyMode is the mode requested at enqueue; the consumer picks the key at run time (a contributor key may be added or
+// deleted meanwhile) and records the mode actually used on test_runs. Keys are never in queue messages.
 export type TestJob = { runId: string; skillId: string; versionDigest: string; keyMode: "project" };
 type JobMessage = Pick<Message<TestJob>, "body" | "attempts" | "ack" | "retry">;
 
@@ -52,29 +55,38 @@ async function refreshIndex(env: Env, skillId: string) {
 export async function handleTestJob(env: Env, msg: JobMessage): Promise<void> {
   const job = msg.body;
   await insertRun(env, job);
-  const run = await env.DB.prepare("SELECT status FROM test_runs WHERE id = ?").bind(job.runId).first<{ status: string }>();
+  const run = await env.DB.prepare("SELECT status, key_mode, cost_usd FROM test_runs WHERE id = ?")
+    .bind(job.runId)
+    .first<{ status: string; key_mode: "project" | "byok"; cost_usd: number }>();
   if (run?.status === "done" || run?.status === "failed") return msg.ack(); // redelivery
 
   const skill = await getSkill(env, job.skillId);
   const skillMd = skill?.current_version === job.versionDigest ? await readFile(env, job.versionDigest, "SKILL.md") : null;
-  const model = env.TEST_MODEL;
+  // BYOK (M8): the key of the contributor the skill was submitted on behalf of; their runs are outside our monthly cap.
+  // A retry that already spent on the project key stays on it: switching modes would move that spend out of the cap.
+  const pinnedProject = run?.key_mode === "project" && (run.cost_usd ?? 0) > 0;
+  const byok = skill && skillMd !== null && !pinnedProject ? await contributorCredential(env, skill.on_behalf_of) : null;
+  const cred: Credential = byok ?? { provider: "anthropic", apiKey: env.ANTHROPIC_API_KEY };
+  const model = byok?.model ?? env.TEST_MODEL;
   const now = new Date();
   // Superseded version, or a test that could never fit under the cap.
-  if (skillMd === null || estimateCost(model, skillMd.length, TASKS) > monthlyCap(env)) {
+  if (skillMd === null || (!byok && estimateCost(model, skillMd.length, TASKS) > monthlyCap(env))) {
     await env.DB.prepare("UPDATE test_runs SET status = 'failed', finished_at = ? WHERE id = ?").bind(now.toISOString(), job.runId).run();
     return msg.ack();
   }
-  if ((await spentThisMonth(env, now)) + estimateCost(model, skillMd.length, TASKS) > monthlyCap(env)) {
+  if (!byok && (await spentThisMonth(env, now)) + estimateCost(model, skillMd.length, TASKS) > monthlyCap(env)) {
     await setStatus(env, job.runId, "deferred_cap");
     await env.TEST_JOBS.send(job, { delaySeconds: deferDelaySeconds(now) });
     return msg.ack();
   }
 
-  await setStatus(env, job.runId, "running");
+  await env.DB.prepare("UPDATE test_runs SET status = 'running', key_mode = ?, model = ? WHERE id = ?")
+    .bind(byok ? "byok" : "project", model, job.runId)
+    .run();
   let spent = 0;
   const ask: Ask = async (req) => {
     try {
-      const res = await callLlm(env.ANTHROPIC_API_KEY, { ...req, model });
+      const res = await callLlm(cred, { ...req, model });
       spent += res.costUsd;
       return res.text;
     } catch (e) {

@@ -1,4 +1,5 @@
 import type { SkillRow } from "../catalog/store";
+import { installHint, serverUrl } from "../skills/proxy";
 
 export const EMBEDDING_MODEL = "@cf/baai/bge-base-en-v1.5";
 export const MAX_QUERY_CHARS = 500;
@@ -10,7 +11,7 @@ export type SearchArgs = {
   context?: { agentType?: "software" | "robot"; license?: string };
   maxTokenBudget?: number;
 };
-export type SearchHit = { id: string; title: string; url: string; text: string };
+export type SearchHit = { id: string; title: string; url: string; text: string; installUrl: string; installHint: string };
 export type SearchResponse = { results: SearchHit[]; warnings: string[] };
 
 export async function embed(env: Env, text: string): Promise<number[]> {
@@ -23,7 +24,7 @@ export function skillUri(id: string): string {
 }
 
 function describe(env: Env, row: SkillRow): string {
-  const lines = [row.description, `skillUri: ${skillUri(row.id)}`, `serverUrl: ${env.APP_URL}/s/${row.id}/mcp`, `status: ${row.status}`];
+  const lines = [row.description, `skillUri: ${skillUri(row.id)}`, `serverUrl: ${serverUrl(env, row.id)}`, `status: ${row.status}`];
   // Only measured scores, always with model and task count.
   if (row.score_with !== null && row.score_without !== null && row.score_model && row.score_tasks) {
     lines.push(`score: ${row.score_with} with / ${row.score_without} without (model ${row.score_model}, ${row.score_tasks} tasks)`);
@@ -75,7 +76,10 @@ export async function searchSkills(env: Env, args: SearchArgs): Promise<SearchRe
     .filter((r) => (!robot || r.has_embodied === 1) && (!license || r.license === license))
     // Verified before unverified, then similarity: never similarity alone (search poisoning).
     .sort((a, b) => Number(b.status === "verified") - Number(a.status === "verified") || similarity.get(b.id)! - similarity.get(a.id)!)
-    .map((r) => ({ id: r.id, title: r.name, url: `${env.APP_URL}/skills/${r.id}`, text: describe(env, r) }));
+    .map((r) => {
+      const installUrl = serverUrl(env, r.id);
+      return { id: r.id, title: r.name, url: `${env.APP_URL}/skills/${r.id}`, text: describe(env, r), installUrl, installHint: installHint(installUrl) };
+    });
 
   return fitBudget(hits, warnings, args.maxTokenBudget ?? DEFAULT_TOKEN_BUDGET);
 }

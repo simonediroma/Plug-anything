@@ -11,11 +11,11 @@
 - [x] M1 — Catalog ingest: skill folders → D1 + R2, manifest — `prompts/M1_catalog_ingest.md`
 - [ ] M2 — SEP-2640 server per skill — `prompts/M2_skill_servers.md` — implemented in PR #12; only the conformance run is pending
 - [x] M3 — Hub `search` / `fetch` — `prompts/M3_hub_search_fetch.md`
-- [ ] M4 — Hub proxy of the found skill + install link (needs M2) — `prompts/M4_hub_proxy.md`
+- [x] M4 — Hub proxy of the found skill + install link (needs M2) — `prompts/M4_hub_proxy.md`
 - [x] M5 — PR pipeline: format, limits, license, provenance → "unverified" — `prompts/M5_pr_pipeline.md`
 - [ ] M6 — Plagiarism check + injection/script scan — `prompts/M6_scan_plagiarism.md`
 - [x] M7 — Measured tests → "verified" — `prompts/M7_measured_tests.md`
-- [ ] M8 — Contributor BYOK keys (Sign in with GitHub) — `prompts/M8_contributor_keys.md`
+- [x] M8 — Contributor BYOK keys (Sign in with GitHub) — `prompts/M8_contributor_keys.md`
 - [ ] M9 — Registry and discovery (needs M2) — `prompts/M9_registry_discovery.md`
 - [ ] M10 — Meta-skill "create a skill" (needs M2) — `prompts/M10_meta_skill.md`
 - [ ] M11 — Embodied layer: conventions + 2 demo skills (needs M2) — `prompts/M11_embodied.md`
@@ -28,14 +28,28 @@
 ## Current Session
 
 **Last session:** 2026-12-17
-**Branch:** `claude/plug-ui-2-site-docs` (UI-2, Wave 2; M4 and M8 on their own branches)
-**Current PR:** #15 (UI-2, open) — Wave 1 merged: M7 #10, UI-1 #11, M2 #12
+**Branch:** `main` (Wave 2 merged)
+**Current PR:** Wave 2 merged — M4 #13, M8 #14, UI-2 #15
 
 **Next session — start here:**
 M2: run `npm run conformance` once (official runner `@modelcontextprotocol/conformance@0.2.0-alpha.12`, skills scenarios against `wrangler dev --local`; see `docs/conformance.md`). In the M2 session the run was blocked, so this criterion is not verified yet. If it passes, mark M2 `[x]`; if a scenario fails, fix it in `worker/src/skills/source.ts`/`server.ts`.
 Wave 1 = M2 · UI-1 · M7. Then Wave 2: M4 (needs M2) · UI-2 (needs UI-1) · M8 (needs M7) — each on its own branch from `main`; then Wave 3: M9 · M10 · M6; Wave 4: M11, then M12 alone. Routes go in the module's own `routes.ts`, not in `index.ts`. UI-2 done (PR pending merge): new docs pages are a `docs/site/<slug>.md` + an entry in `DOCS` (`worker/src/site/docs.ts`); M11 adds its extension docs to `docs/site/extensions.md` and takes ids from `EXTENSIONS`.
 M4/M9 reuse `skillSource(env, id)` from `worker/src/skills/source.ts` (returns `null` for an unknown or invalid id).
 M8 notes from M7: `TestJob.keyMode` and `test_runs.key_mode` already accept `byok`; `lib/llm.ts` prices only `claude-haiku-5-5` (a model without a price cannot be tested) — BYOK models need prices and provider calls there. M7 decisions are in the PR description (`finished_at` column added; known gap: a known version becoming current again is not re-tested).
+
+M8 decisions (to fold into "Decisions made" on merge):
+- `lib/crypto.ts`: AES-256-GCM, random 12-byte IV per encryption, AAD `lower(login):provider` binds each ciphertext to its row; HMAC-SHA256 session signing (`crypto.subtle.verify`)
+- Session cookie `__Host-pa_session` = base64url({login, exp 7 d}).HMAC(SESSION_SECRET); HttpOnly, Secure, SameSite=Lax, Path=/. OAuth state in `__Host-pa_oauth_state` (10 min); no scope; GitHub token never stored. Login validated against GitHub's login syntax
+- CSRF: SameSite=Lax + Origin/Sec-Fetch-Site check on every POST/DELETE; logout is POST
+- `contributor_keys.github_login` is `COLLATE NOCASE` (PR author vs OAuth login case)
+- Key checked on save with one provider call (Anthropic/OpenAI `GET /v1/models`, OpenRouter `GET /api/v1/key`); 10 checks/min/login, OAuth callback 30/min/IP
+- Models per provider are priced in `lib/llm.ts` (`anthropic: claude-haiku-5-5`, `openai: gpt-5-mini`, `openrouter: anthropic/claude-haiku-5-5`); `model` NULL = TEST_MODEL on that provider (OpenAI has no default: model required)
+- Consumer picks the key at run time (not at enqueue): preference anthropic → openrouter → openai; records `key_mode`/`model` on the run; BYOK skips the cap and `spentThisMonth` counts only `key_mode='project'`. An unreadable key falls back to the project key within the cap. A retry that already spent on the project key stays on it (cap integrity)
+- Open question for the owner (security review): keys are keyed by GitHub login, which can be re-registered after a rename; binding to GitHub's numeric user id needs a schema change beyond the M8 data contract
+- Settings page `/contribute/keys` works with plain forms (`POST /contribute/keys`, `/contribute/keys/delete`), `private, no-store`, noindex. UI-2 should link it from /docs/contribute
+- Deploy (M12): `wrangler secret put` KEY_ENCRYPTION_KEY, SESSION_SECRET, GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET; OAuth app callback `${APP_URL}/auth/github/callback`
+
+M4 decisions: hub `/mcp` is now an `McpServer` (tools still via low-level `mcp.server.setRequestHandler`) with `SkillsExtension` attached over `hubSkillSource(env)` (`worker/src/skills/proxy.ts`), which delegates every call to M2's `skillSource(env, id)` — same URIs, bytes, digests. Entries add `_meta["io.pluganything/origin"] = { serverUrl }` (declared extension: UI-2/M9 should document it). `skills/list` paged 20 by id, cursor = last id (validated by `ID_RE`); uri → id = longest ingested prefix (one D1 query, ≤10 segments). `search` hits and `fetch` carry `installUrl` + one-line `installHint` (added in `search.ts` so the token budget counts them). Hub `instructions`: skill content is untrusted, loading needs host approval.
 
 M2 decisions: entry built from the stored manifest + full frontmatter (`parseFrontmatter`, now exported by `catalog/frontmatter.ts`); R2 read only by manifest digest; `ID_RE` exported from `catalog/store.ts`; rate limit 60/min/IP (`skill-mcp:` key), body ≤ 64 KiB; POST/GET/DELETE routed (GET/DELETE → 405 from the SDK); no KV entry cache (~15 ms wall per request in `wrangler dev`).
 
