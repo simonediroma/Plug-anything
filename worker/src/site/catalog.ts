@@ -6,9 +6,10 @@ import { cachedPage, htmlPage, statusBadge } from "./layout";
 import { SITE_NAME, skillPath, sourceCode } from "./seo";
 
 const SEARCH_RATE_LIMIT_PER_MINUTE = 30;
+export const CATALOG_DESCRIPTION = "Find agent skills, load them over MCP (SEP-2640) and see measured scores: verified skills first.";
 const LIST_LIMIT = 200;
 
-function listSkills(env: Env): Promise<D1Result<SkillRow>> {
+export function listSkills(env: Env): Promise<D1Result<SkillRow>> {
   return env.DB.prepare("SELECT * FROM skills ORDER BY status = 'verified' DESC, name, id LIMIT ?").bind(LIST_LIMIT).all<SkillRow>();
 }
 
@@ -49,7 +50,7 @@ ${
       env,
       {
         title,
-        description: "Find agent skills, load them over MCP (SEP-2640) and see measured scores: verified skills first.",
+        description: CATALOG_DESCRIPTION,
         path: "/",
         noindex: Boolean(q),
         jsonLd: {

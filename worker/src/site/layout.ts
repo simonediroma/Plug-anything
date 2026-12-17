@@ -1,4 +1,5 @@
 import type { SkillRow } from "../catalog/store";
+import { DOCS } from "./docs";
 import { html, type SafeHtml } from "./html";
 import { seoHead, SITE_NAME, type Seo } from "./seo";
 
@@ -32,7 +33,8 @@ ${seoHead(env, seo)}
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="site"><a class="brand" href="/">${SITE_NAME}</a><span>Agent skills you can load over MCP</span></header>
+<header class="site"><a class="brand" href="/">${SITE_NAME}</a><span>Agent skills you can load over MCP</span>
+<nav aria-label="Docs">${DOCS.map((d) => html`<a href="/docs/${d.slug}">${d.label}</a>`)}</nav></header>
 <main id="main">
 ${main}
 </main>
@@ -46,8 +48,10 @@ ${main}
 }
 
 // Text label, not colour alone. "Unverified" means scanned, not guaranteed (spec §3).
+export function statusLabel(row: SkillRow): string {
+  return row.status === "verified" ? "Verified" : "Unverified — scanned, not guaranteed";
+}
+
 export function statusBadge(row: SkillRow): SafeHtml {
-  return row.status === "verified"
-    ? html`<span class="badge verified">Verified</span>`
-    : html`<span class="badge unverified">Unverified — scanned, not guaranteed</span>`;
+  return html`<span class="badge ${row.status === "verified" ? "verified" : "unverified"}">${statusLabel(row)}</span>`;
 }

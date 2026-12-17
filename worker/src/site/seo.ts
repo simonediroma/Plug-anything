@@ -1,4 +1,5 @@
 import type { SkillRow } from "../catalog/store";
+import { DOCS } from "./docs";
 import { escapeHtml, html, raw, type SafeHtml } from "./html";
 import { cachedPage } from "./layout";
 
@@ -9,6 +10,11 @@ export type Seo = { title: string; description: string; path: string; jsonLd: ob
 
 export function skillPath(id: string): string {
   return `/skills/${id}`;
+}
+
+// Every HTML page has a Markdown twin at `<url>.md`; the home page's is /index.md.
+export function twinPath(path: string): string {
+  return path === "/" ? "/index.md" : `${path}.md`;
 }
 
 // schema.org SoftwareSourceCode for one skill (no @context: callers add it at the top level).
@@ -39,6 +45,7 @@ export function seoHead(env: Env, seo: Seo): SafeHtml {
 <meta name="description" content="${description}">
 ${seo.noindex && html`<meta name="robots" content="noindex">`}
 <link rel="canonical" href="${url}">
+<link rel="alternate" type="text/markdown" href="${twinPath(seo.path)}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="${SITE_NAME}">
 <meta property="og:title" content="${seo.title}">
@@ -52,10 +59,11 @@ const SITEMAP_LIMIT = 50_000; // sitemaps.org maximum per file
 export function sitemapHandler(_request: Request, env: Env): Promise<Response> {
   return cachedPage(env, "/sitemap.xml", async () => {
     const { results } = await env.DB.prepare("SELECT id, updated_at FROM skills ORDER BY id LIMIT ?")
-      .bind(SITEMAP_LIMIT - 1)
+      .bind(SITEMAP_LIMIT - 1 - DOCS.length)
       .all<Pick<SkillRow, "id" | "updated_at">>();
     const urls = [
       `<url><loc>${escapeHtml(`${env.APP_URL}/`)}</loc></url>`,
+      ...DOCS.map((d) => `<url><loc>${escapeHtml(`${env.APP_URL}/docs/${d.slug}`)}</loc></url>`),
       ...results.map(
         (r) => `<url><loc>${escapeHtml(env.APP_URL + skillPath(r.id))}</loc><lastmod>${escapeHtml(r.updated_at.slice(0, 10))}</lastmod></url>`,
       ),
