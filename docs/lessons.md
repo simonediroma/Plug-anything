@@ -32,3 +32,9 @@ Consolidated patterns and errors to avoid. Seeded from the translator prototype 
 - **Stateless 2025-era MCP answers over SSE:** `createMcpHandler`'s legacy leg ignores `responseMode`; clients (and tests) read the `data:` line.
 - **Vectorize and Workers AI are remote-only:** tests set `remoteBindings: false` and spy on `env.AI.run` / `env.VECTORIZE.*` (`worker/test/fakes.ts`). Vectorize metadata filters need metadata indexes created before vectors are upserted.
 - **D1 stays the source of truth for search:** index metadata (status, filters) can lag; results are re-filtered and ranked from D1 rows.
+
+## From M5 (2026-12-17)
+
+- **One rule set for CI and ingest:** the pipeline imports `validateBundle` and `parseProvenance` from the Worker; never re-implement a check in two places.
+- **pr-checks runs PR code:** a PR can edit the pipeline it is checked by. Fine without secrets, but checks that must hold against a hostile PR (M6) run on `workflow_run` with base-branch code.
+- **Untrusted values in workflows go through `env:`,** never inline `${{ }}` in `run:` (script injection via PR titles, logins, paths).

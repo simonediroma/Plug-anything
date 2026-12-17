@@ -17,7 +17,7 @@ async function addSkill(id: string, opts: { description?: string; embodied?: boo
   const name = id.split("/").pop()!;
   const files = [{ path: "SKILL.md", bytes: new TextEncoder().encode(skillMd(name, opts.description, opts.license)) }];
   if (opts.embodied) files.push({ path: "references/embodied.md", bytes: new TextEncoder().encode("arm") });
-  await ingestSkill(env, { id, files });
+  await ingestSkill(env, { id, files }, { onBehalfOf: "simonediroma", sources: [] });
   if (opts.verified) {
     await env.DB.prepare("UPDATE skills SET status = 'verified', score_with = 80, score_without = 40, score_model = 'claude-haiku-5-5', score_tasks = 3 WHERE id = ?")
       .bind(id)

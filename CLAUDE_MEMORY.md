@@ -11,7 +11,7 @@
 - [ ] M2 — SEP-2640 server per skill — `prompts/M2_skill_servers.md`
 - [x] M3 — Hub `search` / `fetch` — `prompts/M3_hub_search_fetch.md`
 - [ ] M4 — Hub proxy of the found skill + install link (needs M2) — `prompts/M4_hub_proxy.md`
-- [ ] M5 — PR pipeline: format, limits, license, provenance → "unverified" — `prompts/M5_pr_pipeline.md`
+- [x] M5 — PR pipeline: format, limits, license, provenance → "unverified" — `prompts/M5_pr_pipeline.md`
 - [ ] M6 — Plagiarism check + injection/script scan — `prompts/M6_scan_plagiarism.md`
 - [ ] M7 — Measured tests → "verified" — `prompts/M7_measured_tests.md`
 - [ ] M8 — Contributor BYOK keys (Sign in with GitHub) — `prompts/M8_contributor_keys.md`
@@ -27,11 +27,11 @@
 ## Current Session
 
 **Last session:** 2026-12-17
-**Branch:** `claude/plug-m3-hub-search-fetch`
-**Current PR:** https://github.com/simonediroma/Plug-anything/pull/7
+**Branch:** `claude/plug-m5-pr-pipeline`
+**Current PR:** https://github.com/simonediroma/Plug-anything/pull/8
 
 **Next session — start here:**
-M3 done (pending PR merge). Next: M5 (`prompts/M5_pr_pipeline.md`) on a new branch `claude/plug-m5-pr-pipeline` from `main` once M3 merges. Order: M5 → UI-1 → M2 → M4 → M9 → M10 → M11 → UI-2 → M7 → M8 → M6 → M12.
+M3 merged (#7); M5 done (PR #8, `main` merged in, conflicts resolved). Next: UI-1 (`prompts/UI-1_site_catalog.md`) on a new branch `claude/plug-ui-1-site-catalog` from `main` once M5 merges. Order: UI-1 → M2 → M4 → M9 → M10 → M11 → UI-2 → M7 → M8 → M6 → M12.
 
 ---
 
@@ -53,6 +53,11 @@ M3 done (pending PR merge). Next: M5 (`prompts/M5_pr_pipeline.md`) on a new bran
 - M3: search re-reads D1 for the Vectorize matches (topK 20): D1 decides filters, status and ranking (verified first, then similarity); index metadata is only a pre-filter. Ingest embeds before any write, upserts after D1; M7 must also refresh the vector's `status` metadata (not used for ranking)
 - M3: budget = (JSON results block + warning blocks) chars / 4; whole results dropped from the tail with a warning; query >500 chars truncated with a warning; `maxTokenBudget` integer ≥ 100; `/mcp` body ≤ 64 KiB; rate limit 60/min/IP fixed window in KV
 - M3: tests run with `remoteBindings: false` and spy on Workers AI / Vectorize (`worker/test/fakes.ts`); deploy needs Vectorize metadata indexes `hasEmbodied` (boolean) and `license` (string) — in `docs/deploy-setup.md`
+- M5: `PROVENANCE.json` is not a skill file: excluded from the bundle, manifest and limits; sent to `/admin/ingest` as `provenance` and stored on `skills` (migration 0002). `parseProvenance` (`worker/src/catalog/provenance.ts`) is shared by the pipeline and the endpoint; unknown fields are rejected
+- M5: license allowlist is enforced in `validateBundle` (shared by pipeline and ingest): a skill without an allowed `license` is never ingested
+- M5: `on_behalf_of` — pr-checks fails if `onBehalfOf` ≠ PR author; ingest.yml overrides it with the merged PR's author (`ON_BEHALF_OF`, fallback `github.actor`). Re-ingesting identical content keeps the old provenance (no-op)
+- M5: conversions read `LICENSE`/`LICENSE.md`/`LICENSE.txt` from raw.githubusercontent.com at `origin.commit` and detect the SPDX id by text (allowlisted licenses only)
+- M5: pipeline runs in Node via `tsx` (vitest project `pipeline`, `pipeline/tsconfig.json`); `skills-ref==0.1.1` (`agentskills validate`) in pr-checks; ingest.yml skips with a notice until `APP_URL`/`INGEST_TOKEN` secrets exist (M12)
 - Ticket prefix `PLUG`, branches `claude/plug-m<N>-<slug>`; memory committed; no git hooks
 
 ---

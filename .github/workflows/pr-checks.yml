@@ -1,0 +1,46 @@
+# Checks every PR that touches skills/. Runs PR code without secrets: never use pull_request_target here.
+name: PR checks
+
+on:
+  pull_request:
+    paths: ["skills/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  skills:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: npx -y npm@11 ci
+      - run: pip install skills-ref==0.1.1
+
+      - name: Changed skill folders
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: pipeline/changed-skills.sh "$BASE" "$HEAD" | tee "$RUNNER_TEMP/skills.txt"
+
+      - name: Pipeline (format, limits, provenance, license)
+        env:
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          mapfile -t dirs < "$RUNNER_TEMP/skills.txt"
+          if [ ${#dirs[@]} -eq 0 ]; then echo "No skill folder changed"; exit 0; fi
+          npm run -s pipeline -- --author "$PR_AUTHOR" "${dirs[@]}"
+
+      - name: skills-ref validate
+        run: |
+          status=0
+          while IFS= read -r dir; do agentskills validate "$dir" || status=1; done < "$RUNNER_TEMP/skills.txt"
+          exit $status

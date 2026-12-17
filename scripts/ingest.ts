@@ -1,7 +1,9 @@
 // Usage: npm run ingest -- <path>...
 // Each <path> is a skill folder (contains SKILL.md) or a root to scan (skills/, meta-skill/).
 // The skill id is the folder path below its root, e.g. skills/cooking/fry-an-egg → cooking/fry-an-egg.
-// Env: INGEST_URL (default http://localhost:8787), INGEST_TOKEN (required).
+// PROVENANCE.json is sent as `provenance`, not as a skill file.
+// Env: INGEST_URL (default http://localhost:8787), INGEST_TOKEN (required),
+// ON_BEHALF_OF (optional: the PR author set by CI, overrides PROVENANCE.json).
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
@@ -28,11 +30,20 @@ async function main(): Promise<void> {
   let failed = 0;
   for (const dir of paths.flatMap(findSkills)) {
     const id = relative(process.cwd(), dir).split(sep).slice(1).join("/");
-    const files = listFiles(dir).map((p) => ({ path: p, contentBase64: readFileSync(join(dir, p)).toString("base64") }));
+    if (!existsSync(join(dir, "PROVENANCE.json"))) {
+      console.log(`skip ${id}: PROVENANCE.json is missing`);
+      failed++;
+      continue;
+    }
+    const provenance = JSON.parse(readFileSync(join(dir, "PROVENANCE.json"), "utf8")) as Record<string, unknown>;
+    if (process.env.ON_BEHALF_OF) provenance.onBehalfOf = process.env.ON_BEHALF_OF;
+    const files = listFiles(dir)
+      .filter((p) => p !== "PROVENANCE.json")
+      .map((p) => ({ path: p, contentBase64: readFileSync(join(dir, p)).toString("base64") }));
     const res = await fetch(url, {
       method: "POST",
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-      body: JSON.stringify({ id, files }),
+      body: JSON.stringify({ id, files, provenance }),
     });
     const text = await res.text();
     console.log(`${res.status} ${id} ${text}`);
