@@ -3,6 +3,11 @@ main = "worker/src/index.ts"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
 
+# Production (M12): served only on pluganything.com; APP_URL is set at deploy (--var), localhost stays for dev and tests.
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "pluganything.com", custom_domain = true }]
+
 [secrets]
 required = ["INGEST_TOKEN", "ANTHROPIC_API_KEY", "KEY_ENCRYPTION_KEY", "SESSION_SECRET", "GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET"]
 
@@ -15,6 +20,7 @@ TEST_MONTHLY_CAP_USD = "20"
 [[d1_databases]]
 binding = "DB"
 database_name = "plug-anything"
+database_id = "8ab26cf4-ea67-479e-af8a-e9d021752e45"
 migrations_dir = "migrations"
 
 [[r2_buckets]]
@@ -23,6 +29,7 @@ bucket_name = "plug-anything-skill-files"
 
 [[kv_namespaces]]
 binding = "CACHE"
+id = "7a87d6e522e04a9892495336004062ed"
 
 [[vectorize]]
 binding = "VECTORIZE"

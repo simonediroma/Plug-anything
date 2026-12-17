@@ -8,36 +8,37 @@
 - **Strategy:** serverless; Wrangler deploy from GitHub Actions on merge to `main`
 - **Budget:** no ceiling set; Workers Paid plan ($5/mo) assumed for Queues and higher limits — verify against current Cloudflare pricing
 - **Region / compliance:** none declared; contributor API keys are personal data of a sort — keep them encrypted, never logged
-- **Domain:** platform-provided `*.workers.dev` subdomain for now
+- **Domain:** `pluganything.com` (Cloudflare zone on the same account), Worker custom domain; `workers_dev = false` so the account subdomain is never exposed
 
 ## Prerequisites
 
-- [ ] Cloudflare account with Workers Paid plan
-- [ ] CLI installed: `npm i -D wrangler`
-- [ ] Authenticated: `npx wrangler login`
-- [ ] GitHub repo secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `INGEST_TOKEN`
-- [ ] GitHub Actions secrets for the PR scan (M6): `ANTHROPIC_API_KEY` (same project key as M7; skill-scanner LLM layer, `claude-haiku-5-5`), `BRAVE_SEARCH_API_KEY` (web plagiarism check; without it that step is skipped with a notice), `APP_URL` (hits on the hub itself are ignored)
+- [x] Cloudflare account with Workers Paid plan
+- [x] API token, account-scoped: Workers Scripts, D1, Workers R2 Storage, Workers KV Storage, Queues, Vectorize, Workers AI (all Edit), Account Settings (Read); User Details + Memberships (Read); zone `pluganything.com`: Workers Routes + DNS (Edit)
+- [ ] GitHub OAuth App (M8): homepage `https://pluganything.com`, callback `https://pluganything.com/auth/github/callback`
+- [ ] GitHub Actions secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `INGEST_TOKEN` (`openssl rand -hex 32`), `ANTHROPIC_API_KEY`, `OAUTH_GITHUB_CLIENT_ID`, `OAUTH_GITHUB_CLIENT_SECRET` (GitHub forbids secret names starting with `GITHUB_`), `APP_URL` = `https://pluganything.com`, `BRAVE_SEARCH_API_KEY`
 
-## Setup steps
+## Setup steps (done 2026-12-17)
 
-1. Create resources: `npx wrangler d1 create plug-anything`, `npx wrangler r2 bucket create plug-anything-skills`, `npx wrangler kv namespace create CACHE`, `npx wrangler queues create test-jobs`, `npx wrangler vectorize create skills-index --dimensions=768 --metric=cosine`, then its filter indexes (M3 `search` filters return nothing without them, and they apply only to vectors upserted afterwards): `npx wrangler vectorize create-metadata-index skills-index --property-name=hasEmbodied --type=boolean`, `npx wrangler vectorize create-metadata-index skills-index --property-name=license --type=string`
-2. Paste the returned ids into `wrangler.toml`
-3. Apply migrations: `npx wrangler d1 migrations apply DB --remote`
-4. Set secrets: `npx wrangler secret put INGEST_TOKEN`, `KEY_ENCRYPTION_KEY`, `ANTHROPIC_API_KEY` (project key for measured tests, M7)
-5. Domain: none for now
-6. First deploy: `npx wrangler deploy`
-7. Verify: `curl https://<worker>.workers.dev/health` → `{"ok":true}`
+1. Resources created: D1 `plug-anything`, R2 `plug-anything-skill-files`, KV `plug-anything-CACHE`, queue `test-jobs`, Vectorize `skills-index` (768 dims, cosine) with metadata indexes `hasEmbodied` (boolean) and `license` (string) — M3 filters return nothing without them, and they apply only to vectors upserted afterwards
+2. Ids in `wrangler.toml`; custom domain `pluganything.com`, `workers_dev = false`, `preview_urls = false`
+3. Migrations applied: `npx wrangler d1 migrations apply DB --remote`
+4. Worker-only secrets set once: `KEY_ENCRYPTION_KEY` (`openssl rand -base64 32`), `SESSION_SECRET` (`openssl rand -hex 32`). Never rotate them casually: stored contributor keys and sessions depend on them
+5. Every push to `main` runs `.github/workflows/deploy.yml`: typecheck + tests → migrations → sync `INGEST_TOKEN`, `ANTHROPIC_API_KEY`, `GITHUB_CLIENT_ID`/`SECRET` from GitHub secrets → `wrangler deploy --var APP_URL:https://pluganything.com` → health check → ingest of changed skills (`ingest.yml`, reusable). `wrangler deploy` refuses to run while any `[secrets] required` is missing
+6. First deploy: Actions → Deploy → Run workflow with **ingest_all** checked (loads the catalog already in the repo)
+7. Verify: `curl https://pluganything.com/health` → `{"ok":true}`; `POST /mcp` answers `initialize`
 
 ## Environment variables to set on the platform
 
 | Variable | Where it comes from | Set on platform? |
 |----------|---------------------|-------------------|
-| `APP_URL` | `wrangler.toml [vars]` | [ ] |
-| `INGEST_TOKEN` | generated locally (`openssl rand -hex 32`) | [ ] |
-| `KEY_ENCRYPTION_KEY` | generated locally (`openssl rand -base64 32`) | [ ] |
-| `TEST_MONTHLY_CAP_USD` | spike M7-d2 | [ ] |
-| `TEST_MODEL` | `wrangler.toml [vars]` (`claude-haiku-5-5`, spike M7-d1) | [ ] |
-| `ANTHROPIC_API_KEY` | Anthropic Console (secret, M7) | [ ] |
+| `APP_URL` | `--var` at deploy (`https://pluganything.com`); `wrangler.toml [vars]` keeps localhost for dev/tests | [x] |
+| `INGEST_TOKEN` | GitHub secret (`openssl rand -hex 32`), synced on deploy | [ ] |
+| `KEY_ENCRYPTION_KEY` | generated (`openssl rand -base64 32`), Worker only | [x] |
+| `SESSION_SECRET` | generated (`openssl rand -hex 32`), Worker only | [x] |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | GitHub OAuth App; GitHub secrets `OAUTH_GITHUB_CLIENT_*`, synced on deploy | [ ] |
+| `TEST_MONTHLY_CAP_USD` | `wrangler.toml [vars]` (spike M7-d2) | [x] |
+| `TEST_MODEL` | `wrangler.toml [vars]` (`claude-haiku-5-5`, spike M7-d1) | [x] |
+| `ANTHROPIC_API_KEY` | Anthropic Console; GitHub secret, synced on deploy (M7) | [x] |
 | `BRAVE_SEARCH_API_KEY` | Brave Search API dashboard; **GitHub Actions secret only**, not a Worker secret (M6) | [ ] |
 
 ## PR scan (M6)
