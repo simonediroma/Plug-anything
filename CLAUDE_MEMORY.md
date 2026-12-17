@@ -9,7 +9,7 @@
 - [x] M0 — Scaffold: Worker TS, router, errors, Vitest, `/health` — `prompts/M0_scaffold.md`
 - [x] M0.1 — Prep for parallel sessions: router path params, per-module route files, assets binding — no prompt (owner-approved prep, 2026-12-17)
 - [x] M1 — Catalog ingest: skill folders → D1 + R2, manifest — `prompts/M1_catalog_ingest.md`
-- [ ] M2 — SEP-2640 server per skill — `prompts/M2_skill_servers.md` — implemented, PR open; only the conformance run is pending
+- [ ] M2 — SEP-2640 server per skill — `prompts/M2_skill_servers.md` — implemented in PR #12; only the conformance run is pending
 - [x] M3 — Hub `search` / `fetch` — `prompts/M3_hub_search_fetch.md`
 - [ ] M4 — Hub proxy of the found skill + install link (needs M2) — `prompts/M4_hub_proxy.md`
 - [x] M5 — PR pipeline: format, limits, license, provenance → "unverified" — `prompts/M5_pr_pipeline.md`
@@ -29,7 +29,7 @@
 
 **Last session:** 2026-12-17
 **Branch:** `claude/plug-m2-skill-servers` (Wave 1; UI-1 and M7 run in parallel)
-**Current PR:** M2 — `/s/<id>/mcp` SEP-2640 servers
+**Current PR:** #12 (M2)
 
 **Next session — start here:**
 M2: run `npm run conformance` once (official runner `@modelcontextprotocol/conformance@0.2.0-alpha.12`, skills scenarios against `wrangler dev --local`; see `docs/conformance.md`). In the M2 session the run was blocked, so this criterion is not verified yet. If it passes, mark M2 `[x]`; if a scenario fails, fix it in `worker/src/skills/source.ts`/`server.ts`. Then continue with the waves:
