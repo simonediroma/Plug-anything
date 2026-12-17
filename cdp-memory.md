@@ -54,3 +54,4 @@ belong in `project-spec.md` alone.
 | 2026-12-09 | Spec v2.0 congelata (frozen) | /cdp:arch-init, poi /cdp:spec-to-code |
 | 2026-12-09 | arch-init: architecture-context.md (stack Cloudflare) | /cdp:spec-to-code |
 | 2026-12-09 | spec-to-code (Claude Code, GREENFIELD): CLAUDE.md, 13 prompt, 2 spike INVESTIGATION (M2b, M4), 5 file DECISION (7 domande) | Rispondere alle DECISION, investigare M4/M2b, iniziare da M0 |
+| 2026-12-14 | Pivot: onboarding nuova spec (hub MCP di skill SEP-2640 per agenti autonomi) → project-spec.md v1.0 draft (unhardened). Spec v2.0 del traduttore, demolition-history e risk-register archiviati in docs/archive/translator-v2/. 9 limiti dichiarati in §10 | /cdp:demolish (primo ciclo) |
