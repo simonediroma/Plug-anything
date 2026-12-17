@@ -1,0 +1,7 @@
+name = "plug-anything"
+main = "worker/src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+APP_URL = "http://localhost:8787"

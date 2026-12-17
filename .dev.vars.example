@@ -1,0 +1,10 @@
+# Copy to .dev.vars (gitignored) and fill in. See docs/architecture.md.
+APP_URL=http://localhost:8787
+INGEST_TOKEN=
+KEY_ENCRYPTION_KEY=
+TEST_MONTHLY_CAP_USD=20
+TEST_MODEL=claude-haiku-5-5
+ANTHROPIC_API_KEY=
+GITHUB_CLIENT_ID=
+GITHUB_CLIENT_SECRET=
+SESSION_SECRET=
