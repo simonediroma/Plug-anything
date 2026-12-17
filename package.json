@@ -8,7 +8,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit && tsc --noEmit -p scripts && tsc --noEmit -p pipeline",
     "pipeline": "tsx pipeline/cli.ts",
-    "ingest": "node scripts/ingest.ts"
+    "ingest": "node scripts/ingest.ts",
+    "conformance": "node scripts/conformance.ts"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.12.1",

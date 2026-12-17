@@ -39,6 +39,12 @@ Consolidated patterns and errors to avoid. Seeded from the translator prototype 
 - **pr-checks runs PR code:** a PR can edit the pipeline it is checked by. Fine without secrets, but checks that must hold against a hostile PR (M6) run on `workflow_run` with base-branch code.
 - **Untrusted values in workflows go through `env:`,** never inline `${{ }}` in `run:` (script injection via PR titles, logins, paths).
 
+## From M2 (2026-12-17)
+
+- **Serve the stored manifest, never recompute:** `skillSource()` (`worker/src/skills/source.ts`) builds the SEP-2640 entry from `skill_versions.manifest` and reads R2 only by a manifest digest; a request path never becomes an R2 key. Frontmatter is the full YAML mapping (`parseFrontmatter`), equal to what `skillEntry()` computes (tested).
+- **Unknown skill = HTTP 404 before MCP:** the router answers in the central error format; only ingested ids get an MCP server. `resources/read` misses are the SDK's `ResourceNotFoundError` (`-32602`).
+- **`wrangler dev --local`** runs without a Cloudflare token (AI/Vectorize disabled); seed local D1/R2 directly when a flow needs data (`npm run conformance -- seed`). Measured ~15 ms wall per `/s/<id>/mcp` request locally: no KV entry cache needed.
+
 ## From M7 (2026-12-17)
 
 - **Every LLM call is metered, failures included:** the runner wraps calls in one `ask` that adds `usage` cost even on refusals and errors; spend is the sum of `test_runs.cost_usd` by `finished_at` month, no separate counter.

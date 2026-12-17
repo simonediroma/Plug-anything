@@ -1,4 +1,5 @@
 import type { Route } from "../lib/router";
+import { skillServerHandler } from "./server";
 
-// Routes owned by M2 (/s/:id+/mcp); registered in index.ts.
-export const routes: Route[] = [];
+// One SEP-2640 server per skill. GET/DELETE reach the MCP handler, which answers 405 (stateless).
+export const routes: Route[] = ["POST", "GET", "DELETE"].map((method) => ({ method, path: "/s/:id+/mcp", handler: skillServerHandler }));
