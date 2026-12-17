@@ -1,5 +1,5 @@
 import { env, exports } from "cloudflare:workers";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { parse } from "yaml";
 import { ingestSkill } from "../src/catalog/store";
 import { fakeAiAndVectorize } from "./fakes";
@@ -197,6 +197,9 @@ describe("KV cache", () => {
 
 describe("rate limit", () => {
   it("answers 429 after 60 uncached requests a minute from one IP", async () => {
+    // One fixed rate-limit window: requests straddling a minute boundary would reset the count.
+    const now = vi.spyOn(Date, "now").mockReturnValue(1_800_000_000_000);
+    onTestFinished(() => now.mockRestore());
     const statuses: number[] = [];
     for (let i = 0; i < 61; i++) statuses.push((await get("/s/x/nope/server.json", "10.99.0.1")).status);
     expect(statuses.slice(0, 60).every((s) => s === 404)).toBe(true);

@@ -1,5 +1,5 @@
 import { env, exports } from "cloudflare:workers";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { ingestSkill } from "../src/catalog/store";
 import { fakeAiAndVectorize } from "./fakes";
 
@@ -191,6 +191,9 @@ describe("/mcp", () => {
   });
 
   it("rate-limits 60 requests per minute per IP → 429", async () => {
+    // One fixed rate-limit window: requests straddling a minute boundary would reset the count.
+    const now = vi.spyOn(Date, "now").mockReturnValue(1_800_000_000_000);
+    onTestFinished(() => now.mockRestore());
     const list = { jsonrpc: "2.0", id: 1, method: "tools/list" };
     for (let i = 0; i < 60; i++) expect((await post(list, "10.2.0.1")).status).toBe(200);
     const res = await post(list, "10.2.0.1");
