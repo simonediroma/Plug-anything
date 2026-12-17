@@ -59,7 +59,7 @@ describe("parseSkillMd", () => {
 describe("POST /admin/ingest", () => {
   beforeEach(async () => {
     fakeAiAndVectorize();
-    await env.DB.batch([env.DB.prepare("DELETE FROM skill_files"), env.DB.prepare("DELETE FROM skill_versions"), env.DB.prepare("DELETE FROM skills")]);
+    await env.DB.batch([env.DB.prepare("DELETE FROM test_runs"), env.DB.prepare("DELETE FROM skill_files"), env.DB.prepare("DELETE FROM skill_versions"), env.DB.prepare("DELETE FROM skills")]);
     const { objects } = await env.SKILL_FILES.list();
     if (objects.length) await env.SKILL_FILES.delete(objects.map((o) => o.key));
   });

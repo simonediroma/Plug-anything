@@ -44,3 +44,10 @@ Consolidated patterns and errors to avoid. Seeded from the translator prototype 
 - **Serve the stored manifest, never recompute:** `skillSource()` (`worker/src/skills/source.ts`) builds the SEP-2640 entry from `skill_versions.manifest` and reads R2 only by a manifest digest; a request path never becomes an R2 key. Frontmatter is the full YAML mapping (`parseFrontmatter`), equal to what `skillEntry()` computes (tested).
 - **Unknown skill = HTTP 404 before MCP:** the router answers in the central error format; only ingested ids get an MCP server. `resources/read` misses are the SDK's `ResourceNotFoundError` (`-32602`).
 - **`wrangler dev --local`** runs without a Cloudflare token (AI/Vectorize disabled); seed local D1/R2 directly when a flow needs data (`npm run conformance -- seed`). Measured ~15 ms wall per `/s/<id>/mcp` request locally: no KV entry cache needed.
+
+## From M7 (2026-12-17)
+
+- **Every LLM call is metered, failures included:** the runner wraps calls in one `ask` that adds `usage` cost even on refusals and errors; spend is the sum of `test_runs.cost_usd` by `finished_at` month, no separate counter.
+- **Cap checks need serial consumers:** `test-jobs` runs with `max_concurrency = 1`; parallel consumers could both pass the check. Over the cap, the job is re-sent with a delay (≤ 12 h, the Queues limit) until the month rolls over.
+- **Enqueue before recording:** ingest sends the job, then inserts the row (`INSERT OR IGNORE`, the consumer does the same), so a failed send is retried by the next ingest of that version.
+- **Tests never reach a provider:** `fakeAiAndVectorize` also stubs `TEST_JOBS.send` (a local queue would run the real consumer); LLM calls are faked by spying on `globalThis.fetch`.

@@ -4,10 +4,13 @@ compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
 
 [secrets]
-required = ["INGEST_TOKEN"]
+required = ["INGEST_TOKEN", "ANTHROPIC_API_KEY"]
 
 [vars]
 APP_URL = "http://localhost:8787"
+# Measured tests (M7): reference model and global monthly cap in USD.
+TEST_MODEL = "claude-haiku-5-5"
+TEST_MONTHLY_CAP_USD = "20"
 
 [[d1_databases]]
 binding = "DB"
@@ -32,3 +35,14 @@ binding = "AI"
 [assets]
 directory = "./site/assets"
 binding = "ASSETS"
+
+# Measured tests (M7). One job at a time keeps the monthly cap check race-free.
+[[queues.producers]]
+binding = "TEST_JOBS"
+queue = "test-jobs"
+
+[[queues.consumers]]
+queue = "test-jobs"
+max_batch_size = 1
+max_concurrency = 1
+max_retries = 3

@@ -1,0 +1,63 @@
+import { getSkill, type SkillRow } from "../catalog/store";
+import { skillUri } from "../hub/search";
+import { AppError } from "../lib/errors";
+import type { Params } from "../lib/router";
+import { html, type SafeHtml } from "./html";
+import { cachedPage, htmlPage, statusBadge } from "./layout";
+import { SITE_NAME, skillPath, sourceCode } from "./seo";
+
+// Only measured scores, always with model and task count (same rule as the hub's search).
+function score(row: SkillRow): SafeHtml | null {
+  if (row.score_with === null || row.score_without === null || !row.score_model || !row.score_tasks) return null;
+  return html`<p class="score">Measured score: <strong>${row.score_with}</strong> with the skill / <strong>${row.score_without}</strong> without
+(model <code>${row.score_model}</code>, ${row.score_tasks} tasks)</p>`;
+}
+
+function provenance(row: SkillRow): SafeHtml {
+  // Validated at ingest (parseProvenance); links still only for http(s).
+  const sources = (JSON.parse(row.source_urls) as string[]).filter((u) => /^https?:\/\//.test(u));
+  return html`<dl class="provenance">
+<dt>License</dt><dd>${row.license ?? "none"}</dd>
+<dt>Submitted on behalf of</dt><dd><a href="https://github.com/${row.on_behalf_of}">@${row.on_behalf_of}</a></dd>
+${row.created_by_agent && html`<dt>Written by agent</dt><dd>${row.created_by_agent}</dd>`}
+${
+  row.origin_repo &&
+  row.origin_commit &&
+  html`<dt>Original source</dt><dd><a href="https://github.com/${row.origin_repo}/tree/${row.origin_commit}">${row.origin_repo}</a> at <code>${row.origin_commit.slice(0, 7)}</code></dd>`
+}
+${sources.length > 0 && html`<dt>Sources</dt><dd><ul>${sources.map((u) => html`<li><a href="${u}" rel="nofollow">${u}</a></li>`)}</ul></dd>`}
+</dl>`;
+}
+
+export function skillPageHandler(_request: Request, env: Env, params: Params): Promise<Response> {
+  const id = params.id!;
+  return cachedPage(env, `/skills/${encodeURIComponent(id)}`, async () => {
+    const row = await getSkill(env, id);
+    if (!row) throw new AppError("not_found", `No skill with id ${JSON.stringify(id)}`, 404);
+    // Built as a string: the per-skill server is M2's, mounted at /s/<id>/mcp.
+    const serverUrl = `${env.APP_URL}/s/${row.id}/mcp`;
+    const main = html`<p><a href="/">← All skills</a></p>
+<h1>${row.name}</h1>
+<p class="lead">${row.description}</p>
+<p class="meta">${statusBadge(row)} <code>${row.id}</code></p>
+${score(row)}
+<h2>Load it over MCP</h2>
+<p>MCP server (Streamable HTTP, SEP-2640): <code>${serverUrl}</code></p>
+<p>Skill URI: <code>${skillUri(row.id)}</code></p>
+<p>Install in Claude Code:</p>
+<pre><code>claude mcp add --transport http ${row.name} ${serverUrl}</code></pre>
+<p>Other hosts: add a remote MCP server with the URL above, or install the hub at <code>${env.APP_URL}/mcp</code> to search all skills.</p>
+<h2>License and provenance</h2>
+${provenance(row)}`;
+    return htmlPage(
+      env,
+      {
+        title: `${row.name} — ${SITE_NAME}`,
+        description: row.description,
+        path: skillPath(row.id),
+        jsonLd: { "@context": "https://schema.org", ...sourceCode(env, row) },
+      },
+      main,
+    );
+  });
+}

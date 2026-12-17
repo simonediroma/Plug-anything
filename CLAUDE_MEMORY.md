@@ -14,12 +14,12 @@
 - [ ] M4 — Hub proxy of the found skill + install link (needs M2) — `prompts/M4_hub_proxy.md`
 - [x] M5 — PR pipeline: format, limits, license, provenance → "unverified" — `prompts/M5_pr_pipeline.md`
 - [ ] M6 — Plagiarism check + injection/script scan — `prompts/M6_scan_plagiarism.md`
-- [ ] M7 — Measured tests → "verified" — `prompts/M7_measured_tests.md`
+- [x] M7 — Measured tests → "verified" — `prompts/M7_measured_tests.md`
 - [ ] M8 — Contributor BYOK keys (Sign in with GitHub) — `prompts/M8_contributor_keys.md`
 - [ ] M9 — Registry and discovery (needs M2) — `prompts/M9_registry_discovery.md`
 - [ ] M10 — Meta-skill "create a skill" (needs M2) — `prompts/M10_meta_skill.md`
 - [ ] M11 — Embodied layer: conventions + 2 demo skills (needs M2) — `prompts/M11_embodied.md`
-- [ ] UI-1 — SSR site: catalog and skill pages — `prompts/UI-1_site_catalog.md`
+- [x] UI-1 — SSR site: catalog and skill pages — `prompts/UI-1_site_catalog.md`
 - [ ] UI-2 — Docs pages, `llms.txt`, Markdown versions — `prompts/UI-2_site_docs_agent_ready.md`
 - [ ] M12 — Deploy — `prompts/M12_deploy.md`
 
@@ -28,16 +28,22 @@
 ## Current Session
 
 **Last session:** 2026-12-17
-**Branch:** `claude/plug-m2-skill-servers` (Wave 1; UI-1 and M7 run in parallel)
-**Current PR:** #12 (M2)
+**Branch:** `main` (Wave 1 merged; Wave 2 sessions open their own branches)
+**Current PR:** Wave 1 merged — M7 #10, UI-1 #11, M2 #12
 
 **Next session — start here:**
-M2: run `npm run conformance` once (official runner `@modelcontextprotocol/conformance@0.2.0-alpha.12`, skills scenarios against `wrangler dev --local`; see `docs/conformance.md`). In the M2 session the run was blocked, so this criterion is not verified yet. If it passes, mark M2 `[x]`; if a scenario fails, fix it in `worker/src/skills/source.ts`/`server.ts`. Then continue with the waves:
-- Wave 1: M2 · UI-1 · M7
-- Wave 2: M4 (needs M2) · UI-2 (needs UI-1) · M8 (needs M7)
-- Wave 3: M9 · M10 · M6 (needs M7)
-- Wave 4: M11 (after M6: both touch `pipeline/`), then M12 alone
-Routes go in the module's own `routes.ts`. M4/M9 reuse `skillSource(env, id)` from `worker/src/skills/source.ts` (returns `null` for an unknown or invalid id).
+M2: run `npm run conformance` once (official runner `@modelcontextprotocol/conformance@0.2.0-alpha.12`, skills scenarios against `wrangler dev --local`; see `docs/conformance.md`). In the M2 session the run was blocked, so this criterion is not verified yet. If it passes, mark M2 `[x]`; if a scenario fails, fix it in `worker/src/skills/source.ts`/`server.ts`.
+Wave 1 = M2 · UI-1 · M7. Then Wave 2: M4 (needs M2) · UI-2 (needs UI-1) · M8 (needs M7) — each on its own branch from `main`; then Wave 3: M9 · M10 · M6; Wave 4: M11, then M12 alone. Routes go in the module's own `routes.ts`, not in `index.ts`. UI-2: add docs routes to `worker/src/site/routes.ts`, reuse `html`/`htmlPage`/`cachedPage`/`seoHead` from `worker/src/site/`.
+M4/M9 reuse `skillSource(env, id)` from `worker/src/skills/source.ts` (returns `null` for an unknown or invalid id).
+M8 notes from M7: `TestJob.keyMode` and `test_runs.key_mode` already accept `byok`; `lib/llm.ts` prices only `claude-haiku-5-5` (a model without a price cannot be tested) — BYOK models need prices and provider calls there. M7 decisions are in the PR description (`finished_at` column added; known gap: a known version becoming current again is not re-tested).
+
+UI-1 decisions (to fold into "Decisions made" on merge):
+- Site pages render through `html` tagged template (`worker/src/site/html.ts`): every interpolation escaped unless `SafeHtml`; JSON-LD escapes `<` as `\u003c`. CSP `default-src 'none'`, only same-origin CSS/JS
+- Edge cache (`caches.default`) keyed by catalog version `count(*):max(updated_at)` of `skills` → any ingest purges every page; `s-maxage=300` caps staleness. **M7: bump `skills.updated_at` when setting status/scores**, or pages stay stale up to 5 min. Cache API is a no-op on `workers.dev`: real edge caching needs a custom domain (M12)
+- `/?q=` reuses the hub's `searchSkills` (same ranking), then reads D1 rows in that order; rate limited 30/min/IP in KV only on cache misses; search pages are `noindex`, canonical `/`
+- Errors (unknown skill 404, 429) stay JSON from the central router (architectural constraint), not HTML pages
+- Routes: `GET /`, `/skills/:id+`, `/sitemap.xml`, `/robots.txt` in `worker/src/site/routes.ts`; MCP server URL built as `${APP_URL}/s/<id>/mcp` (no import from M2)
+
 M2 decisions: entry built from the stored manifest + full frontmatter (`parseFrontmatter`, now exported by `catalog/frontmatter.ts`); R2 read only by manifest digest; `ID_RE` exported from `catalog/store.ts`; rate limit 60/min/IP (`skill-mcp:` key), body ≤ 64 KiB; POST/GET/DELETE routed (GET/DELETE → 405 from the SDK); no KV entry cache (~15 ms wall per request in `wrangler dev`).
 
 ---
