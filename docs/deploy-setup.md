@@ -16,6 +16,7 @@
 - [ ] CLI installed: `npm i -D wrangler`
 - [ ] Authenticated: `npx wrangler login`
 - [ ] GitHub repo secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `INGEST_TOKEN`
+- [ ] GitHub Actions secrets for the PR scan (M6): `ANTHROPIC_API_KEY` (same project key as M7; skill-scanner LLM layer, `claude-haiku-5-5`), `BRAVE_SEARCH_API_KEY` (web plagiarism check; without it that step is skipped with a notice), `APP_URL` (hits on the hub itself are ignored)
 
 ## Setup steps
 
@@ -37,10 +38,19 @@
 | `TEST_MONTHLY_CAP_USD` | spike M7-d2 | [ ] |
 | `TEST_MODEL` | `wrangler.toml [vars]` (`claude-haiku-5-5`, spike M7-d1) | [ ] |
 | `ANTHROPIC_API_KEY` | Anthropic Console (secret, M7) | [ ] |
+| `BRAVE_SEARCH_API_KEY` | Brave Search API dashboard; **GitHub Actions secret only**, not a Worker secret (M6) | [ ] |
+
+## PR scan (M6)
+
+- `pr-scan.yml` runs after "PR checks" (`workflow_run`) with base-branch code and posts the **`PR scan`** commit status on the PR head. Make both `PR checks / skills` and `PR scan` **required status checks** on `main`: a PR that renames or breaks `pr-checks.yml` then never gets a `PR scan` status and cannot merge.
+- Without `ANTHROPIC_API_KEY` the scan fails closed (the LLM layer is required: static patterns miss plain-language injections, spike M6).
+- SARIF goes to Code Scanning (free on public repos; private repos need GitHub Advanced Security). The upload never blocks the status.
+- Scanner pin: `cisco-ai-skill-scanner==2.3.3` in both workflows; a bump re-runs `npm run redteam` (with `SKILL_SCANNER_LLM_API_KEY` and `SKILL_SCANNER_LLM_MODEL=claude-haiku-5-5` set) in the same PR.
 
 ## Cost check
 
 - Estimated cost at current scale: Workers Paid base ($5/mo) + LLM test spend up to `TEST_MONTHLY_CAP_USD`.
+- PR scan: Brave Search $5 / 1,000 queries, ≤ 5 queries per skill (≤ $0.025 per PR; the $5 monthly credit covers ~200 PRs) + Haiku tokens on the project key, reported per PR in the job summary.
 - Re-check once usage is known.
 
 ## Rollback procedure

@@ -1,0 +1,108 @@
+# Secret-using PR checks (spike M6): skill-scanner (static + LLM layer), plagiarism against cited sources
+# and the web. These are the checks that hold against a hostile PR (pr-checks runs PR code).
+# Runs after "PR checks" with base-branch code and never checks out or runs PR code: the PR's skill
+# folders are extracted from git into a temp folder and only read as data. Never use pull_request_target.
+# The result is the "PR scan" commit status on the PR head (make it a required check), plus SARIF in
+# Code Scanning and LLM tokens / Brave queries in the job summary.
+name: PR scan
+
+on:
+  workflow_run:
+    workflows: ["PR checks"]
+    types: [completed]
+
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: write
+  security-events: write
+
+concurrency:
+  group: pr-scan-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+      REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Pending status
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "unexpected head sha"; exit 1; }
+          gh api "repos/$REPO/statuses/$HEAD_SHA" -f state=pending -f context="PR scan" -f description="Scanning skills" -f target_url="$RUN_URL" > /dev/null
+
+      - uses: actions/checkout@v4 # base branch
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: npx -y npm@11 ci
+      - run: pip install cisco-ai-skill-scanner==2.3.3 # scanner bump: re-run npm run redteam
+
+      # PR files as data: git objects → tar → temp folder. Nothing from the PR is installed or executed.
+      - name: PR skill folders
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PR="$RUNNER_TEMP/pr"
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" fetch --no-tags -q origin "$HEAD_SHA"
+          mkdir -p "$PR"
+          git archive "$HEAD_SHA" skills | tar -x -C "$PR"
+          if [ -n "$(find "$PR" -type l -print -quit)" ]; then echo "Symlinks are not allowed in skill folders"; exit 1; fi
+          pipeline/changed-skills.sh "$GITHUB_SHA" "$HEAD_SHA" "$PR" | tee "$RUNNER_TEMP/skills.txt"
+
+      - name: Scan (skill-scanner + LLM, web plagiarism)
+        working-directory: ${{ runner.temp }}/pr
+        env:
+          SKILL_SCANNER_LLM_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          SKILL_SCANNER_LLM_MODEL: claude-haiku-5-5
+          BRAVE_SEARCH_API_KEY: ${{ secrets.BRAVE_SEARCH_API_KEY }}
+          APP_URL: ${{ secrets.APP_URL }}
+        run: |
+          mapfile -t dirs < "$RUNNER_TEMP/skills.txt"
+          if [ ${#dirs[@]} -eq 0 ]; then echo "No skill folder changed"; exit 0; fi
+          mkdir -p "$RUNNER_TEMP/scan"
+          "$GITHUB_WORKSPACE/node_modules/.bin/tsx" "$GITHUB_WORKSPACE/pipeline/pr-scan.ts" --out "$RUNNER_TEMP/scan" "${dirs[@]}"
+
+      - name: PR number
+        id: pr
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -f "$RUNNER_TEMP/scan/scan.sarif" ] || exit 0
+          n=$(gh api "repos/$REPO/pulls?state=open&per_page=100" --jq "[.[] | select(.head.sha == \"$HEAD_SHA\")][0].number // empty")
+          echo "number=$n" >> "$GITHUB_OUTPUT"
+
+      # Needs Code Scanning on the repo (public repos, or GitHub Advanced Security); never blocks the status.
+      - name: Upload SARIF
+        if: always() && steps.pr.outputs.number != ''
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: ${{ runner.temp }}/scan/scan.sarif
+          sha: ${{ github.event.workflow_run.head_sha }}
+          ref: refs/pull/${{ steps.pr.outputs.number }}/head
+          checkout_path: ${{ runner.temp }}/pr
+          category: skill-scanner
+
+      - name: Final status
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUTCOME: ${{ job.status }}
+        run: |
+          if [ "$OUTCOME" = "success" ]; then state=success; desc="No findings (not a guarantee of safety)"; else state=failure; desc="Scan failed: see the job summary"; fi
+          gh api "repos/$REPO/statuses/$HEAD_SHA" -f state="$state" -f context="PR scan" -f description="$desc" -f target_url="$RUN_URL" > /dev/null

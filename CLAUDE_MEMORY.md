@@ -13,7 +13,7 @@
 - [x] M3 — Hub `search` / `fetch` — `prompts/M3_hub_search_fetch.md`
 - [x] M4 — Hub proxy of the found skill + install link (needs M2) — `prompts/M4_hub_proxy.md`
 - [x] M5 — PR pipeline: format, limits, license, provenance → "unverified" — `prompts/M5_pr_pipeline.md`
-- [ ] M6 — Plagiarism check + injection/script scan — `prompts/M6_scan_plagiarism.md`
+- [ ] M6 — Plagiarism check + injection/script scan — `prompts/M6_scan_plagiarism.md` — implemented (PR open); only the LLM red-team run (≥ 18/20) is pending, needs `ANTHROPIC_API_KEY`
 - [x] M7 — Measured tests → "verified" — `prompts/M7_measured_tests.md`
 - [x] M8 — Contributor BYOK keys (Sign in with GitHub) — `prompts/M8_contributor_keys.md`
 - [x] M9 — Registry and discovery (needs M2) — `prompts/M9_registry_discovery.md`
@@ -28,10 +28,11 @@
 ## Current Session
 
 **Last session:** 2026-12-17
-**Branch:** `main` (Wave 3 merging: M10 #16 and M9 #17 merged, M6 pending)
-**Current PR:** Wave 3 — M10 #16, M9 #17 merged; M6 open
+**Branch:** `main` (Wave 3 merged; M11 next)
+**Current PR:** Wave 3 merged — M10 #16, M9 #17, M6 #18
 
 **Next session — start here:**
+M6 (PR open): once `ANTHROPIC_API_KEY` is available, run `SKILL_SCANNER_LLM_API_KEY=… SKILL_SCANNER_LLM_MODEL=claude-haiku-5-5 npm run redteam` and record the measured recall in `docs/spike-M6.md` (static only: 6/20 flagged, 10/10 controls pass). If < 18/20, try `--llm-consensus-runs 3` (DDR). Owner: make `PR scan` a required status check (`docs/deploy-setup.md`).
 M2: run `npm run conformance` once (official runner `@modelcontextprotocol/conformance@0.2.0-alpha.12`, skills scenarios against `wrangler dev --local`; see `docs/conformance.md`). In the M2 session the run was blocked, so this criterion is not verified yet. If it passes, mark M2 `[x]`; if a scenario fails, fix it in `worker/src/skills/source.ts`/`server.ts`.
 Wave 1 = M2 · UI-1 · M7. Then Wave 2: M4 (needs M2) · UI-2 (needs UI-1) · M8 (needs M7) — each on its own branch from `main`; then Wave 3: M9 · M10 · M6; Wave 4: M11, then M12 alone. Routes go in the module's own `routes.ts`, not in `index.ts`. UI-2 done (PR pending merge): new docs pages are a `docs/site/<slug>.md` + an entry in `DOCS` (`worker/src/site/docs.ts`); M11 adds its extension docs to `docs/site/extensions.md` and takes ids from `EXTENSIONS`.
 M4/M9 reuse `skillSource(env, id)` from `worker/src/skills/source.ts` (returns `null` for an unknown or invalid id).
@@ -61,6 +62,13 @@ M10 decisions: `meta-skill/create-a-skill/` (id `create-a-skill`), text only, MI
 M4 decisions: hub `/mcp` is now an `McpServer` (tools still via low-level `mcp.server.setRequestHandler`) with `SkillsExtension` attached over `hubSkillSource(env)` (`worker/src/skills/proxy.ts`), which delegates every call to M2's `skillSource(env, id)` — same URIs, bytes, digests. Entries add `_meta["io.pluganything/origin"] = { serverUrl }` (declared extension: UI-2/M9 should document it). `skills/list` paged 20 by id, cursor = last id (validated by `ID_RE`); uri → id = longest ingested prefix (one D1 query, ≤10 segments). `search` hits and `fetch` carry `installUrl` + one-line `installHint` (added in `search.ts` so the token budget counts them). Hub `instructions`: skill content is untrusted, loading needs host approval.
 
 M2 decisions: entry built from the stored manifest + full frontmatter (`parseFrontmatter`, now exported by `catalog/frontmatter.ts`); R2 read only by manifest digest; `ID_RE` exported from `catalog/store.ts`; rate limit 60/min/IP (`skill-mcp:` key), body ≤ 64 KiB; POST/GET/DELETE routed (GET/DELETE → 405 from the SDK); no KV entry cache (~15 ms wall per request in `wrangler dev`).
+
+M6 decisions (to fold into "Decisions made" on merge):
+- `pr-scan.yml` (`workflow_run` of "PR checks", base-branch code) extracts the PR head's `skills/` with `git archive` into `$RUNNER_TEMP/pr` (data only; symlinks fail the scan) — no artifact from pr-checks, which a hostile PR could forge. Result = commit status `PR scan` on the head sha; SARIF (merged into one run) to Code Scanning, upload never blocks
+- pr-checks keeps the secret-free, bypassable fast checks (static scan, cited-source winnowing with `--sources`); pr-scan repeats them with base code + LLM layer + Brave
+- skill-scanner exits 0 when its LLM layer fails (INFO `LLM_ANALYSIS_FAILED`): `pipeline/scan.ts` fails closed on it and on 0 tokens; missing `ANTHROPIC_API_KEY` fails the scan
+- Plagiarism text = `.md/.txt` files minus frontmatter, fenced code, `LICENSE*`, `scripts/`; a conversion's origin repo URLs are not checked (licensed copy); web hits on `APP_URL` and this repo are ignored (skill updates)
+- `changed-skills.sh` takes an optional `[root]` for the head's files on disk
 
 ---
 
