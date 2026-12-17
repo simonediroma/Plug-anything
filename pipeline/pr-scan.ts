@@ -1,11 +1,12 @@
 // Usage: npx tsx pipeline/pr-scan.ts --out <dir> <skill folder>...
 // Secret-using checks, run by pr-scan.yml with base-branch code on the PR's skill folders (data only):
-// skill-scanner with the LLM layer (SKILL_SCANNER_LLM_API_KEY) and the web plagiarism check
+// skill-scanner with the LLM layer (SKILL_SCANNER_LLM_API_KEY), plagiarism against cited sources (repeated
+// here because pr-checks runs PR code, which a hostile PR can edit) and the web plagiarism check
 // (BRAVE_SEARCH_API_KEY, optional). Writes <out>/scan.sarif for Code Scanning. Exits 1 on any failure.
 // Run it from the folder that holds the PR's skills/ tree, so SARIF paths match the repo.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { plagiarismTargets, readSkillText } from "./plagiarism";
+import { checkCitedSources, plagiarismTargets, readSkillText } from "./plagiarism";
 import { reportLines, writeSummary, type SkillReport } from "./report";
 import { mergeSarif, runScan } from "./scan";
 import { checkWeb } from "./websearch";
@@ -35,7 +36,11 @@ async function main(): Promise<void> {
     const targets = plagiarismTargets(dir);
     if (!targets) r.errors.push("PROVENANCE.json missing or invalid");
     else {
-      const web = await checkWeb(readSkillText(dir), {
+      const text = readSkillText(dir);
+      const cited = await checkCitedSources(text, targets.sources);
+      r.errors.push(...cited.errors);
+      r.warnings.push(...cited.warnings);
+      const web = await checkWeb(text, {
         key: env.BRAVE_SEARCH_API_KEY,
         cited: targets.sources,
         ignorePrefixes: [...targets.ignorePrefixes, ...ignorePrefixes],
