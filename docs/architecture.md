@@ -1,0 +1,116 @@
+# Plug-Anything — Architecture and Technical References
+
+## Project
+
+**Plug-Anything** — an MCP hub of agent skills: find them, load them over SEP-2640, see measured scores, and let agents write new ones.
+
+**Objective:** for agent builders (primary, v1) and skill creators, human or agent (secondary): a remote MCP hub that searches skills (`search`/`fetch`), serves each skill through its own SEP-2640 server, measures how much a skill helps (with/without, declared model and tasks), and teaches agents to create and submit skills. Source of truth: `project-spec.md` v2.1 (frozen). Detailed context: `docs/architecture-context.md`.
+
+---
+
+## Tech Stack
+
+| Layer | Technology |
+|-------|-----------|
+| Frontend | Vanilla, server-side rendered HTML from the same Worker (TS template functions), edge-cached; minimal JS as progressive enhancement. SEO (semantic HTML, meta/OG, JSON-LD, sitemap) + agent-ready (`/llms.txt`, `<url>.md`) |
+| Backend | Cloudflare Worker, TypeScript strict. MCP over Streamable HTTP: `@modelcontextprotocol/server` v2 + `@olaservo/ext-skills` (SEP-2640, experimental) |
+| Database | D1 (SQLite) via plain SQL + typed helpers; Vectorize (semantic index); R2 `SKILL_FILES` (content-addressed by sha256); KV `CACHE` (cache, rate limits); Queues `TEST_JOBS` (measured tests) |
+| Deploy | Wrangler + GitHub Actions (PR pipeline, deploy on merge to `main`) |
+| Auth | None to use the hub. Admin ingest: bearer `INGEST_TOKEN`. Contributors: GitHub account (PR author); key submission per spike M8 |
+
+---
+
+## Architecture
+
+Single Worker, routed by path; the catalog of skills lives as files in the repo (`skills/`) and is ingested into D1/R2/Vectorize on merge.
+
+### Repository Structure
+
+```
+plug-anything/
+├── worker/
+│   ├── src/
+│   │   ├── index.ts         # fetch (router), queue
+│   │   ├── lib/             # router, errors, sql, storage, crypto, ratelimit
+│   │   ├── catalog/         # ingest, manifest, skill store (M1)
+│   │   ├── skills/          # SEP-2640 per-skill servers (M2), proxy (M4)
+│   │   ├── hub/             # search/fetch (M3), registry + well-known (M9)
+│   │   ├── tests/           # measured tests: queue consumer (M7)
+│   │   ├── keys/            # contributor BYOK keys (M8)
+│   │   └── site/            # SSR pages (UI-1, UI-2)
+│   └── test/                # Vitest (workers pool)
+├── skills/                  # catalog: skills/<category>/<name>/{SKILL.md, references/, evals/, PROVENANCE.json}
+├── meta-skill/              # "create a skill" skill (M10)
+├── pipeline/                # CI checks run on PRs (M5, M6)
+├── site/assets/             # CSS + small JS
+├── migrations/              # D1 SQL migrations, one per macro that needs it
+├── .github/workflows/       # pr-checks.yml (M5), deploy.yml (M12)
+├── docs/
+├── wrangler.toml
+└── package.json
+```
+
+---
+
+## Environment Variables
+
+| Variable | Description | Example |
+|----------|-------------|---------|
+| `APP_URL` | Public base URL | `https://plug-anything.<account>.workers.dev` |
+| `INGEST_TOKEN` | Bearer token for `POST /admin/ingest` (secret) | 64 hex chars |
+| `KEY_ENCRYPTION_KEY` | AES-256 key for contributor API keys, base64 (secret) | 44 chars base64 |
+| `TEST_MONTHLY_CAP_USD` | Global monthly cap for tests we pay | `⏳ DECISION (spike-M7-d2)` |
+| `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY` | Project keys for measured tests (secrets) — which ones per spike-M7-d1 | — |
+
+Local: `.dev.vars` (gitignored), template in `.dev.vars.example`.
+
+---
+
+## I/O Schema — Main Flows
+
+**Ingest (on merge):**
+```
+skills/<id>/ → pipeline bundle {files, sha256} → POST /admin/ingest
+→ R2 files/<sha256> + D1 skills/skill_versions/skill_files + Vectorize upsert → status "unverified"
+```
+
+**Search (hub):**
+```
+MCP tools/call search {query, context?, maxTokenBudget?} → Vectorize + D1 filters → verified first
+→ results [{id, title, url, skillUri, serverUrl, status, score?}]
+MCP tools/call fetch {id} → full SKILL.md + metadata
+```
+
+**Load (per skill):**
+```
+/s/<id>/mcp: skills/list → skills/get skill://<id>/SKILL.md → resources/read skill://<id>/<file>
+```
+
+**Measured test:**
+```
+merge → enqueue TEST_JOBS {skillId, versionId, keyMode} → with/without runs on declared model → judge
+→ test_runs + skills.score/score_model → status "verified"
+```
+
+---
+
+## Commands
+
+```bash
+npm run dev                          # wrangler dev (local D1/R2/KV/Queues)
+npm test                             # Vitest
+npm run typecheck                    # tsc --noEmit
+npm run pipeline -- skills/<id>      # run PR checks locally on one skill
+npx wrangler d1 migrations apply DB --local   # apply migrations (--remote on prod)
+npx wrangler deploy                  # deploy
+```
+
+---
+
+## Operational Notes
+
+- `@olaservo/ext-skills` is experimental and peers on `@modelcontextprotocol/server` v2: pin exact versions; compatibility with Workers is spike M2.
+- Skill ids are paths (`martial-arts/kung-fu`); the last segment equals the Agent Skills `name`.
+- SEP-2640 limits: 512 files and 16 MiB per skill — enforced by the pipeline, re-checked on ingest.
+- Ranking: verified before unverified, then semantic similarity; never similarity alone (search poisoning).
+- Test method: archived spike M4 (`docs/archive/translator-v2/docs/spike-M4.md`): 3 tasks + assertions + LLM judge, with vs. without the skill.

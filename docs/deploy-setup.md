@@ -1,0 +1,51 @@
+# Plug-Anything — Deploy Setup
+
+> Derived from `docs/architecture-context.md` (Deploy field). The author already has a Cloudflare account; this is a first-time setup guide for this Worker.
+
+## Decision
+
+- **Platform:** Cloudflare Workers (single Worker) + D1, Vectorize, R2, KV, Queues, Workers AI (embeddings)
+- **Strategy:** serverless; Wrangler deploy from GitHub Actions on merge to `main`
+- **Budget:** no ceiling set; Workers Paid plan ($5/mo) assumed for Queues and higher limits — verify against current Cloudflare pricing
+- **Region / compliance:** none declared; contributor API keys are personal data of a sort — keep them encrypted, never logged
+- **Domain:** platform-provided `*.workers.dev` subdomain for now
+
+## Prerequisites
+
+- [ ] Cloudflare account with Workers Paid plan
+- [ ] CLI installed: `npm i -D wrangler`
+- [ ] Authenticated: `npx wrangler login`
+- [ ] GitHub repo secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `INGEST_TOKEN`
+
+## Setup steps
+
+1. Create resources: `npx wrangler d1 create plug-anything`, `npx wrangler r2 bucket create plug-anything-skills`, `npx wrangler kv namespace create CACHE`, `npx wrangler queues create test-jobs`, `npx wrangler vectorize create skills-index --dimensions=768 --metric=cosine`
+2. Paste the returned ids into `wrangler.toml`
+3. Apply migrations: `npx wrangler d1 migrations apply DB --remote`
+4. Set secrets: `npx wrangler secret put INGEST_TOKEN`, `KEY_ENCRYPTION_KEY`, and the LLM keys chosen in spike M7
+5. Domain: none for now
+6. First deploy: `npx wrangler deploy`
+7. Verify: `curl https://<worker>.workers.dev/health` → `{"ok":true}`
+
+## Environment variables to set on the platform
+
+| Variable | Where it comes from | Set on platform? |
+|----------|---------------------|-------------------|
+| `APP_URL` | `wrangler.toml [vars]` | [ ] |
+| `INGEST_TOKEN` | generated locally (`openssl rand -hex 32`) | [ ] |
+| `KEY_ENCRYPTION_KEY` | generated locally (`openssl rand -base64 32`) | [ ] |
+| `TEST_MONTHLY_CAP_USD` | spike M7-d2 | [ ] |
+| LLM API keys | provider dashboards, per spike M7-d1 | [ ] |
+
+## Cost check
+
+- Estimated cost at current scale: Workers Paid base ($5/mo) + LLM test spend up to `TEST_MONTHLY_CAP_USD`.
+- Re-check once usage is known.
+
+## Rollback procedure
+
+`npx wrangler rollback` to the previous deployment (or `npx wrangler deployments list` and roll back by id). D1 migrations are forward-only: write a new migration to undo.
+
+## Notes
+
+- Vectorize dimensions must match the embedding model chosen in M3 (768 for `@cf/baai/bge-base-en-v1.5`).

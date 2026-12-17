@@ -59,3 +59,4 @@ belong in `project-spec.md` alone.
 | 2026-12-17 | Integrated 10 issues from cycle 1 (+1 accepted into §10), spec updated to v2.0 (hardened), translated to English. Rule: all repo files in English | Settle messages (§5) with the author; then freeze or /cdp:demolish cycle 2 |
 | 2026-12-17 | Spec v2.1 frozen (author confirmed) | /cdp:arch-init, then /cdp:spec-to-code |
 | 2026-12-17 | arch-init: docs/architecture-context.md (single TS Worker: hub + per-skill SEP-2640 servers, D1/Vectorize/R2/KV/Queues, SSR vanilla site, SEO + agent-ready) | /cdp:spec-to-code |
+| 2026-12-17 | spec-to-code (Claude Code, GREENFIELD, memory committed, prefix PLUG, no hooks): CLAUDE.md, CLAUDE_MEMORY.md, HANDOFF.md, docs/architecture.md, lessons.md, deploy-setup.md, 13 prompts, 2 INVESTIGATION spikes (M2, M6), 2 DECISION spikes (M7: 2 questions, M8: 1) | Answer DECISIONs M7/M8, investigate M2/M6, start M0 |

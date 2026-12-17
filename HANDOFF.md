@@ -1,0 +1,29 @@
+# Plug-Anything — Handoff
+
+## Execution order
+
+M0 → M1 → M3 → M5 → UI-1 → M2 (after spike) → M4 → M9 → M10 → M11 → UI-2 → M6 (after spike) → M7 → M8 (after decisions) → M12
+
+## How to start
+
+1. Clone the repo: `git clone https://github.com/simonediroma/plug-anything`
+2. Copy `.dev.vars.example` → `.dev.vars` and fill in the variables (after M0)
+3. `npm install && npm run dev` (after M0)
+4. Open a Claude Code session in the repo root
+5. Write: `what's the next task?`
+
+## Assumptions (to verify)
+
+- Workers Paid plan ($5/mo) is enough for Queues, Vectorize and Workers AI at v1 volumes — check current pricing
+- `@modelcontextprotocol/server` v2 runs on Workers (spike M2)
+- MCP Registry names `io.github.simonediroma/<name>` until we own a domain namespace
+- Embedding model `@cf/baai/bge-base-en-v1.5` (768 dims) is good enough for skill search
+
+## Product decisions not covered by the PRD
+
+3 product decisions not covered by the PRD, see `docs/spike-M7.md` (d1 test models, d2 monthly cap value) and `docs/spike-M8.md` (d1 how contributors submit their keys) — kind: DECISION. Each is evidence the spec was not fully frozen on that point: the next demolition should look for this kind of gap.
+
+## Notes
+
+- No plugin required — all context is in CLAUDE.md and CLAUDE_MEMORY.md
+- CLAUDE_MEMORY.md is tracked by git — this project is worked in Claude Code web/desktop sessions, which clone the repo fresh every time. An unpushed memory update is lost when the session ends: commit the memory update together with the task's changes and push the session branch. The update becomes visible to new sessions once the PR merges.

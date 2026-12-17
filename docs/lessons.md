@@ -1,0 +1,21 @@
+# Plug-Anything — Lessons
+
+Consolidated patterns and errors to avoid. Seeded from the translator prototype (archived in `docs/archive/translator-v2/`) and the onboarding research; add entries as macros land.
+
+## From the prototype and research
+
+- **GitHub from the browser:** unauthenticated API = 60 req/hour and CORS issues. All GitHub access is server-side or in Actions.
+- **Repo URL parsing:** strip `https://github.com/` before matching `owner/repo[@ref][/subdir]`.
+- **Link rewriting:** paths to support files (`references/x.md`) must resolve where the files land, or the skill points to nothing.
+- **Popularity proxy:** GitHub has no download counts; stars + 2×forks + recent push (≤120 days) if a popularity signal is ever needed.
+- **Measured vs estimated:** an estimated score read as a measurement was the core weakness of v1 — only measured scores ship.
+- **SEP-2640 approval is digest-bound:** hosts re-approve when any file digest changes, so never mutate a published version.
+- **Text-only skills travel best:** scripts and `allowed-tools` need host approval; prefer text-only content in seed skills.
+- **Token budget matters:** agents pay for context — every `search` response honours a token budget (MS Learn `maxTokenBudget`, Context7 `tokens`).
+
+## Decisions already made
+
+- Stack all Cloudflare (single Worker, D1, Vectorize, R2, KV, Queues) — see `docs/architecture-context.md`.
+- No new protocols; extensions only under `io.pluganything/*`, declared and documented.
+- Submission is a GitHub PR; no custom submission tool.
+- v1: only permissive licenses (MIT, Apache-2.0, BSD, CC-BY, CC0).
