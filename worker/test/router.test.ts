@@ -39,4 +39,43 @@ describe("router", () => {
     expect(text).not.toContain("secret");
     expect(text).not.toContain("at ");
   });
+
+  describe("path params", () => {
+    const echo = (_req: Request, _env: Env, params: Record<string, string>) => Response.json(params);
+    const routes = [
+      { method: "GET", path: "/skills/:id+", handler: echo },
+      { method: "POST", path: "/s/:id+/mcp", handler: echo },
+      { method: "GET", path: "/v0/servers/:name", handler: echo },
+    ];
+    const get = (url: string, method = "GET") => handle(new Request(url, { method }), {} as Env, routes);
+
+    it(":id+ captures a multi-segment id", async () => {
+      expect(await (await get("http://x/skills/martial-arts/kung-fu")).json()).toEqual({ id: "martial-arts/kung-fu" });
+    });
+
+    it(":id+ followed by a literal suffix", async () => {
+      const res = await get("http://x/s/cooking/fry-an-egg/mcp", "POST");
+      expect(await res.json()).toEqual({ id: "cooking/fry-an-egg" });
+    });
+
+    it(":name matches exactly one segment", async () => {
+      expect(await (await get("http://x/v0/servers/abc")).json()).toEqual({ name: "abc" });
+      expect((await get("http://x/v0/servers/a/b")).status).toBe(404);
+    });
+
+    it("params are URL-decoded", async () => {
+      expect(await (await get("http://x/v0/servers/a%20b")).json()).toEqual({ name: "a b" });
+    });
+
+    it("an empty param does not match", async () => {
+      expect((await get("http://x/skills/")).status).toBe(404);
+      expect((await get("http://x/s//mcp", "POST")).status).toBe(404);
+    });
+
+    it("malformed encoding returns 400 invalid_request", async () => {
+      const res = await get("http://x/v0/servers/%E0%A4%A");
+      expect(res.status).toBe(400);
+      expect(((await res.json()) as { error: { code: string } }).error.code).toBe("invalid_request");
+    });
+  });
 });

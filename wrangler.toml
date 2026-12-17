@@ -27,3 +27,8 @@ index_name = "skills-index"
 
 [ai]
 binding = "AI"
+
+# Static site assets (UI-1): served before the Worker when a file matches.
+[assets]
+directory = "./site/assets"
+binding = "ASSETS"
