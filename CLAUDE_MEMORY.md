@@ -14,7 +14,7 @@
 - [ ] M4 — Hub proxy of the found skill + install link (needs M2) — `prompts/M4_hub_proxy.md`
 - [x] M5 — PR pipeline: format, limits, license, provenance → "unverified" — `prompts/M5_pr_pipeline.md`
 - [ ] M6 — Plagiarism check + injection/script scan — `prompts/M6_scan_plagiarism.md`
-- [ ] M7 — Measured tests → "verified" — `prompts/M7_measured_tests.md`
+- [x] M7 — Measured tests → "verified" — `prompts/M7_measured_tests.md`
 - [ ] M8 — Contributor BYOK keys (Sign in with GitHub) — `prompts/M8_contributor_keys.md`
 - [ ] M9 — Registry and discovery (needs M2) — `prompts/M9_registry_discovery.md`
 - [ ] M10 — Meta-skill "create a skill" (needs M2) — `prompts/M10_meta_skill.md`
@@ -28,16 +28,12 @@
 ## Current Session
 
 **Last session:** 2026-12-17
-**Branch:** `claude/plug-m0-1-routing`
-**Current PR:** see M0.1 PR (M5 #8 already merged)
+**Branch:** `claude/plug-m7-measured-tests`
+**Current PR:** M7 (Wave 1, parallel with M2 and UI-1)
 
 **Next session — start here:**
-M0.1 removes the shared hotspots (router.ts, index.ts routes, assets in wrangler.toml). Once it merges, run up to 3 parallel sessions, each on its own branch from `main`, in waves:
-- Wave 1: M2 · UI-1 · M7
-- Wave 2: M4 (needs M2) · UI-2 (needs UI-1) · M8 (needs M7)
-- Wave 3: M9 · M10 · M6 (needs M7)
-- Wave 4: M11 (after M6: both touch `pipeline/`), then M12 alone
-Routes go in the module's own `routes.ts` (`skills/`, `site/`, `keys/`, `hub/registry/`), not in `index.ts`. M7 is the only Wave 1 session that edits `index.ts` (queue handler) and `wrangler.toml` (queue, vars).
+Wave 1 = M2 · UI-1 · M7 (this PR). When all three merge, run Wave 2: M4 (needs M2) · UI-2 (needs UI-1) · M8 (needs M7) — each on its own branch from `main`; then Wave 3: M9 · M10 · M6; Wave 4: M11, then M12 alone. Routes go in the module's own `routes.ts`, not in `index.ts`.
+M8 notes from M7: `TestJob.keyMode` and `test_runs.key_mode` already accept `byok`; `lib/llm.ts` prices only `claude-haiku-5-5` (a model without a price cannot be tested) — BYOK models need prices and provider calls there. M7 decisions are in the PR description (`finished_at` column added; known gap: a known version becoming current again is not re-tested).
 
 ---
 
