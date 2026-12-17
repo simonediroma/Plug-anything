@@ -1,0 +1,60 @@
+:root {
+  --bg: #ffffff;
+  --fg: #1a1a1a;
+  --muted: #555555;
+  --line: #d9d9d9;
+  --link: #0b57d0;
+  --ok-bg: #e6f4ea;
+  --ok-fg: #0d652d;
+  --warn-bg: #fef7e0;
+  --warn-fg: #7a4f01;
+  --code-bg: #f3f3f3;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121212;
+    --fg: #ececec;
+    --muted: #b0b0b0;
+    --line: #3a3a3a;
+    --link: #8ab4f8;
+    --ok-bg: #12351f;
+    --ok-fg: #a8dab5;
+    --warn-bg: #3a2e05;
+    --warn-fg: #fde293;
+    --code-bg: #1f1f1f;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0 auto;
+  max-width: 52rem;
+  padding: 0 1rem 2rem;
+  background: var(--bg);
+  color: var(--fg);
+  font: 1rem/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+a { color: var(--link); }
+a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: 1rem; top: 1rem; background: var(--bg); padding: .5rem; }
+header.site { display: flex; flex-wrap: wrap; gap: .25rem 1rem; align-items: baseline; padding: 1rem 0; border-bottom: 1px solid var(--line); }
+header.site span, .meta, footer.site { color: var(--muted); }
+.brand { font-weight: 700; font-size: 1.15rem; text-decoration: none; }
+footer.site { margin-top: 3rem; border-top: 1px solid var(--line); font-size: .9rem; }
+.search { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: 1rem 0 1.5rem; }
+.search label { flex-basis: 100%; font-weight: 600; }
+.search input { flex: 1 1 16rem; min-width: 0; padding: .55rem .7rem; font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--muted); border-radius: 6px; }
+.search button { padding: .55rem 1rem; font: inherit; color: var(--bg); background: var(--fg); border: 0; border-radius: 6px; cursor: pointer; }
+.skills { list-style: none; padding: 0; }
+.skills li { padding: 1rem 0; border-bottom: 1px solid var(--line); }
+.skills h2 { margin: 0 0 .25rem; font-size: 1.1rem; }
+.skills p { margin: .25rem 0; overflow-wrap: anywhere; }
+.badge { display: inline-block; padding: .05rem .5rem; border-radius: 999px; font-size: .85rem; font-weight: 600; }
+.badge.verified { background: var(--ok-bg); color: var(--ok-fg); }
+.badge.unverified { background: var(--warn-bg); color: var(--warn-fg); }
+.lead { font-size: 1.1rem; overflow-wrap: anywhere; }
+code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9rem; overflow-wrap: anywhere; }
+pre { background: var(--code-bg); padding: .75rem; border-radius: 6px; overflow-x: auto; white-space: pre-wrap; }
+.provenance dt { font-weight: 600; margin-top: .5rem; }
+.provenance dd { margin: 0; overflow-wrap: anywhere; }
+.provenance ul { margin: 0; padding-left: 1.2rem; }
