@@ -29,7 +29,7 @@
 
 **Last session:** 2026-12-17
 **Branch:** `claude/plug-ui-2-site-docs` (UI-2, Wave 2; M4 and M8 on their own branches)
-**Current PR:** Wave 1 merged — M7 #10, UI-1 #11, M2 #12
+**Current PR:** #15 (UI-2, open) — Wave 1 merged: M7 #10, UI-1 #11, M2 #12
 
 **Next session — start here:**
 M2: run `npm run conformance` once (official runner `@modelcontextprotocol/conformance@0.2.0-alpha.12`, skills scenarios against `wrangler dev --local`; see `docs/conformance.md`). In the M2 session the run was blocked, so this criterion is not verified yet. If it passes, mark M2 `[x]`; if a scenario fails, fix it in `worker/src/skills/source.ts`/`server.ts`.
