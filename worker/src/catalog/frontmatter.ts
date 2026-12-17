@@ -10,7 +10,8 @@ function invalid(message: string): AppError {
   return new AppError("invalid_frontmatter", message, 400);
 }
 
-export function parseSkillMd(text: string): SkillMeta {
+// The frontmatter mapping, verbatim (SEP-2640 entries carry it as JSON).
+export function parseFrontmatter(text: string): Record<string, unknown> {
   const match = /^---\r?\n([\s\S]*?)\r?\n---(\r?\n|$)/.exec(text);
   if (!match) throw invalid("SKILL.md must start with a YAML frontmatter block");
   let data: unknown;
@@ -20,7 +21,11 @@ export function parseSkillMd(text: string): SkillMeta {
     throw invalid("SKILL.md frontmatter is not valid YAML");
   }
   if (typeof data !== "object" || data === null) throw invalid("SKILL.md frontmatter must be a mapping");
-  const { name, description, license } = data as Record<string, unknown>;
+  return data as Record<string, unknown>;
+}
+
+export function parseSkillMd(text: string): SkillMeta {
+  const { name, description, license } = parseFrontmatter(text);
   if (typeof name !== "string" || name.length > 64 || !NAME_RE.test(name)) {
     throw invalid("name must be lowercase letters, digits and single hyphens, at most 64 characters");
   }

@@ -7,7 +7,7 @@ import { LICENSE_ALLOWLIST, type Provenance } from "./provenance";
 // SEP-2640 limits per skill.
 export const MAX_FILES = 512;
 export const MAX_BYTES = 16 * 1024 * 1024;
-const ID_RE = /^[a-z0-9-]+(\/[a-z0-9-]+)*$/;
+export const ID_RE = /^[a-z0-9-]+(\/[a-z0-9-]+)*$/;
 
 export type Bundle = { id: string; files: BundleFile[] };
 export type IngestResult = { id: string; version: string; created: boolean };
