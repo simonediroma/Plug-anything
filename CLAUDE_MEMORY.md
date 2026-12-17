@@ -28,7 +28,7 @@
 
 **Last session:** 2026-12-17
 **Branch:** `claude/plug-m5-pr-pipeline`
-**Current PR:** https://github.com/simonediroma/Plug-anything/pull/6
+**Current PR:** https://github.com/simonediroma/Plug-anything/pull/8 (M3: https://github.com/simonediroma/Plug-anything/pull/7)
 
 **Next session — start here:**
 M5 done (pending PR merge); M3 also pending (PR #7, branch `claude/plug-m3-hub-search-fetch`). Both branch from `main` after M1 and both touch `worker/src/catalog/store.ts`: whichever merges second must merge `main` in and update M3's `worker/test/search.test.ts` (`ingestSkill` now takes a third `provenance` argument). Next: UI-1 (`prompts/UI-1_site_catalog.md`) on a new branch `claude/plug-ui-1-site-catalog` from `main` once M3 and M5 merge. Order: UI-1 → M2 → M4 → M9 → M10 → M11 → UI-2 → M7 → M8 → M6 → M12.
