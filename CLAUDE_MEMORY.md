@@ -14,7 +14,7 @@
 - [ ] M4 — Hub proxy of the found skill + install link (needs M2) — `prompts/M4_hub_proxy.md`
 - [x] M5 — PR pipeline: format, limits, license, provenance → "unverified" — `prompts/M5_pr_pipeline.md`
 - [ ] M6 — Plagiarism check + injection/script scan — `prompts/M6_scan_plagiarism.md`
-- [ ] M7 — Measured tests → "verified" — `prompts/M7_measured_tests.md`
+- [x] M7 — Measured tests → "verified" — `prompts/M7_measured_tests.md`
 - [ ] M8 — Contributor BYOK keys (Sign in with GitHub) — `prompts/M8_contributor_keys.md`
 - [ ] M9 — Registry and discovery (needs M2) — `prompts/M9_registry_discovery.md`
 - [ ] M10 — Meta-skill "create a skill" (needs M2) — `prompts/M10_meta_skill.md`
@@ -28,15 +28,12 @@
 ## Current Session
 
 **Last session:** 2026-12-17
-**Branch:** `claude/plug-ui-1-site-catalog`
-**Current PR:** UI-1 PR (Wave 1, parallel with M2 and M7)
+**Branch:** `main` (Wave 1 merging)
+**Current PR:** Wave 1 — M7 #10 merged; UI-1 #11, M2 #12 merging
 
 **Next session — start here:**
-Wave 1 in progress (M2 · UI-1 · M7); UI-1 done, PR open. Remaining waves, each session on its own branch from `main`:
-- Wave 2: M4 (needs M2) · UI-2 (needs UI-1) · M8 (needs M7)
-- Wave 3: M9 · M10 · M6 (needs M7)
-- Wave 4: M11 (after M6: both touch `pipeline/`), then M12 alone
-Routes go in the module's own `routes.ts`, not in `index.ts`. UI-2: add docs routes to `worker/src/site/routes.ts`, reuse `html`/`htmlPage`/`cachedPage`/`seoHead` from `worker/src/site/`.
+Wave 1 = M2 · UI-1 · M7. Then Wave 2: M4 (needs M2) · UI-2 (needs UI-1) · M8 (needs M7) — each on its own branch from `main`; then Wave 3: M9 · M10 · M6; Wave 4: M11, then M12 alone. Routes go in the module's own `routes.ts`, not in `index.ts`. UI-2: add docs routes to `worker/src/site/routes.ts`, reuse `html`/`htmlPage`/`cachedPage`/`seoHead` from `worker/src/site/`.
+M8 notes from M7: `TestJob.keyMode` and `test_runs.key_mode` already accept `byok`; `lib/llm.ts` prices only `claude-haiku-5-5` (a model without a price cannot be tested) — BYOK models need prices and provider calls there. M7 decisions are in the PR description (`finished_at` column added; known gap: a known version becoming current again is not re-tested).
 
 UI-1 decisions (to fold into "Decisions made" on merge):
 - Site pages render through `html` tagged template (`worker/src/site/html.ts`): every interpolation escaped unless `SafeHtml`; JSON-LD escapes `<` as `\u003c`. CSP `default-src 'none'`, only same-origin CSS/JS

@@ -1,4 +1,5 @@
 import { AppError } from "../lib/errors";
+import { enqueueTestIfNew } from "../tests/consumer";
 import { parseProvenance } from "./provenance";
 import { ingestSkill, MAX_BYTES } from "./store";
 
@@ -55,5 +56,8 @@ export async function ingestHandler(request: Request, env: Env): Promise<Respons
     return { path, bytes: decodeBase64(contentBase64) };
   });
 
-  return Response.json(await ingestSkill(env, { id, files: bundleFiles }, parseProvenance(provenance)));
+  const result = await ingestSkill(env, { id, files: bundleFiles }, parseProvenance(provenance));
+  // One measured test per version (M7); also retries an enqueue that failed on a previous ingest.
+  await enqueueTestIfNew(env, result.id, result.version);
+  return Response.json(result);
 }

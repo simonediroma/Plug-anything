@@ -1,0 +1,36 @@
+import { price } from "../lib/llm";
+
+const MAX_DELAY_SECONDS = 12 * 3600; // Queues limit on delaySeconds.
+
+export function monthStart(now: Date, offset = 0): Date {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset, 1));
+}
+
+// Spend = sum of test_runs.cost_usd recorded this UTC month: no separate counter to drift.
+export async function spentThisMonth(env: Env, now: Date): Promise<number> {
+  const row = await env.DB.prepare("SELECT COALESCE(SUM(cost_usd), 0) AS spent FROM test_runs WHERE finished_at >= ?")
+    .bind(monthStart(now).toISOString())
+    .first<{ spent: number }>();
+  return row?.spent ?? 0;
+}
+
+// Not-a-number caps fail closed: nothing runs.
+export function monthlyCap(env: Env): number {
+  const cap = Number(env.TEST_MONTHLY_CAP_USD);
+  return Number.isFinite(cap) ? cap : 0;
+}
+
+// Upper bound: every call uses its max output; skill text ≈ 4 chars per token.
+export function estimateCost(model: string, skillChars: number, tasks: number): number {
+  const skill = Math.ceil(skillChars / 4);
+  const input = skill + 500 + tasks * (skill + 500 + 500 + 2 * (4000 + 1000));
+  const output = 4000 + tasks * (2 * 4000 + 2 * 2000);
+  const p = price(model);
+  return (input * p.input + output * p.output) / 1_000_000;
+}
+
+// Deferred jobs come back at most every 12 h until the month rolls over.
+export function deferDelaySeconds(now: Date): number {
+  const untilNextMonth = Math.ceil((monthStart(now, 1).getTime() - now.getTime()) / 1000);
+  return Math.max(1, Math.min(MAX_DELAY_SECONDS, untilNextMonth));
+}
