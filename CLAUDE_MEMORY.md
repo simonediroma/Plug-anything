@@ -18,7 +18,7 @@
 - [x] M8 — Contributor BYOK keys (Sign in with GitHub) — `prompts/M8_contributor_keys.md`
 - [x] M9 — Registry and discovery (needs M2) — `prompts/M9_registry_discovery.md`
 - [x] M10 — Meta-skill "create a skill" (needs M2) — `prompts/M10_meta_skill.md`
-- [ ] M11 — Embodied layer: conventions + 2 demo skills (needs M2) — `prompts/M11_embodied.md`
+- [ ] M11 — Embodied layer: conventions + 2 demo skills (needs M2) — `prompts/M11_embodied.md` — implemented (PR open); the 2 demos wait for a real human review (`reviewedBy`), pipeline fails them until then
 - [x] UI-1 — SSR site: catalog and skill pages — `prompts/UI-1_site_catalog.md`
 - [x] UI-2 — Docs pages, `llms.txt`, Markdown versions — `prompts/UI-2_site_docs_agent_ready.md`
 - [ ] M12 — Deploy — `prompts/M12_deploy.md`
@@ -28,10 +28,17 @@
 ## Current Session
 
 **Last session:** 2026-12-17
-**Branch:** `main` (Wave 3 merged; M11 next)
-**Current PR:** Wave 3 merged — M10 #16, M9 #17, M6 #18
+**Branch:** `claude/plug-m11-embodied` (M11)
+**Current PR:** M11 (see PR list; open, not merged)
 
 **Next session — start here:**
+M11 (PR open): the owner reviews `skills/cooking/fry-an-egg/references/embodied.md` and `skills/martial-arts/kung-fu/references/embodied.md` (physics, stop signals, example values and their sources) and adds `"reviewedBy": "<login>"` to both `PROVENANCE.json`; until then pr-checks fails them on purpose (an agent must never fill `reviewedBy`). Then merge, then M12.
+
+M11 decisions (to fold into "Decisions made" on merge):
+- Embodied metadata parsed by `embodiedMeta()` (`catalog/frontmatter.ts`), validated in `parseSkillMd` (values must be strings); not stored in D1: `skillSource` derives `_meta["io.pluganything/embodied"] = {embodiment, sensors, actuators, resource?}` from the stored SKILL.md, so dedicated server and hub proxy both carry it. Id taken from `EXTENSIONS` (typed literal)
+- `PROVENANCE.json.reviewedBy` (GitHub login) accepted by `parseProvenance`; not stored on ingest (no migration). The review gate lives in the pipeline only (`pipeline/checks.ts`): embodied = `references/embodied.md` or any embodied metadata key → needs `io.pluganything/embodiment`, the disclaimer "knowledge, not robot control", sections Goal / Physical principles / Calibration / Stop signals / Safety, and `reviewedBy`
+- Conventions documented in the existing `docs/site/extensions.md` (no `docs/extensions/embodied.md`: it would duplicate the page the sync test already guards)
+
 M6 (PR open): once `ANTHROPIC_API_KEY` is available, run `SKILL_SCANNER_LLM_API_KEY=… SKILL_SCANNER_LLM_MODEL=claude-haiku-5-5 npm run redteam` and record the measured recall in `docs/spike-M6.md` (static only: 6/20 flagged, 10/10 controls pass). If < 18/20, try `--llm-consensus-runs 3` (DDR). Owner: make `PR scan` a required status check (`docs/deploy-setup.md`).
 M2: run `npm run conformance` once (official runner `@modelcontextprotocol/conformance@0.2.0-alpha.12`, skills scenarios against `wrangler dev --local`; see `docs/conformance.md`). In the M2 session the run was blocked, so this criterion is not verified yet. If it passes, mark M2 `[x]`; if a scenario fails, fix it in `worker/src/skills/source.ts`/`server.ts`.
 Wave 1 = M2 · UI-1 · M7. Then Wave 2: M4 (needs M2) · UI-2 (needs UI-1) · M8 (needs M7) — each on its own branch from `main`; then Wave 3: M9 · M10 · M6; Wave 4: M11, then M12 alone. Routes go in the module's own `routes.ts`, not in `index.ts`. UI-2 done (PR pending merge): new docs pages are a `docs/site/<slug>.md` + an entry in `DOCS` (`worker/src/site/docs.ts`); M11 adds its extension docs to `docs/site/extensions.md` and takes ids from `EXTENSIONS`.

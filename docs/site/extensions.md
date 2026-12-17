@@ -31,7 +31,34 @@ As a host or agent:
 - On the hub, call `search` with `context.agentType` set to `robot` to get only skills with an embodied layer.
 - On a skill's server, the `skills/list` entry carries the same data under `_meta["io.pluganything/embodied"]`; read `skill://<skill-id>/references/embodied.md` with `resources/read`.
 
+The `skills/list` entry looks like this (`resource` is present when the skill has `references/embodied.md`):
+
+```json
+{
+  "_meta": {
+    "io.pluganything/embodied": {
+      "embodiment": ["manipulator"],
+      "sensors": ["camera", "thermometer"],
+      "actuators": ["gripper", "spatula"],
+      "resource": "skill://cooking/fry-an-egg/references/embodied.md"
+    }
+  }
+}
+```
+
 Hosts that do not know the extension ignore it and still get the cognitive skill.
+
+### Conventions for `references/embodied.md`
+
+The embodied layer is a dynamic physical model, not fixed values: the body translates it into its own primitives and adapts to the object and the environment. The PR pipeline checks that an embodied skill (one with `references/embodied.md` or any of the metadata keys above) has:
+
+- `metadata` key `io.pluganything/embodiment` with at least one body class;
+- `references/embodied.md` with the disclaimer "knowledge, not robot control" and these sections: **Goal** and observable end state, **Physical principles**, **Calibration** (how to find the right value on the body, for example increase grip until the object stops slipping), **Stop signals**, **Safety** constraints;
+- a human review: `reviewedBy` in `PROVENANCE.json`, the GitHub login of the person who reviewed the embodied content. Embodied skills are published only after this review.
+
+Never write prescriptive values ("grip at 5 N"). A real value appears only as an example, with its conditions (body, object, environment) and its source. Robotics formats that already exist (for example ROS 2 actions, BehaviorTree.CPP XML) can be added as files; no new format is defined.
+
+Examples: `cooking/fry-an-egg` and `martial-arts/kung-fu`. They describe tasks; they are not tested on robots or in simulators.
 
 ## `io.pluganything/origin`
 
