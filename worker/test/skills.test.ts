@@ -1,6 +1,6 @@
 import { env, exports } from "cloudflare:workers";
 import { skillEntry } from "@modelcontextprotocol/server/ext/skills";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { ingestSkill } from "../src/catalog/store";
 import { fakeAiAndVectorize } from "./fakes";
 
@@ -179,6 +179,9 @@ describe("routing and limits", () => {
   });
 
   it("rate limits per IP", async () => {
+    // One fixed rate-limit window: requests straddling a minute boundary would reset the count.
+    const now = vi.spyOn(Date, "now").mockReturnValue(1_800_000_000_000);
+    onTestFinished(() => now.mockRestore());
     await ingest();
     const body = { jsonrpc: "2.0", id: 1, method: "skills/list", params: {} };
     for (let i = 0; i < 60; i++) expect((await post(`/s/${ID}/mcp`, body, "10.9.9.9")).status).toBe(200);

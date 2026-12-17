@@ -117,6 +117,42 @@ describe("skillIdOf", () => {
   it("is the path below skills/", () => {
     expect(skillIdOf("skills/cooking/fry-an-egg")).toBe("cooking/fry-an-egg");
     expect(skillIdOf("/repo/skills/a/b/")).toBe("a/b");
+    expect(skillIdOf("/Repo_X/meta-skill/create-a-skill")).toBe("create-a-skill");
+  });
+});
+
+describe("unique skill names (the registry serves one server per name)", () => {
+  function tree(skills: Record<string, string>): string {
+    const root = mkdtempSync(join(tmpdir(), "pipe-"));
+    for (const [path, name] of Object.entries(skills)) {
+      const dir = join(root, path);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, "SKILL.md"), `---\nname: ${name}\ndescription: d\nlicense: MIT\n---\n`);
+      writeFileSync(join(dir, "PROVENANCE.json"), '{"onBehalfOf":"octocat","sources":[]}');
+    }
+    return root;
+  }
+
+  it("fails a skill whose name is used by another skill in skills/", async () => {
+    const root = tree({ "skills/cooking/egg": "egg", "skills/baking/egg": "egg", "skills/cooking/toast": "toast" });
+    expect((await checkSkill(join(root, "skills/cooking/egg"), { fetch: noFetch })).join("\n")).toMatch(
+      /name "egg" is already used by skills\/baking\/egg/,
+    );
+    expect(await checkSkill(join(root, "skills/cooking/toast"), { fetch: noFetch })).toEqual([]);
+  });
+
+  it("checks meta-skill/ too, both ways", async () => {
+    const root = tree({ "skills/meta/create-a-skill": "create-a-skill", "meta-skill/create-a-skill": "create-a-skill" });
+    expect((await checkSkill(join(root, "skills/meta/create-a-skill"), { fetch: noFetch })).join("\n")).toMatch(
+      /already used by meta-skill\/create-a-skill/,
+    );
+    expect((await checkSkill(join(root, "meta-skill/create-a-skill"), { fetch: noFetch })).join("\n")).toMatch(
+      /already used by skills\/meta\/create-a-skill/,
+    );
+  });
+
+  it("the repo's own skills have unique names", async () => {
+    expect(await checkSkill("meta-skill/create-a-skill", { fetch: noFetch })).toEqual([]); // run from the repo root, as in CI
   });
 });
 
