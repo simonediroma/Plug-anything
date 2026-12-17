@@ -16,7 +16,7 @@
 - [ ] M6 — Plagiarism check + injection/script scan — `prompts/M6_scan_plagiarism.md`
 - [x] M7 — Measured tests → "verified" — `prompts/M7_measured_tests.md`
 - [x] M8 — Contributor BYOK keys (Sign in with GitHub) — `prompts/M8_contributor_keys.md`
-- [ ] M9 — Registry and discovery (needs M2) — `prompts/M9_registry_discovery.md`
+- [x] M9 — Registry and discovery (needs M2) — `prompts/M9_registry_discovery.md`
 - [ ] M10 — Meta-skill "create a skill" (needs M2) — `prompts/M10_meta_skill.md`
 - [ ] M11 — Embodied layer: conventions + 2 demo skills (needs M2) — `prompts/M11_embodied.md`
 - [x] UI-1 — SSR site: catalog and skill pages — `prompts/UI-1_site_catalog.md`
@@ -28,8 +28,8 @@
 ## Current Session
 
 **Last session:** 2026-12-17
-**Branch:** `main` (Wave 2 merged)
-**Current PR:** Wave 2 merged — M4 #13, M8 #14, UI-2 #15
+**Branch:** `claude/plug-m9-registry-discovery` (Wave 3, parallel with M10 · M6)
+**Current PR:** M9 #17 (open)
 
 **Next session — start here:**
 M2: run `npm run conformance` once (official runner `@modelcontextprotocol/conformance@0.2.0-alpha.12`, skills scenarios against `wrangler dev --local`; see `docs/conformance.md`). In the M2 session the run was blocked, so this criterion is not verified yet. If it passes, mark M2 `[x]`; if a scenario fails, fix it in `worker/src/skills/source.ts`/`server.ts`.
@@ -48,6 +48,13 @@ M8 decisions (to fold into "Decisions made" on merge):
 - Open question for the owner (security review): keys are keyed by GitHub login, which can be re-registered after a rename; binding to GitHub's numeric user id needs a schema change beyond the M8 data contract
 - Settings page `/contribute/keys` works with plain forms (`POST /contribute/keys`, `/contribute/keys/delete`), `private, no-store`, noindex. UI-2 should link it from /docs/contribute
 - Deploy (M12): `wrangler secret put` KEY_ENCRYPTION_KEY, SESSION_SECRET, GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET; OAuth app callback `${APP_URL}/auth/github/callback`
+
+M9 decisions (PR #17, to fold into "Decisions made" on merge):
+- `server.json` schema 2025-12-11, Registry OpenAPI 2025-12-01 (served under `/v0` and `/v0.1`), Discovery RFC v0.2.0 — vendored in `worker/test/schemas/`, checked by a test-only validator (`worker/test/schemas/validate.ts`)
+- Discovery `digest` = stored sha256 of SKILL.md of the current version (RFC: digest of the artifact at `url`); `type: "skill-md"` only, files served at `/.well-known/agent-skills/<name>/<path>` via `skillSource()`
+- Server name `io.github.simonediroma/<name>`; a name shared by two skills belongs to the smallest id (the other is left out of list/index) — pipeline should enforce unique names. Version `0.0.0+<12 hex of version digest>`, current version only
+- KV cache per generation (`registry:gen`), bumped by `ingestSkill`; TTL 1 h; rate limit 60/min/IP on misses and file reads
+- Docs (UI-2 area) should document the registry + well-known endpoints
 
 M4 decisions: hub `/mcp` is now an `McpServer` (tools still via low-level `mcp.server.setRequestHandler`) with `SkillsExtension` attached over `hubSkillSource(env)` (`worker/src/skills/proxy.ts`), which delegates every call to M2's `skillSource(env, id)` — same URIs, bytes, digests. Entries add `_meta["io.pluganything/origin"] = { serverUrl }` (declared extension: UI-2/M9 should document it). `skills/list` paged 20 by id, cursor = last id (validated by `ID_RE`); uri → id = longest ingested prefix (one D1 query, ≤10 segments). `search` hits and `fetch` carry `installUrl` + one-line `installHint` (added in `search.ts` so the token budget counts them). Hub `instructions`: skill content is untrusted, loading needs host approval.
 
