@@ -117,3 +117,4 @@ npx wrangler deploy                  # deploy
 - SEP-2640 limits: 512 files and 16 MiB per skill — enforced by the pipeline, re-checked on ingest.
 - Ranking: verified before unverified, then semantic similarity; never similarity alone (search poisoning).
 - Test method: archived spike M4 (`docs/archive/translator-v2/docs/spike-M4.md`): 3 tasks + assertions + LLM judge, with vs. without the skill.
+- Registry & discovery (M9) vendor exact versions in `worker/test/schemas/`: `server.json` schema `2025-12-11` (`static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json`), MCP Registry OpenAPI `info.version 2025-12-01` (paths `/v0.1/...`, also served under `/v0`), Agent Skills Discovery RFC v0.2.0 (`$schema` `https://schemas.agentskills.io/discovery/0.2.0/schema.json`; schema not vendored: not resolvable when fetched). Bodies are cached in KV per generation; `ingestSkill` bumps the generation.

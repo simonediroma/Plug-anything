@@ -1,0 +1,32 @@
+{
+  "skill_name": "create-a-skill",
+  "evals": [
+    {
+      "prompt": "I want to share my sourdough bread method as an agent skill on Plug-Anything. What files do I need and what goes in SKILL.md?",
+      "assertions": [
+        "Names SKILL.md with a YAML frontmatter containing name, description and license",
+        "Says the folder name must equal the frontmatter name",
+        "Mentions PROVENANCE.json with onBehalfOf and sources",
+        "Recommends an evals/evals.json with tasks and assertions",
+        "Says the license must be one of the allowed permissive SPDX ids such as MIT"
+      ]
+    },
+    {
+      "prompt": "Turn this instruction from a cooking blog into an agent-ready step: 'cook the onions until they look nice and golden'.",
+      "assertions": [
+        "Replaces the vague cue with an observable criterion or a time or temperature range",
+        "Includes a check to confirm the step succeeded",
+        "Includes a stop condition or fallback such as burning or smoke"
+      ]
+    },
+    {
+      "prompt": "My skill was merged into Plug-Anything yesterday. Why does it say unverified, and how does it become verified?",
+      "assertions": [
+        "Says every newly published skill starts as unverified",
+        "Explains that verified requires a measured test",
+        "Says the test compares results with and without the skill",
+        "Mentions that the score is shown with the model and tasks used"
+      ]
+    }
+  ]
+}
