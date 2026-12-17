@@ -1,0 +1,68 @@
+# Ingests the skills changed by a merge to main, published as "unverified".
+name: Ingest skills
+
+on:
+  push:
+    branches: [main]
+    paths: ["skills/**"]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: ingest
+  cancel-in-progress: false
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Skip until the Worker is deployed
+        id: gate
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          INGEST_TOKEN: ${{ secrets.INGEST_TOKEN }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$INGEST_TOKEN" ]; then
+            echo "::notice::APP_URL or INGEST_TOKEN secret not set: skipping ingest until the Worker is deployed (M12)"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.skip != 'true'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.skip != 'true'
+        with:
+          node-version: 22
+      - if: steps.gate.outputs.skip != 'true'
+        run: npx -y npm@11 ci
+
+      # on_behalf_of comes from CI (the merged PR's author), not from the file.
+      - name: PR author
+        id: author
+        if: steps.gate.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          login=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '.[0].user.login // empty')
+          echo "login=${login:-$ACTOR}" >> "$GITHUB_OUTPUT"
+
+      - name: Ingest changed skills
+        if: steps.gate.outputs.skip != 'true'
+        env:
+          INGEST_URL: ${{ secrets.APP_URL }}
+          INGEST_TOKEN: ${{ secrets.INGEST_TOKEN }}
+          ON_BEHALF_OF: ${{ steps.author.outputs.login }}
+          BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
+        run: |
+          mapfile -t dirs < <(pipeline/changed-skills.sh "$BEFORE" "$SHA")
+          if [ ${#dirs[@]} -eq 0 ]; then echo "No skill folder changed"; exit 0; fi
+          npm run -s ingest -- "${dirs[@]}"
