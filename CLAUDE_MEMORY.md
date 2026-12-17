@@ -55,6 +55,6 @@ Start from M0 (`prompts/M0_scaffold.md`) on branch `claude/plug-m0-scaffold`. In
 
 ## Operational notes
 
-- Spec is frozen (`project-spec.md` v2.1): product changes go through `/cdp:integrate`; DECISION answers must be written back to the spec section named in each spike
+- Spec `project-spec.md` v2.2: product changes go through `/cdp:integrate`; DECISION answers must be written back to the spec section named in each spike
 - Resolve spikes with `/cdp:spike-integrate`
 - `@olaservo/ext-skills` is experimental: pin exact versions
