@@ -4,7 +4,7 @@
 
 **Plug-Anything** — an MCP hub of agent skills: find them, load them over SEP-2640, see measured scores, and let agents write new ones.
 
-**Objective:** for agent builders (primary, v1) and skill creators, human or agent (secondary): a remote MCP hub that searches skills (`search`/`fetch`), serves each skill through its own SEP-2640 server, measures how much a skill helps (with/without, declared model and tasks), and teaches agents to create and submit skills. Source of truth: `project-spec.md` v2.2. Detailed context: `docs/architecture-context.md`.
+**Objective:** for agent builders (primary, v1) and skill creators, human or agent (secondary): a remote MCP hub that searches skills (`search`/`fetch`), serves each skill through its own SEP-2640 server, measures how much a skill helps (with/without, declared model and tasks), and teaches agents to create and submit skills. Source of truth: `project-spec.md` v2.2 (frozen). Detailed context: `docs/architecture-context.md`.
 
 ---
 

@@ -1,13 +1,13 @@
 ---
 version: 2.2
-status: hardened
+status: frozen
 created: 2026-12-14
 last_demolition_cycle: 2026-12-17
 demolition_cycles_count: 1
 version_history:
   - version: 2.2
     date: 2026-12-17
-    notes: "Reopened (text modified via /cdp:integrate): wrote back the author's decisions from spikes M7 (reference test model Claude Haiku 5.5, BYOK model choice, $20/month cap) and M8 (contributor sign-in with GitHub) into §3, §9, §10."
+    notes: "Reopened (text modified via /cdp:integrate): wrote back the author's decisions from spikes M7 (reference test model Claude Haiku 5.5, BYOK model choice, $20/month cap) and M8 (contributor sign-in with GitHub) into §3, §9, §10. Re-frozen 2026-12-17 (author confirmed; cycle 1 integrated, no ACT NOW open)."
   - version: 2.1
     date: 2026-12-17
     notes: "Message hierarchy (§5) tightened with the author; no change in meaning. Frozen 2026-12-17 (author confirmed; cycle 1 integrated, no ACT NOW open)."
