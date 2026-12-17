@@ -35,4 +35,5 @@ Write the failing test → implement → refactor.
 Apply `CLAUDE.md` §8 — frontend 5-axis review. Security checklist mandatory: no (read-only pages, no input).
 
 ## Notes for Claude Code
+- `/docs/contribute` links to `/contribute/keys` (M8) for contributors who want tests on their own keys.
 - `/docs/contribute` explains manual publishing to the official MCP Registry with `mcp-publisher` (M9 out of scope).

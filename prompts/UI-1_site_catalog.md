@@ -41,4 +41,5 @@ Apply `CLAUDE.md` §8 — frontend 5-axis review (Accessibility instead of Secur
 - [ ] Pages cached at the edge and purged on ingest
 
 ## Notes for Claude Code
+- The score label names the model id from `skills.score_model` (spike-M7-d1).
 - Unverified skills show the "scanned, not guaranteed" label (spec §3).

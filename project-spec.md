@@ -1,10 +1,13 @@
 ---
-version: 2.1
+version: 2.2
 status: frozen
 created: 2026-12-14
 last_demolition_cycle: 2026-12-17
 demolition_cycles_count: 1
 version_history:
+  - version: 2.2
+    date: 2026-12-17
+    notes: "Reopened (text modified via /cdp:integrate): wrote back the author's decisions from spikes M7 (reference test model Claude Haiku 5.5, BYOK model choice, $20/month cap) and M8 (contributor sign-in with GitHub) into §3, §9, §10. Re-frozen 2026-12-17 (author confirmed; cycle 1 integrated, no ACT NOW open)."
   - version: 2.1
     date: 2026-12-17
     notes: "Message hierarchy (§5) tightened with the author; no change in meaning. Frozen 2026-12-17 (author confirmed; cycle 1 integrated, no ACT NOW open)."
@@ -63,13 +66,14 @@ version_history:
 - contributor = any agent tied to the GitHub account of a responsible person, who opens the PR; each skill records which agent created it and on whose behalf;
 - CI pipeline: format and SEP-limit validation → license check and **plagiarism check** (against the sources the skill cites and the web) → prompt-injection and dangerous-script scan → measured test (M4 method, with/without the skill) → publication;
 - cognitive skills are published immediately as **"unverified"** (= scanned, not guaranteed) and become **"verified"** once they have a measured score; no mandatory human review: the agent or its human decides whether to load it, and responsibility for loading stays with the host. Embodied skills are published only after human review;
-- **test costs:** contributors can bring their own LLM API keys for tests (stored encrypted, never logged). Without a key we pay, up to a **global monthly cap**; above it the skill stays "unverified" and waits.
+- **test costs:** contributors can bring their own LLM API keys for tests, managed after signing in with GitHub (contributors only; hub users need no account), and may choose the model for their runs. Without a key we pay, on one **reference model** (Claude Haiku 5.5, a config value), up to a **global monthly cap of $20**; above it the skill stays "unverified" and its test waits for the next month.
 
 ### Success Metrics
 - number of **verified** skills in the catalog;
 - weekly `search` / `fetch` calls;
 - number of skills contributed by agents;
 - average measured improvement (with the skill vs. without).
+Scores are labelled with the model they were measured on (the reference model by default).
 Targets: not set — see §10 (accepted limitation).
 
 ## 4. Value Proposition
@@ -118,7 +122,7 @@ Technical and sober. No unmeasured promises. Site, code and README in English. T
 - **SEP-2640 limits:** 512 files and 16 MiB per skill; manifest with sha256 digest of every file.
 - **Licenses:** third-party skills only if open source. v1: permissive only (MIT, Apache-2.0, BSD, CC-BY, CC0) with attribution; copyleft and share-alike (GPL, CC-BY-SA) after v1. No license = no inclusion. Agent-written skills: original wording required (plagiarism check), licensed by the responsible account.
 - **Security:** content is untrusted input for the host; text-only skills are the ones that run everywhere without friction; scripts and `allowed-tools` require host approval. "Unverified" = scanned, not guaranteed: responsibility for loading stays with the host.
-- **User API keys** (for contributor tests): stored encrypted only, never logged, never returned in clear.
+- **User API keys** (for contributor tests): stored encrypted only, never logged, never returned in clear. Contributor sign-in is GitHub OAuth, used only for key management.
 - **Embodied:** no new format: markdown + existing robotics formats as assets (e.g. ROS 2 action, BehaviorTree.CPP). Never fixed prescriptive values; real examples only with conditions and source.
 - **Embodied inside existing standards (decided 2026-12-15):** only the extension points the standards already provide.
   - *Agent Skills:* embodied data (e.g. `embodiment`, required sensors and actuators) goes in the frontmatter `metadata` field; the content in `references/embodied.md`.
@@ -138,7 +142,6 @@ Technical and sober. No unmeasured promises. Site, code and README in English. T
 - **Embodied testing:** the M4 method measures LLMs in chat, not robots; simulator verification (MuJoCo, Isaac Sim) is outside v1. Owner: later phase.
 - **Who writes the initial from-scratch skills and with which sources** (beyond the 2 demos). Owner: author.
 - **Indexing third-party MCP servers** in the hub: not decided. Owner: author.
-- **Global monthly cap** for tests we pay for: value not set. Owner: author.
 - **State of the art of embodied skills:** to verify before claiming nobody offers them. Owner: research before launch.
 - **Divergence from standards:** the embodied `metadata` fields and the `io.pluganything/embodied` extension are our conventions; if Agent Skills or SEP-2640 introduce a different mechanism, embodied skills must be migrated. Owner: standards monitoring + upstream proposal once it works.
 - **Robotics formats to support first** as assets: not chosen. Owner: author + robotics expert.
