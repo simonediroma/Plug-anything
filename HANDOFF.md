@@ -2,7 +2,7 @@
 
 ## Execution order
 
-M0 → M1 → M3 → M5 → UI-1 → M2 (after spike) → M4 → M9 → M10 → M11 → UI-2 → M6 (after spike) → M7 → M8 (after decisions) → M12
+M0 → M1 → M3 → M5 → UI-1 → M2 (after spike) → M4 → M9 → M10 → M11 → UI-2 → M7 → M8 → M6 (after spike) → M12
 
 ## How to start
 
@@ -21,7 +21,7 @@ M0 → M1 → M3 → M5 → UI-1 → M2 (after spike) → M4 → M9 → M10 → 
 
 ## Product decisions not covered by the PRD
 
-3 product decisions not covered by the PRD, see `docs/spike-M7.md` (d1 test models, d2 monthly cap value) and `docs/spike-M8.md` (d1 how contributors submit their keys) — kind: DECISION. Each is evidence the spec was not fully frozen on that point: the next demolition should look for this kind of gap.
+3 product decisions not covered by the PRD, all answered on 2026-12-17: `docs/spike-M7.md` (d1 test model: Claude Haiku 5.5 + BYOK choice; d2 cap $20/month) and `docs/spike-M8.md` (d1 Sign in with GitHub). Each is evidence the spec was not fully frozen on that point: the next demolition should look for this kind of gap. PRD write-back pending: §3 Contributions/Success Metrics, §9 User API keys, §10 remove "Global monthly cap".
 
 ## Notes
 

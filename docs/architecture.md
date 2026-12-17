@@ -16,7 +16,7 @@
 | Backend | Cloudflare Worker, TypeScript strict. MCP over Streamable HTTP: `@modelcontextprotocol/server` v2 + `@olaservo/ext-skills` (SEP-2640, experimental) |
 | Database | D1 (SQLite) via plain SQL + typed helpers; Vectorize (semantic index); R2 `SKILL_FILES` (content-addressed by sha256); KV `CACHE` (cache, rate limits); Queues `TEST_JOBS` (measured tests) |
 | Deploy | Wrangler + GitHub Actions (PR pipeline, deploy on merge to `main`) |
-| Auth | None to use the hub. Admin ingest: bearer `INGEST_TOKEN`. Contributors: GitHub account (PR author); key submission per spike M8 |
+| Auth | None to use the hub. Admin ingest: bearer `INGEST_TOKEN`. Contributors: GitHub account (PR author); key management via Sign in with GitHub (M8) |
 
 ---
 
@@ -59,8 +59,11 @@ plug-anything/
 | `APP_URL` | Public base URL | `https://plug-anything.<account>.workers.dev` |
 | `INGEST_TOKEN` | Bearer token for `POST /admin/ingest` (secret) | 64 hex chars |
 | `KEY_ENCRYPTION_KEY` | AES-256 key for contributor API keys, base64 (secret) | 44 chars base64 |
-| `TEST_MONTHLY_CAP_USD` | Global monthly cap for tests we pay | `⏳ DECISION (spike-M7-d2)` |
-| `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY` | Project keys for measured tests (secrets) — which ones per spike-M7-d1 | — |
+| `TEST_MONTHLY_CAP_USD` | Global monthly cap for tests we pay | `20` |
+| `TEST_MODEL` | Reference model for our tests (spike-M7-d1) | `claude-haiku-5-5` |
+| `ANTHROPIC_API_KEY` | Project key for measured tests (secret) | — |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | GitHub OAuth app for contributor sign-in (M8; secret) | — |
+| `SESSION_SECRET` | HMAC key for the contributor session cookie (secret) | 64 hex chars |
 
 Local: `.dev.vars` (gitignored), template in `.dev.vars.example`.
 

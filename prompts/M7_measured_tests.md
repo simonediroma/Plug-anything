@@ -17,9 +17,9 @@ After ingest, enqueue a measured test per new version; a queue consumer runs the
 
 ## Acceptance criteria
 - [ ] A skill without `evals/evals.json` gets a test plan generated from its description (3 tasks with assertions), stored next to the run (test with mocked LLM)
-- [ ] Each task runs with and without the skill on ⏳ DECISION PENDING (spike-M7-d1) model(s); `score_with`/`score_without` = % assertions passed, judged by an LLM judge (test with mocked LLM)
+- [ ] Each task runs with and without the skill on the reference model `TEST_MODEL` (default `claude-haiku-5-5`, Anthropic API) — or, for BYOK runs (M8), the contributor's chosen model; `score_with`/`score_without` = % assertions passed, judged by an LLM judge (test with mocked LLM)
 - [ ] On success the skill becomes `verified` with `score_*`, `score_model`, `score_tasks` set; on failure it stays `unverified` and the run is `failed` (test)
-- [ ] If this month's spend + estimated cost > ⏳ DECISION PENDING (spike-M7-d2) cap, the run is `deferred_cap` and retried next month (test)
+- [ ] If this month's spend + estimated cost > `TEST_MONTHLY_CAP_USD` (20), the run is `deferred_cap` and retried next month (test)
 - [ ] Test: `npm test` · Build: `npm run typecheck`
 
 ## Data contract
@@ -43,12 +43,12 @@ After ingest, enqueue a measured test per new version; a queue consumer runs the
 - `worker/src/lib/llm.ts` — provider calls via `fetch`, no SDKs
 - `worker/src/index.ts` — `queue` handler
 - `worker/src/catalog/admin.ts` — `POST /admin/ingest` enqueues a job for new versions
-- `wrangler.toml` — queue `test-jobs` producer + consumer, var `TEST_MONTHLY_CAP_USD`
+- `wrangler.toml` — queue `test-jobs` producer + consumer, vars `TEST_MONTHLY_CAP_USD = "20"`, `TEST_MODEL = "claude-haiku-5-5"`
 - `worker/test/tests.test.ts`
 
 ## Doubt-Driven Review — run before writing code
 - Spend = sum of `test_runs.cost_usd` for the current UTC month — default: yes (no separate counter to drift).
-- Judge model = the same declared model — default: yes, unless spike-M7-d1 picks two families.
+- Judge model = the same declared model — default: yes (spike-M7-d1 chose one reference model).
 
 ## Implementation — TDD
 Write the failing test → implement → refactor.
@@ -59,4 +59,4 @@ Apply `CLAUDE.md` §8. Security checklist mandatory: yes — untrusted skill tex
 - [ ] LLM keys never logged; errors from providers are mapped, not echoed
 
 ## Notes for Claude Code
-- Executable only after spike M7 is RESOLVED (`/cdp:spike-integrate`).
+- Spike M7 resolved 2026-12-17: one reference model (Claude Haiku 5.5) + BYOK model choice; cap $20/month, over the cap jobs wait for the next month.

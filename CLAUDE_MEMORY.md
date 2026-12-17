@@ -13,8 +13,8 @@
 - [ ] M4 — Hub proxy of the found skill + install link (needs M2) — `prompts/M4_hub_proxy.md`
 - [ ] M5 — PR pipeline: format, limits, license, provenance → "unverified" — `prompts/M5_pr_pipeline.md`
 - ⏳ M6 — Plagiarism check + injection/script scan — SPIKE PENDING — `docs/spike-M6.md` (no prompt file yet)
-- ⏳ M7 — Measured tests → "verified" — DECISION PENDING — `docs/spike-M7.md` — `prompts/M7_measured_tests.md`
-- ⏳ M8 — Contributor BYOK keys — DECISION PENDING — `docs/spike-M8.md` — `prompts/M8_contributor_keys.md`
+- [ ] M7 — Measured tests → "verified" — `prompts/M7_measured_tests.md`
+- [ ] M8 — Contributor BYOK keys (Sign in with GitHub) — `prompts/M8_contributor_keys.md`
 - [ ] M9 — Registry and discovery (needs M2) — `prompts/M9_registry_discovery.md`
 - [ ] M10 — Meta-skill "create a skill" (needs M2) — `prompts/M10_meta_skill.md`
 - [ ] M11 — Embodied layer: conventions + 2 demo skills (needs M2) — `prompts/M11_embodied.md`
@@ -31,7 +31,7 @@
 **Current PR:** —
 
 **Next session — start here:**
-Start from M0 (`prompts/M0_scaffold.md`) on branch `claude/plug-m0-scaffold`. In parallel, resolve spike M2 (`docs/spike-M2.md`: can `@olaservo/ext-skills` run in a Worker?) — it blocks M4, M9, M10, M11. Order: M0 → M1 → M3 → M5 → UI-1 → (M2 after spike) → M4 → M9 → M10 → M11 → UI-2 → (M6, M7, M8 after spikes) → M12.
+Start from M0 (`prompts/M0_scaffold.md`) on branch `claude/plug-m0-scaffold`. In parallel, resolve spike M2 (`docs/spike-M2.md`: can `@olaservo/ext-skills` run in a Worker?) — it blocks M4, M9, M10, M11. Order: M0 → M1 → M3 → M5 → UI-1 → (M2 after spike) → M4 → M9 → M10 → M11 → UI-2 → M7 → M8 → (M6 after spike) → M12.
 
 ---
 
@@ -50,7 +50,6 @@ Start from M0 (`prompts/M0_scaffold.md`) on branch `claude/plug-m0-scaffold`. In
 
 - Spike M2 (SEP-2640 on Workers) blocks M4, M9, M10, M11
 - Spike M6 (plagiarism/injection tools) blocks M6
-- DECISION M7 (models, monthly cap) and M8 (how contributors submit keys) wait for the author
 
 ---
 

@@ -60,3 +60,4 @@ belong in `project-spec.md` alone.
 | 2026-12-17 | Spec v2.1 frozen (author confirmed) | /cdp:arch-init, then /cdp:spec-to-code |
 | 2026-12-17 | arch-init: docs/architecture-context.md (single TS Worker: hub + per-skill SEP-2640 servers, D1/Vectorize/R2/KV/Queues, SSR vanilla site, SEO + agent-ready) | /cdp:spec-to-code |
 | 2026-12-17 | spec-to-code (Claude Code, GREENFIELD, memory committed, prefix PLUG, no hooks): CLAUDE.md, CLAUDE_MEMORY.md, HANDOFF.md, docs/architecture.md, lessons.md, deploy-setup.md, 13 prompts, 2 INVESTIGATION spikes (M2, M6), 2 DECISION spikes (M7: 2 questions, M8: 1) | Answer DECISIONs M7/M8, investigate M2/M6, start M0 |
+| 2026-12-17 | spike-integrate: DECISION spikes M7 (Haiku 5.5 + BYOK model, cap $20) and M8 (Sign in with GitHub) applied to prompts M7, M8, UI-1, UI-2, architecture, memory, handoff. No scope change (anticipated options). PRD write-back pending (§3, §9, §10) | Investigate spikes M2, M6; start M0 |
