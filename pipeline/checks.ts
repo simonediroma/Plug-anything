@@ -1,17 +1,20 @@
 // PR checks for one skill folder. Skill files are only read, never executed.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join, sep } from "node:path";
+import { join, relative, resolve, sep } from "node:path";
+import { parseFrontmatter } from "../worker/src/catalog/frontmatter";
 import { parseProvenance } from "../worker/src/catalog/provenance";
 import { validateBundle } from "../worker/src/catalog/store";
+
+const CATALOG_ROOTS = ["skills", "meta-skill"];
 
 export type CheckOptions = { author?: string; fetch?: typeof fetch };
 
 const LICENSE_FILES = ["LICENSE", "LICENSE.md", "LICENSE.txt"];
 
-// skills/cooking/fry-an-egg → cooking/fry-an-egg
+// skills/cooking/fry-an-egg → cooking/fry-an-egg; meta-skill/create-a-skill → create-a-skill
 export function skillIdOf(dir: string): string {
   const parts = dir.split(/[\\/]/).filter(Boolean);
-  return parts.slice(parts.lastIndexOf("skills") + 1).join("/");
+  return parts.slice(Math.max(...CATALOG_ROOTS.map((r) => parts.lastIndexOf(r))) + 1).join("/");
 }
 
 function readFolder(dir: string): { path: string; bytes: Uint8Array }[] {
@@ -45,6 +48,30 @@ async function originLicense(repo: string, commit: string, fetchFn: typeof fetch
   return undefined;
 }
 
+// The registry serves one server per skill name (M9), so a name must be unique across skills/ and meta-skill/.
+// The repo root is the folder holding the skill's catalog root, so a checkout extracted elsewhere works too.
+function duplicateNames(dir: string, name: string): string[] {
+  const abs = resolve(dir);
+  const parts = abs.split(sep);
+  const at = Math.max(...CATALOG_ROOTS.map((r) => parts.lastIndexOf(r)));
+  if (at < 0) return [];
+  const repo = parts.slice(0, at).join(sep) || sep;
+  const owners: string[] = [];
+  for (const root of CATALOG_ROOTS.map((r) => join(repo, r)).filter((r) => existsSync(r))) {
+    for (const p of readdirSync(root, { recursive: true, encoding: "utf8" })) {
+      if (!p.endsWith("SKILL.md") || p.split(sep).pop() !== "SKILL.md") continue;
+      const other = join(root, p, "..");
+      if (other === abs) continue;
+      try {
+        if (parseFrontmatter(readFileSync(join(root, p), "utf8")).name === name) owners.push(relative(repo, other).split(sep).join("/"));
+      } catch {
+        // An unparsable SKILL.md fails its own check.
+      }
+    }
+  }
+  return owners.map((o) => `name "${name}" is already used by ${o}: skill names must be unique`);
+}
+
 // Returns readable reasons; empty means the skill passes.
 export async function checkSkill(dir: string, opts: CheckOptions = {}): Promise<string[]> {
   const errors: string[] = [];
@@ -53,7 +80,9 @@ export async function checkSkill(dir: string, opts: CheckOptions = {}): Promise<
 
   let license: string | null = null;
   try {
-    license = validateBundle({ id: skillIdOf(dir), files }).license;
+    const meta = validateBundle({ id: skillIdOf(dir), files });
+    license = meta.license;
+    errors.push(...duplicateNames(dir, meta.name));
   } catch (err) {
     errors.push(err instanceof Error ? err.message : String(err));
   }
