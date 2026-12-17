@@ -57,3 +57,4 @@ belong in `project-spec.md` alone.
 | 2026-12-14 | Pivot: onboarding nuova spec (hub MCP di skill SEP-2640 per agenti autonomi) → project-spec.md v1.0 draft (unhardened). Spec v2.0 del traduttore, demolition-history e risk-register archiviati in docs/archive/translator-v2/. 9 limiti dichiarati in §10 | /cdp:demolish (primo ciclo) |
 | 2026-12-17 | Demolish ciclo 1 (giornalista) su v1.0: 11 issue, 10 risolte + 1 accettata (KPI). Embodied dentro metadata/estensione (2026-12-15). risk-register.md ricreato: 1 accepted, 3 MONITOR | /cdp:integrate |
 | 2026-12-17 | Integrated 10 issues from cycle 1 (+1 accepted into §10), spec updated to v2.0 (hardened), translated to English. Rule: all repo files in English | Settle messages (§5) with the author; then freeze or /cdp:demolish cycle 2 |
+| 2026-12-17 | Spec v2.1 frozen (author confirmed) | /cdp:arch-init, then /cdp:spec-to-code |

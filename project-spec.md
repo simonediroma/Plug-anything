@@ -1,13 +1,13 @@
 ---
 version: 2.1
-status: hardened
+status: frozen
 created: 2026-12-14
 last_demolition_cycle: 2026-12-17
 demolition_cycles_count: 1
 version_history:
   - version: 2.1
     date: 2026-12-17
-    notes: "Message hierarchy (§5) tightened with the author; no change in meaning."
+    notes: "Message hierarchy (§5) tightened with the author; no change in meaning. Frozen 2026-12-17 (author confirmed; cycle 1 integrated, no ACT NOW open)."
   - version: 2.0
     date: 2026-12-17
     hardening: cycle
