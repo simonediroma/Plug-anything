@@ -3,5 +3,17 @@ main = "worker/src/index.ts"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
 
+[secrets]
+required = ["INGEST_TOKEN"]
+
 [vars]
 APP_URL = "http://localhost:8787"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "plug-anything"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "SKILL_FILES"
+bucket_name = "plug-anything-skill-files"

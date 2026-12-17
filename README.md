@@ -9,9 +9,16 @@ Requires Node 22 and npm 11 (`npx npm@11 install` if your npm is older).
 ```bash
 npm install
 cp .dev.vars.example .dev.vars   # fill in secrets
+npx wrangler d1 migrations apply DB --local
 npm run dev                      # http://localhost:8787/health
 npm test
 npm run typecheck
+```
+
+Ingest skills into the running Worker (`INGEST_URL` defaults to `http://localhost:8787`):
+
+```bash
+INGEST_TOKEN=<token from .dev.vars> npm run ingest -- skills/<category>/<name>
 ```
 
 After changing `wrangler.toml`, regenerate `worker/env.d.ts`:

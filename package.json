@@ -6,12 +6,14 @@
   "scripts": {
     "dev": "wrangler dev",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit",
-    "pipeline": "echo \"pipeline: not implemented yet (M5)\" && exit 1"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p scripts",
+    "pipeline": "echo \"pipeline: not implemented yet (M5)\" && exit 1",
+    "ingest": "node scripts/ingest.ts"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.12.1",
     "@cloudflare/workers-types": "5.20261216.1",
+    "@types/node": "22.20.8",
     "typescript": "5.9.3",
     "vitest": "4.1.12",
     "wrangler": "4.175.0"
@@ -21,5 +23,8 @@
     "esbuild@0.28.2": true,
     "workerd@1.20260815.1": true,
     "workerd@1.20261210.1": true
+  },
+  "dependencies": {
+    "yaml": "2.9.1"
   }
 }

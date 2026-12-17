@@ -1,0 +1,47 @@
+// Usage: npm run ingest -- <path>...
+// Each <path> is a skill folder (contains SKILL.md) or a root to scan (skills/, meta-skill/).
+// The skill id is the folder path below its root, e.g. skills/cooking/fry-an-egg → cooking/fry-an-egg.
+// Env: INGEST_URL (default http://localhost:8787), INGEST_TOKEN (required).
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative, sep } from "node:path";
+
+function listFiles(dir: string): string[] {
+  return readdirSync(dir, { recursive: true, encoding: "utf8" })
+    .filter((p) => statSync(join(dir, p)).isFile())
+    .map((p) => p.split(sep).join("/"));
+}
+
+function findSkills(path: string): string[] {
+  if (existsSync(join(path, "SKILL.md"))) return [path];
+  return readdirSync(path, { withFileTypes: true })
+    .filter((d) => d.isDirectory())
+    .flatMap((d) => findSkills(join(path, d.name)));
+}
+
+async function main(): Promise<void> {
+  const url = `${process.env.INGEST_URL ?? "http://localhost:8787"}/admin/ingest`;
+  const token = process.env.INGEST_TOKEN;
+  if (!token) throw new Error("INGEST_TOKEN is not set");
+  const paths = process.argv.slice(2);
+  if (paths.length === 0) throw new Error("Usage: npm run ingest -- <skill folder or root>...");
+
+  let failed = 0;
+  for (const dir of paths.flatMap(findSkills)) {
+    const id = relative(process.cwd(), dir).split(sep).slice(1).join("/");
+    const files = listFiles(dir).map((p) => ({ path: p, contentBase64: readFileSync(join(dir, p)).toString("base64") }));
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify({ id, files }),
+    });
+    const text = await res.text();
+    console.log(`${res.status} ${id} ${text}`);
+    if (!res.ok) failed++;
+  }
+  if (failed) process.exit(1);
+}
+
+main().catch((err: unknown) => {
+  console.error(err instanceof Error ? err.message : err);
+  process.exit(1);
+});

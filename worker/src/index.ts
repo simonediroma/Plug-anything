@@ -1,6 +1,10 @@
+import { ingestHandler } from "./catalog/admin";
 import { handle, type Route } from "./lib/router";
 
-const routes: Route[] = [{ method: "GET", path: "/health", handler: () => Response.json({ ok: true }) }];
+const routes: Route[] = [
+  { method: "GET", path: "/health", handler: () => Response.json({ ok: true }) },
+  { method: "POST", path: "/admin/ingest", handler: ingestHandler },
+];
 
 export default {
   fetch(request, env) {
