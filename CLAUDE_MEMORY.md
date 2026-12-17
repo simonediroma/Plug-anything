@@ -48,8 +48,7 @@ Start from M0 (`prompts/M0_scaffold.md`) on branch `claude/plug-m0-scaffold`. In
 
 ## Blockers
 
-- Spike M2 (SEP-2640 on Workers) blocks M4, M9, M10, M11
-- Spike M6 (plagiarism/injection tools) blocks M6
+- Spikes M2 and M6 RESOLVED (2026-12-17, `docs/spike-M2.md`, `docs/spike-M6.md`): run `/cdp:spike-integrate` to generate their prompts and unblock M2, M4, M9, M10, M11, M6
 
 ---
 
