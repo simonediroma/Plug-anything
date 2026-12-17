@@ -2,7 +2,7 @@
 
 ## Execution order
 
-M0 → M1 → M3 → M5 → UI-1 → M2 (after spike) → M4 → M9 → M10 → M11 → UI-2 → M7 → M8 → M6 (after spike) → M12
+M0 → M1 → M3 → M5 → UI-1 → M2 → M4 → M9 → M10 → M11 → UI-2 → M7 → M8 → M6 → M12
 
 ## How to start
 
@@ -15,7 +15,7 @@ M0 → M1 → M3 → M5 → UI-1 → M2 (after spike) → M4 → M9 → M10 → 
 ## Assumptions (to verify)
 
 - Workers Paid plan ($5/mo) is enough for Queues, Vectorize and Workers AI at v1 volumes — check current pricing
-- `@modelcontextprotocol/server` v2 runs on Workers (spike M2)
+- `@modelcontextprotocol/server` 2.5.0 with `ext/skills` runs on Workers — verified in `wrangler dev` (spike M2); conformance suite and CPU under load still to measure in M2
 - MCP Registry names `io.github.simonediroma/<name>` until we own a domain namespace
 - Embedding model `@cf/baai/bge-base-en-v1.5` (768 dims) is good enough for skill search
 

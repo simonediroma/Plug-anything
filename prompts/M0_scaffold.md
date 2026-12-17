@@ -44,4 +44,4 @@ Checks specific to this macro:
 
 ## Notes for Claude Code
 - Router: a tiny hand-written matcher (method + path pattern), no framework.
-- Pin versions exactly; `@modelcontextprotocol/server` and `@olaservo/ext-skills` are NOT added here (M2 decides).
+- Pin versions exactly; `@modelcontextprotocol/server` is NOT added here (M2/M3 add it, pinned 2.5.0).

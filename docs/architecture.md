@@ -4,7 +4,7 @@
 
 **Plug-Anything** — an MCP hub of agent skills: find them, load them over SEP-2640, see measured scores, and let agents write new ones.
 
-**Objective:** for agent builders (primary, v1) and skill creators, human or agent (secondary): a remote MCP hub that searches skills (`search`/`fetch`), serves each skill through its own SEP-2640 server, measures how much a skill helps (with/without, declared model and tasks), and teaches agents to create and submit skills. Source of truth: `project-spec.md` v2.2 (frozen). Detailed context: `docs/architecture-context.md`.
+**Objective:** for agent builders (primary, v1) and skill creators, human or agent (secondary): a remote MCP hub that searches skills (`search`/`fetch`), serves each skill through its own SEP-2640 server, measures how much a skill helps (with/without, declared model and tasks), and teaches agents to create and submit skills. Source of truth: `project-spec.md` v2.3 (frozen). Detailed context: `docs/architecture-context.md`.
 
 ---
 
@@ -13,7 +13,7 @@
 | Layer | Technology |
 |-------|-----------|
 | Frontend | Vanilla, server-side rendered HTML from the same Worker (TS template functions), edge-cached; minimal JS as progressive enhancement. SEO (semantic HTML, meta/OG, JSON-LD, sitemap) + agent-ready (`/llms.txt`, `<url>.md`) |
-| Backend | Cloudflare Worker, TypeScript strict. MCP over Streamable HTTP: `@modelcontextprotocol/server` v2 + `@olaservo/ext-skills` (SEP-2640, experimental) |
+| Backend | Cloudflare Worker, TypeScript strict. MCP over Streamable HTTP: `@modelcontextprotocol/server` 2.5.0 with its `ext/skills` subpath (SEP-2640, experimental; spike M2) |
 | Database | D1 (SQLite) via plain SQL + typed helpers; Vectorize (semantic index); R2 `SKILL_FILES` (content-addressed by sha256); KV `CACHE` (cache, rate limits); Queues `TEST_JOBS` (measured tests) |
 | Deploy | Wrangler + GitHub Actions (PR pipeline, deploy on merge to `main`) |
 | Auth | None to use the hub. Admin ingest: bearer `INGEST_TOKEN`. Contributors: GitHub account (PR author); key management via Sign in with GitHub (M8) |
@@ -112,7 +112,7 @@ npx wrangler deploy                  # deploy
 
 ## Operational Notes
 
-- `@olaservo/ext-skills` is experimental and peers on `@modelcontextprotocol/server` v2: pin exact versions; compatibility with Workers is spike M2.
+- SEP-2640 comes from `@modelcontextprotocol/server/ext/skills` (spike M2): custom `SkillSource` on D1 + R2, `createMcpHandler` per request, `nodejs_compat`. `attach` is experimental: pin exact versions.
 - Skill ids are paths (`martial-arts/kung-fu`); the last segment equals the Agent Skills `name`.
 - SEP-2640 limits: 512 files and 16 MiB per skill — enforced by the pipeline, re-checked on ingest.
 - Ranking: verified before unverified, then semantic similarity; never similarity alone (search poisoning).
