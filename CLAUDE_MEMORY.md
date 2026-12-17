@@ -28,7 +28,7 @@
 
 **Last session:** 2026-12-17
 **Branch:** `claude/plug-m3-hub-search-fetch`
-**Current PR:** https://github.com/simonediroma/Plug-anything/pull/6
+**Current PR:** https://github.com/simonediroma/Plug-anything/pull/7
 
 **Next session — start here:**
 M3 done (pending PR merge). Next: M5 (`prompts/M5_pr_pipeline.md`) on a new branch `claude/plug-m5-pr-pipeline` from `main` once M3 merges. Order: M5 → UI-1 → M2 → M4 → M9 → M10 → M11 → UI-2 → M7 → M8 → M6 → M12.
