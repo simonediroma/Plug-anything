@@ -1,6 +1,7 @@
 import { AppError } from "../lib/errors";
 import { parseSkillMd } from "./frontmatter";
 import { assertSafePath, buildManifest, type BundleFile } from "./manifest";
+import { LICENSE_ALLOWLIST, type Provenance } from "./provenance";
 
 // SEP-2640 limits per skill.
 export const MAX_FILES = 512;
@@ -22,13 +23,19 @@ export type SkillRow = {
   score_without: number | null;
   score_model: string | null;
   score_tasks: number | null;
+  on_behalf_of: string;
+  created_by_agent: string | null;
+  origin_repo: string | null;
+  origin_commit: string | null;
+  source_urls: string;
   created_at: string;
   updated_at: string;
 };
 
 export type FileRow = { path: string; sha256: string; size: number };
 
-function validate(bundle: Bundle) {
+// Also run by the PR pipeline: one set of rules for CI and ingest.
+export function validateBundle(bundle: Bundle) {
   if (!ID_RE.test(bundle.id)) throw new AppError("invalid_id", "id must match ^[a-z0-9-]+(/[a-z0-9-]+)*$", 400);
   const seen = new Set<string>();
   let total = 0;
@@ -47,12 +54,15 @@ function validate(bundle: Bundle) {
   if (bundle.id.split("/").pop() !== meta.name) {
     throw new AppError("name_mismatch", `Folder name must equal frontmatter name "${meta.name}"`, 400);
   }
+  if (!meta.license || !LICENSE_ALLOWLIST.includes(meta.license)) {
+    throw new AppError("license_not_allowed", `license must be one of ${LICENSE_ALLOWLIST.join(", ")} (got ${meta.license ?? "none"})`, 400);
+  }
   return meta;
 }
 
 // The single write path for skills. Validates everything before writing anything.
-export async function ingestSkill(env: Env, bundle: Bundle): Promise<IngestResult> {
-  const meta = validate(bundle);
+export async function ingestSkill(env: Env, bundle: Bundle, provenance: Provenance): Promise<IngestResult> {
+  const meta = validateBundle(bundle);
   const { manifest, json, digest } = await buildManifest(bundle.files);
   const { id } = bundle;
 
@@ -67,13 +77,29 @@ export async function ingestSkill(env: Env, bundle: Bundle): Promise<IngestResul
   const hasEmbodied = bundle.files.some((f) => f.path === "references/embodied.md") ? 1 : 0;
   // A new current version invalidates any measured result: back to unverified, scores cleared.
   const upsertSkill = env.DB.prepare(
-    `INSERT INTO skills (id, name, description, license, status, has_embodied, current_version, created_at, updated_at)
-     VALUES (?1, ?2, ?3, ?4, 'unverified', ?5, ?6, ?7, ?7)
+    `INSERT INTO skills (id, name, description, license, status, has_embodied, current_version, created_at, updated_at,
+                         on_behalf_of, created_by_agent, origin_repo, origin_commit, source_urls)
+     VALUES (?1, ?2, ?3, ?4, 'unverified', ?5, ?6, ?7, ?7, ?8, ?9, ?10, ?11, ?12)
      ON CONFLICT (id) DO UPDATE SET
        name = excluded.name, description = excluded.description, license = excluded.license,
        has_embodied = excluded.has_embodied, current_version = excluded.current_version, updated_at = excluded.updated_at,
-       status = 'unverified', score_with = NULL, score_without = NULL, score_model = NULL, score_tasks = NULL`,
-  ).bind(id, meta.name, meta.description, meta.license, hasEmbodied, digest, now);
+       status = 'unverified', score_with = NULL, score_without = NULL, score_model = NULL, score_tasks = NULL,
+       on_behalf_of = excluded.on_behalf_of, created_by_agent = excluded.created_by_agent, origin_repo = excluded.origin_repo,
+       origin_commit = excluded.origin_commit, source_urls = excluded.source_urls`,
+  ).bind(
+    id,
+    meta.name,
+    meta.description,
+    meta.license,
+    hasEmbodied,
+    digest,
+    now,
+    provenance.onBehalfOf,
+    provenance.createdByAgent ?? null,
+    provenance.origin?.repo ?? null,
+    provenance.origin?.commit ?? null,
+    JSON.stringify(provenance.sources),
+  );
 
   if (owner === id) {
     // Known version becoming current again: no new files or rows.

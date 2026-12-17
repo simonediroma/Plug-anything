@@ -1,4 +1,5 @@
 import { AppError } from "../lib/errors";
+import { parseProvenance } from "./provenance";
 import { ingestSkill, MAX_BYTES } from "./store";
 
 // base64 inflates by 4/3; leave room for JSON framing.
@@ -46,13 +47,13 @@ export async function ingestHandler(request: Request, env: Env): Promise<Respons
   } catch {
     throw bad("Body must be JSON");
   }
-  const { id, files } = (body ?? {}) as { id?: unknown; files?: unknown };
-  if (typeof id !== "string" || !Array.isArray(files)) throw bad("Body must be { id, files: [{ path, contentBase64 }] }");
+  const { id, files, provenance } = (body ?? {}) as { id?: unknown; files?: unknown; provenance?: unknown };
+  if (typeof id !== "string" || !Array.isArray(files)) throw bad("Body must be { id, files: [{ path, contentBase64 }], provenance }");
   const bundleFiles = files.map((f: unknown) => {
     const { path, contentBase64 } = (f ?? {}) as { path?: unknown; contentBase64?: unknown };
     if (typeof path !== "string" || typeof contentBase64 !== "string") throw bad("Each file needs path and contentBase64 strings");
     return { path, bytes: decodeBase64(contentBase64) };
   });
 
-  return Response.json(await ingestSkill(env, { id, files: bundleFiles }));
+  return Response.json(await ingestSkill(env, { id, files: bundleFiles }, parseProvenance(provenance)));
 }

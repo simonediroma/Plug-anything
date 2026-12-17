@@ -16,10 +16,12 @@ function b64(content: string | Uint8Array): string {
   return btoa(s);
 }
 
-function ingest(id: string, files: File[], token: string | null = "test-token"): Promise<Response> {
+const PROV = { onBehalfOf: "simonediroma", sources: [] };
+
+function ingest(id: string, files: File[], token: string | null = "test-token", provenance: unknown = PROV): Promise<Response> {
   const headers: Record<string, string> = { "content-type": "application/json" };
   if (token !== null) headers.authorization = `Bearer ${token}`;
-  const body = JSON.stringify({ id, files: files.map((f) => ({ path: f.path, contentBase64: b64(f.content) })) });
+  const body = JSON.stringify({ id, files: files.map((f) => ({ path: f.path, contentBase64: b64(f.content) })), provenance });
   return exports.default.fetch("http://x/admin/ingest", { method: "POST", headers, body });
 }
 
@@ -201,6 +203,52 @@ describe("POST /admin/ingest", () => {
     });
     expect(res.status).toBe(413);
     expect(await errorCode(res)).toBe("payload_too_large");
+  });
+
+  it("stores provenance", async () => {
+    const provenance = {
+      onBehalfOf: "octocat",
+      createdByAgent: "claude-code",
+      sources: ["https://example.com/eggs"],
+      origin: { repo: "acme/skills", commit: "a".repeat(40) },
+    };
+    expect((await ingest("cooking/fry-an-egg", egg(), "test-token", provenance)).status).toBe(200);
+    expect(await getSkill(env, "cooking/fry-an-egg")).toMatchObject({
+      on_behalf_of: "octocat",
+      created_by_agent: "claude-code",
+      origin_repo: "acme/skills",
+      origin_commit: "a".repeat(40),
+      source_urls: '["https://example.com/eggs"]',
+    });
+  });
+
+  it("a new version updates provenance", async () => {
+    await ingest("cooking/fry-an-egg", egg());
+    const changed = egg();
+    changed[0]!.content += "x";
+    await ingest("cooking/fry-an-egg", changed, "test-token", { onBehalfOf: "octocat", sources: [] });
+    expect((await getSkill(env, "cooking/fry-an-egg"))?.on_behalf_of).toBe("octocat");
+  });
+
+  it.each([
+    ["null", null],
+    ["not an object", "x"],
+    ["bad login", { onBehalfOf: "-bad", sources: [] }],
+    ["sources not array", { onBehalfOf: "a", sources: "https://x" }],
+    ["non-http source", { onBehalfOf: "a", sources: ["javascript:alert(1)"] }],
+    ["agent > 100", { onBehalfOf: "a", sources: [], createdByAgent: "x".repeat(101) }],
+    ["bad origin repo", { onBehalfOf: "a", sources: [], origin: { repo: "nope", commit: "a".repeat(40) } }],
+    ["bad origin commit", { onBehalfOf: "a", sources: [], origin: { repo: "a/b", commit: "abc" } }],
+    ["unknown field", { onBehalfOf: "a", sources: [], extra: 1 }],
+  ])("400 on invalid provenance: %s", async (_label, provenance) => {
+    const res = await ingest("cooking/fry-an-egg", egg(), "test-token", provenance);
+    expect(res.status).toBe(400);
+    expect(await errorCode(res)).toBe("invalid_provenance");
+  });
+
+  it.each([["GPL-3.0"], [null]])("400 when the license is not allowed: %s", async (license) => {
+    const md = license ? skillMd("fry-an-egg").replace("license: MIT", `license: ${license}`) : skillMd("fry-an-egg").replace("license: MIT\n", "");
+    await expect400("cooking/fry-an-egg", [{ path: "SKILL.md", content: md }], "license_not_allowed");
   });
 
   it("400 when identical content already belongs to another skill", async () => {

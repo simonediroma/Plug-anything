@@ -4,12 +4,20 @@ import { defineConfig } from "vitest/config";
 export default defineConfig(async () => {
   const migrations = await readD1Migrations("./migrations");
   return {
-    plugins: [
-      cloudflareTest({
-        wrangler: { configPath: "./wrangler.toml" },
-        miniflare: { bindings: { TEST_MIGRATIONS: migrations, INGEST_TOKEN: "test-token" } },
-      }),
-    ],
-    test: { setupFiles: ["./worker/test/apply-migrations.ts"] },
+    test: {
+      projects: [
+        {
+          plugins: [
+            cloudflareTest({
+              wrangler: { configPath: "./wrangler.toml" },
+              miniflare: { bindings: { TEST_MIGRATIONS: migrations, INGEST_TOKEN: "test-token" } },
+            }),
+          ],
+          test: { name: "worker", include: ["worker/test/**/*.test.ts"], setupFiles: ["./worker/test/apply-migrations.ts"] },
+        },
+        // CI checks run in Node, like in GitHub Actions.
+        { test: { name: "pipeline", include: ["pipeline/test/**/*.test.ts"], environment: "node" } },
+      ],
+    },
   };
 });
