@@ -41,6 +41,29 @@ The hub itself answers the same three methods for every skill, so a host connect
 
 Published versions never change: digests are stable, so a host only re-approves a skill when a new version is published. Each skill page on this site shows its server URL and a ready-made install command.
 
+## Registry and discovery
+
+Besides MCP, the hub publishes its catalog in two existing read-only formats, so registries, aggregators and agents can find the skills without connecting first. Both list the current version of each skill only, are public, and are cached for up to an hour.
+
+### MCP Registry API
+
+A sub-registry following the official MCP Registry OpenAPI (`2025-12-01`), served under both `/v0.1` and `/v0`. Each skill is one server named `io.github.simonediroma/<name>`, with its dedicated endpoint as a `streamable-http` remote and version `0.0.0+<first 12 hex of the version digest>`. In paths, the server name is URL-encoded (`io.github.simonediroma%2F<name>`).
+
+- `{{APP_URL}}/v0.1/servers` and `{{APP_URL}}/v0/servers` — list servers. Query: `limit` (1–100, default 30), `cursor` (the `metadata.nextCursor` of the previous page), `search` (substring of the server name), `updated_since` (RFC 3339), `version` (`latest` or an exact version).
+- `{{APP_URL}}/v0.1/servers/<name>/versions` and `{{APP_URL}}/v0/servers/<name>/versions` — the versions of one server.
+- `{{APP_URL}}/v0.1/servers/<name>/versions/<version>` and `{{APP_URL}}/v0/servers/<name>/versions/<version>` — one version (`latest` works too).
+- `{{APP_URL}}/v0/servers/<name>` — the latest version of one server.
+- `{{APP_URL}}/s/<id>/server.json` — the `server.json` (schema `2025-12-11`) of one skill's server, by skill id.
+
+### Agent Skills discovery
+
+Following the Agent Skills Discovery RFC (v0.2.0):
+
+- `{{APP_URL}}/.well-known/agent-skills/index.json` — every skill as a `skill-md` entry with its `name`, `description`, `url` and the `digest` (sha256) of its `SKILL.md`.
+- `{{APP_URL}}/.well-known/agent-skills/<name>/<path>` — the skill's files, starting with `SKILL.md`; relative links in it resolve to the other files. `GET` and `HEAD`.
+
+Skill names are unique across the catalog (the PR checks enforce it), so `<name>` identifies one skill. Files are served as data, never rendered.
+
 ## Trust
 
 Skill content is third-party and untrusted. The hub never runs it; your host decides what to load and what to approve.

@@ -1,7 +1,9 @@
 import { env, exports } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { ingestSkill } from "../src/catalog/store";
+import connectMd from "../../docs/site/connect.md";
 import extensionsMd from "../../docs/site/extensions.md";
+import { routes as registryRoutes } from "../src/hub/registry/routes";
 import { EXTENSIONS } from "../src/site/extensions";
 import { renderMarkdown } from "../src/site/docs";
 import { fakeAiAndVectorize } from "./fakes";
@@ -49,6 +51,13 @@ describe("docs pages", () => {
     expect(body).toContain(`<link rel="canonical" href="${BASE}/docs/${name}">`);
     expect(body).toContain(`<link rel="alternate" type="text/markdown" href="/docs/${name}.md">`);
     expect(md).not.toContain("{{APP_URL}}");
+  });
+
+  it("connect documents every registry and discovery endpoint (M9)", async () => {
+    const paths = new Set(registryRoutes.map((r) => r.path.replace(/:(\w+)\+?/g, "<$1>")));
+    expect(paths.size).toBeGreaterThan(0);
+    for (const path of paths) expect(connectMd).toContain(`{{APP_URL}}${path}`);
+    expect(await page("/docs/connect")).toContain(`${BASE}/.well-known/agent-skills/index.json`);
   });
 
   it("connect shows the hub endpoint of this deployment", async () => {
