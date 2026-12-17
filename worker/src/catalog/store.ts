@@ -1,3 +1,4 @@
+import { invalidateRegistryCache } from "../hub/registry/cache";
 import { embed } from "../hub/search";
 import { AppError } from "../lib/errors";
 import { parseSkillMd } from "./frontmatter";
@@ -113,6 +114,7 @@ export async function ingestSkill(env: Env, bundle: Bundle, provenance: Provenan
     // Known version becoming current again: no new files or rows.
     await upsertSkill.run();
     await indexSkill();
+    await invalidateRegistryCache(env);
     return { id, version: digest, created: false };
   }
 
@@ -133,6 +135,8 @@ export async function ingestSkill(env: Env, bundle: Bundle, provenance: Provenan
     ),
   ]);
   await indexSkill();
+  // M9: registry, server.json and well-known bodies are cached in KV until the catalog changes.
+  await invalidateRegistryCache(env);
   return { id, version: digest, created: true };
 }
 
