@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { config } from "../config";
-import { checkCitedSources, compare, fetchSource, htmlToText, readSkillText, stripMarkdown } from "../plagiarism";
+import { checkCitedSources, compare, fetchSource, htmlToText, plagiarismTargets, readSkillText, stripMarkdown } from "../plagiarism";
 
 const FX = join(import.meta.dirname, "fixtures/plagiarism");
 const read = (name: string) => readFileSync(join(FX, name), "utf8");
@@ -175,5 +175,34 @@ describe("checkCitedSources", () => {
     const fetchFn = pageServer({ "https://bread.example/": html('<a href="https://other.example/">more</a>') });
     await checkCitedSources("text", ["https://bread.example/", "https://bread.example/"], { fetch: fetchFn });
     expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("plagiarismTargets", () => {
+  const dirWith = (prov: string) => {
+    const dir = mkdtempSync(join(tmpdir(), "tgt-"));
+    writeFileSync(join(dir, "PROVENANCE.json"), prov);
+    return dir;
+  };
+
+  it("reads cited sources from PROVENANCE.json", () => {
+    expect(plagiarismTargets(dirWith('{"onBehalfOf":"octocat","sources":["https://a.example/"]}'))).toEqual({ sources: ["https://a.example/"], ignorePrefixes: [] });
+  });
+
+  it("a conversion may copy its origin repo: those URLs are not checked", () => {
+    const prov = JSON.stringify({
+      onBehalfOf: "octocat",
+      sources: ["https://github.com/acme/skills", "https://github.com/acme/skills/blob/x/SKILL.md", "https://github.com/acme/skills-evil", "https://b.example/"],
+      origin: { repo: "acme/skills", commit: "0123456789abcdef0123456789abcdef01234567" },
+    });
+    expect(plagiarismTargets(dirWith(prov))).toEqual({
+      sources: ["https://github.com/acme/skills-evil", "https://b.example/"],
+      ignorePrefixes: ["https://github.com/acme/skills/", "https://raw.githubusercontent.com/acme/skills/"],
+    });
+  });
+
+  it("is null without a valid PROVENANCE.json (the M5 checks report it)", () => {
+    expect(plagiarismTargets(dirWith("not json"))).toBeNull();
+    expect(plagiarismTargets(mkdtempSync(join(tmpdir(), "tgt-")))).toBeNull();
   });
 });

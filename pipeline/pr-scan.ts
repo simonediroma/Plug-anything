@@ -1,0 +1,58 @@
+// Usage: npx tsx pipeline/pr-scan.ts --out <dir> <skill folder>...
+// Secret-using checks, run by pr-scan.yml with base-branch code on the PR's skill folders (data only):
+// skill-scanner with the LLM layer (SKILL_SCANNER_LLM_API_KEY) and the web plagiarism check
+// (BRAVE_SEARCH_API_KEY, optional). Writes one SARIF file per skill into --out. Exits 1 on any failure.
+import { join } from "node:path";
+import { plagiarismTargets, readSkillText } from "./plagiarism";
+import { reportLines, writeSummary, type SkillReport } from "./report";
+import { runScan } from "./scan";
+import { checkWeb } from "./websearch";
+
+async function main(): Promise<void> {
+  const args = process.argv.slice(2);
+  const outAt = args.indexOf("--out");
+  const out = outAt >= 0 ? args[outAt + 1] : undefined;
+  const dirs = args.filter((_, i) => i !== outAt && i !== outAt + 1);
+  if (!out || dirs.length === 0) throw new Error("Usage: npx tsx pipeline/pr-scan.ts --out <dir> <skill folder>...");
+
+  const env = process.env;
+  const ignorePrefixes = [env.APP_URL ? `${env.APP_URL.replace(/\/$/, "")}/` : "", env.GITHUB_REPOSITORY ? `https://github.com/${env.GITHUB_REPOSITORY}/` : ""];
+  let failed = 0;
+  let tokens = 0;
+  let queries = 0;
+  const lines: string[] = [];
+  for (const [i, dir] of dirs.entries()) {
+    const r: SkillReport = { dir, errors: [], warnings: [], notes: [] };
+    if (!env.SKILL_SCANNER_LLM_API_KEY) {
+      r.errors.push("scan: not run, the ANTHROPIC_API_KEY secret is not set (the LLM layer is required)");
+    } else {
+      const scan = runScan(dir, { llm: true, jsonPath: join(out, `${i}.json`), sarifPath: join(out, `${i}.sarif`) });
+      tokens += scan.tokens;
+      (scan.status === "pass" ? r.notes : r.errors).push(...scan.lines.map((l) => `scan: ${l}`));
+    }
+    const targets = plagiarismTargets(dir);
+    if (!targets) r.errors.push("PROVENANCE.json missing or invalid");
+    else {
+      const web = await checkWeb(readSkillText(dir), {
+        key: env.BRAVE_SEARCH_API_KEY,
+        cited: targets.sources,
+        ignorePrefixes: [...targets.ignorePrefixes, ...ignorePrefixes],
+      });
+      queries += web.queries;
+      r.errors.push(...web.errors);
+      r.warnings.push(...web.warnings);
+      r.notes.push(...web.notices);
+    }
+    if (r.errors.length) failed++;
+    lines.push(...reportLines(r));
+  }
+  lines.push(`LLM tokens: ${tokens} (${env.SKILL_SCANNER_LLM_MODEL ?? "default model"}) · Brave queries: ${queries}`);
+  for (const l of lines) console.log(l);
+  writeSummary("Skill scan (injection, scripts, web plagiarism)", lines);
+  if (failed) process.exit(1);
+}
+
+main().catch((err: unknown) => {
+  console.error(err instanceof Error ? err.message : err);
+  process.exit(1);
+});

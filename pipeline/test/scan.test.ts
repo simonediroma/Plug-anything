@@ -1,0 +1,81 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { hasScripts } from "../checks";
+import { reportLines } from "../report";
+import { interpret, scanArgs } from "../scan";
+
+const finding = (rule_id: string, severity: string, title = "t", file_path: string | null = "SKILL.md") => ({ rule_id, severity, title, file_path });
+
+describe("scanArgs", () => {
+  it("is the spike M6 command, with an absolute skill path", () => {
+    expect(scanArgs("skills/a/b", { llm: true, jsonPath: "/t/r.json", sarifPath: "/t/r.sarif" })).toEqual([
+      "scan", join(process.cwd(), "skills/a/b"),
+      "--use-behavioral", "--use-llm", "--llm-provider", "anthropic",
+      "--format", "sarif", "--output-sarif", "/t/r.sarif",
+      "--format", "json", "--output-json", "/t/r.json",
+      "--fail-on-severity", "high",
+    ]);
+  });
+
+  it("static layer only without --llm; a path starting with '-' cannot become a flag", () => {
+    const args = scanArgs("-rf", { llm: false, jsonPath: "/t/r.json" });
+    expect(args).not.toContain("--use-llm");
+    expect(args[1]).toBe(join(process.cwd(), "-rf"));
+  });
+});
+
+describe("interpret", () => {
+  it("passes with no high findings, and says a pass is not a guarantee", () => {
+    const r = interpret(0, { findings: [finding("X", "LOW")], llm_usage: { total_tokens: 1234 } }, { llm: true });
+    expect(r).toEqual({ status: "pass", lines: ["no findings at high severity or above (no findings, not a guarantee of safety)"], tokens: 1234 });
+  });
+
+  it("flags high and critical findings", () => {
+    const r = interpret(1, { findings: [finding("PROMPT_INJECTION", "CRITICAL", "Ignore instructions"), finding("Y", "MEDIUM"), finding("CURL_PIPE_SH", "HIGH", "curl | sh", "scripts/a.sh")] }, { llm: false });
+    expect(r.status).toBe("flagged");
+    expect(r.lines).toEqual(["CRITICAL PROMPT_INJECTION: Ignore instructions (SKILL.md)", "HIGH CURL_PIPE_SH: curl | sh (scripts/a.sh)"]);
+    expect(r.tokens).toBe(0);
+  });
+
+  it("fails closed when the LLM layer failed (the scanner exits 0 then)", () => {
+    const r = interpret(0, { findings: [finding("LLM_ANALYSIS_FAILED", "INFO", "LLM analysis failed")], llm_usage: { total_tokens: 0 } }, { llm: true });
+    expect(r.status).toBe("error");
+    expect(r.lines[0]).toMatch(/LLM layer failed/);
+  });
+
+  it("fails closed when the LLM layer reports no tokens", () => {
+    expect(interpret(0, { findings: [] }, { llm: true }).status).toBe("error");
+    expect(interpret(0, { findings: [] }, { llm: false }).status).toBe("pass");
+  });
+
+  it("is an error without a report, or on a non-zero exit with no high finding", () => {
+    expect(interpret(2, null, { llm: false })).toEqual({ status: "error", lines: ["scanner produced no report (exit 2)"], tokens: 0 });
+    expect(interpret(1, { findings: [] }, { llm: false }).status).toBe("error");
+  });
+
+  it("keeps report lines on one line", () => {
+    const r = interpret(1, { findings: [finding("X", "HIGH", "a\nb\r\n::error::c")] }, { llm: false });
+    expect(r.lines).toEqual(["HIGH X: a b ::error::c (SKILL.md)"]);
+  });
+});
+
+describe("hasScripts", () => {
+  it("is true when any file lives under scripts/", () => {
+    const dir = mkdtempSync(join(tmpdir(), "scr-"));
+    expect(hasScripts(dir)).toBe(false);
+    mkdirSync(join(dir, "scripts", "sub"), { recursive: true });
+    expect(hasScripts(dir)).toBe(false);
+    writeFileSync(join(dir, "scripts", "sub", "run.py"), "print(1)");
+    expect(hasScripts(dir)).toBe(true);
+  });
+});
+
+describe("reportLines", () => {
+  it("prefixes every line, one line per item", () => {
+    const lines = reportLines({ dir: "skills/a/b", errors: ["bad\n::error::x"], warnings: ["w"], notes: ["contains scripts: hosts will ask for approval"] });
+    expect(lines).toEqual(["✗ skills/a/b", "  - bad ::error::x", "  ! w", "  · contains scripts: hosts will ask for approval"]);
+    expect(reportLines({ dir: "d", errors: [], warnings: [], notes: [] })).toEqual(["✓ d"]);
+  });
+});

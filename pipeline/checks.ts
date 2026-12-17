@@ -1,5 +1,5 @@
 // PR checks for one skill folder. Skill files are only read, never executed.
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, sep } from "node:path";
 import { parseProvenance } from "../worker/src/catalog/provenance";
 import { validateBundle } from "../worker/src/catalog/store";
@@ -18,6 +18,12 @@ function readFolder(dir: string): { path: string; bytes: Uint8Array }[] {
   return readdirSync(dir, { recursive: true, encoding: "utf8" })
     .filter((p) => statSync(join(dir, p)).isFile())
     .map((p) => ({ path: p.split(sep).join("/"), bytes: readFileSync(join(dir, p)) }));
+}
+
+// Any file under scripts/ means hosts will ask for approval before running the skill.
+export function hasScripts(dir: string): boolean {
+  const scripts = join(dir, "scripts");
+  return existsSync(scripts) && readFolder(scripts).length > 0;
 }
 
 // SPDX id from the text of a LICENSE file, for the allowlisted licenses only.

@@ -2,6 +2,7 @@
 // Skill files and fetched pages are data only: never executed, never followed beyond the cited URL.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join, sep } from "node:path";
+import { parseProvenance } from "../worker/src/catalog/provenance";
 import { config, type PlagiarismConfig } from "./config";
 
 export type Comparison = { sharedRatio: number; longRun: boolean };
@@ -177,4 +178,20 @@ export async function checkCitedSources(skillText: string, urls: string[], opts:
     if (v) errors.push(v);
   }
   return { errors, warnings };
+}
+
+// What to check a skill against, from PROVENANCE.json. A conversion is a licensed copy of its
+// origin repo (license verified by the M5 checks), so URLs inside that repo are not checked.
+export function plagiarismTargets(dir: string): { sources: string[]; ignorePrefixes: string[] } | null {
+  let prov;
+  try {
+    prov = parseProvenance(JSON.parse(readFileSync(join(dir, "PROVENANCE.json"), "utf8")));
+  } catch {
+    return null;
+  }
+  if (!prov.origin) return { sources: prov.sources, ignorePrefixes: [] };
+  const repo = prov.origin.repo;
+  const ignorePrefixes = [`https://github.com/${repo}/`, `https://raw.githubusercontent.com/${repo}/`];
+  const inOrigin = (u: string) => u === `https://github.com/${repo}` || ignorePrefixes.some((p) => u.startsWith(p));
+  return { sources: prov.sources.filter((u) => !inOrigin(u)), ignorePrefixes };
 }
