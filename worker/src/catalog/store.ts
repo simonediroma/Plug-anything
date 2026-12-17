@@ -1,3 +1,4 @@
+import { embed } from "../hub/search";
 import { AppError } from "../lib/errors";
 import { parseSkillMd } from "./frontmatter";
 import { assertSafePath, buildManifest, type BundleFile } from "./manifest";
@@ -65,6 +66,13 @@ export async function ingestSkill(env: Env, bundle: Bundle): Promise<IngestResul
 
   const now = new Date().toISOString();
   const hasEmbodied = bundle.files.some((f) => f.path === "references/embodied.md") ? 1 : 0;
+  // Embed before any write: if Workers AI fails, nothing is stored and the ingest can be retried.
+  const skillMdText = new TextDecoder().decode(bundle.files.find((f) => f.path === "SKILL.md")!.bytes);
+  const values = await embed(env, `${meta.name}\n${meta.description}\n${skillMdText.slice(0, 2000)}`);
+  const indexSkill = () =>
+    env.VECTORIZE.upsert([
+      { id, values, metadata: { status: "unverified", hasEmbodied: hasEmbodied === 1, ...(meta.license ? { license: meta.license } : {}) } },
+    ]);
   // A new current version invalidates any measured result: back to unverified, scores cleared.
   const upsertSkill = env.DB.prepare(
     `INSERT INTO skills (id, name, description, license, status, has_embodied, current_version, created_at, updated_at)
@@ -78,6 +86,7 @@ export async function ingestSkill(env: Env, bundle: Bundle): Promise<IngestResul
   if (owner === id) {
     // Known version becoming current again: no new files or rows.
     await upsertSkill.run();
+    await indexSkill();
     return { id, version: digest, created: false };
   }
 
@@ -97,6 +106,7 @@ export async function ingestSkill(env: Env, bundle: Bundle): Promise<IngestResul
       ),
     ),
   ]);
+  await indexSkill();
   return { id, version: digest, created: true };
 }
 
