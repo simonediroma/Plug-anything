@@ -46,3 +46,9 @@ queue = "test-jobs"
 max_batch_size = 1
 max_concurrency = 1
 max_retries = 3
+
+# Site docs (UI-2): docs/site/*.md are bundled as text modules.
+[[rules]]
+type = "Text"
+globs = ["**/*.md"]
+fallthrough = true

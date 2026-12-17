@@ -20,7 +20,7 @@
 - [ ] M10 — Meta-skill "create a skill" (needs M2) — `prompts/M10_meta_skill.md`
 - [ ] M11 — Embodied layer: conventions + 2 demo skills (needs M2) — `prompts/M11_embodied.md`
 - [x] UI-1 — SSR site: catalog and skill pages — `prompts/UI-1_site_catalog.md`
-- [ ] UI-2 — Docs pages, `llms.txt`, Markdown versions — `prompts/UI-2_site_docs_agent_ready.md`
+- [x] UI-2 — Docs pages, `llms.txt`, Markdown versions — `prompts/UI-2_site_docs_agent_ready.md`
 - [ ] M12 — Deploy — `prompts/M12_deploy.md`
 
 ---
@@ -28,12 +28,12 @@
 ## Current Session
 
 **Last session:** 2026-12-17
-**Branch:** `main` (Wave 2 merging)
-**Current PR:** Wave 2 — M4 #13 merged; M8 #14, UI-2 #15 merging
+**Branch:** `main` (Wave 2 merged)
+**Current PR:** Wave 2 merged — M4 #13, M8 #14, UI-2 #15
 
 **Next session — start here:**
 M2: run `npm run conformance` once (official runner `@modelcontextprotocol/conformance@0.2.0-alpha.12`, skills scenarios against `wrangler dev --local`; see `docs/conformance.md`). In the M2 session the run was blocked, so this criterion is not verified yet. If it passes, mark M2 `[x]`; if a scenario fails, fix it in `worker/src/skills/source.ts`/`server.ts`.
-Wave 1 = M2 · UI-1 · M7. Then Wave 2: M4 (needs M2) · UI-2 (needs UI-1) · M8 (needs M7) — each on its own branch from `main`; then Wave 3: M9 · M10 · M6; Wave 4: M11, then M12 alone. Routes go in the module's own `routes.ts`, not in `index.ts`. UI-2: add docs routes to `worker/src/site/routes.ts`, reuse `html`/`htmlPage`/`cachedPage`/`seoHead` from `worker/src/site/`.
+Wave 1 = M2 · UI-1 · M7. Then Wave 2: M4 (needs M2) · UI-2 (needs UI-1) · M8 (needs M7) — each on its own branch from `main`; then Wave 3: M9 · M10 · M6; Wave 4: M11, then M12 alone. Routes go in the module's own `routes.ts`, not in `index.ts`. UI-2 done (PR pending merge): new docs pages are a `docs/site/<slug>.md` + an entry in `DOCS` (`worker/src/site/docs.ts`); M11 adds its extension docs to `docs/site/extensions.md` and takes ids from `EXTENSIONS`.
 M4/M9 reuse `skillSource(env, id)` from `worker/src/skills/source.ts` (returns `null` for an unknown or invalid id).
 M8 notes from M7: `TestJob.keyMode` and `test_runs.key_mode` already accept `byok`; `lib/llm.ts` prices only `claude-haiku-5-5` (a model without a price cannot be tested) — BYOK models need prices and provider calls there. M7 decisions are in the PR description (`finished_at` column added; known gap: a known version becoming current again is not re-tested).
 
@@ -48,13 +48,6 @@ M8 decisions (to fold into "Decisions made" on merge):
 - Open question for the owner (security review): keys are keyed by GitHub login, which can be re-registered after a rename; binding to GitHub's numeric user id needs a schema change beyond the M8 data contract
 - Settings page `/contribute/keys` works with plain forms (`POST /contribute/keys`, `/contribute/keys/delete`), `private, no-store`, noindex. UI-2 should link it from /docs/contribute
 - Deploy (M12): `wrangler secret put` KEY_ENCRYPTION_KEY, SESSION_SECRET, GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET; OAuth app callback `${APP_URL}/auth/github/callback`
-
-UI-1 decisions (to fold into "Decisions made" on merge):
-- Site pages render through `html` tagged template (`worker/src/site/html.ts`): every interpolation escaped unless `SafeHtml`; JSON-LD escapes `<` as `\u003c`. CSP `default-src 'none'`, only same-origin CSS/JS
-- Edge cache (`caches.default`) keyed by catalog version `count(*):max(updated_at)` of `skills` → any ingest purges every page; `s-maxage=300` caps staleness. **M7: bump `skills.updated_at` when setting status/scores**, or pages stay stale up to 5 min. Cache API is a no-op on `workers.dev`: real edge caching needs a custom domain (M12)
-- `/?q=` reuses the hub's `searchSkills` (same ranking), then reads D1 rows in that order; rate limited 30/min/IP in KV only on cache misses; search pages are `noindex`, canonical `/`
-- Errors (unknown skill 404, 429) stay JSON from the central router (architectural constraint), not HTML pages
-- Routes: `GET /`, `/skills/:id+`, `/sitemap.xml`, `/robots.txt` in `worker/src/site/routes.ts`; MCP server URL built as `${APP_URL}/s/<id>/mcp` (no import from M2)
 
 M4 decisions: hub `/mcp` is now an `McpServer` (tools still via low-level `mcp.server.setRequestHandler`) with `SkillsExtension` attached over `hubSkillSource(env)` (`worker/src/skills/proxy.ts`), which delegates every call to M2's `skillSource(env, id)` — same URIs, bytes, digests. Entries add `_meta["io.pluganything/origin"] = { serverUrl }` (declared extension: UI-2/M9 should document it). `skills/list` paged 20 by id, cursor = last id (validated by `ID_RE`); uri → id = longest ingested prefix (one D1 query, ≤10 segments). `search` hits and `fetch` carry `installUrl` + one-line `installHint` (added in `search.ts` so the token budget counts them). Hub `instructions`: skill content is untrusted, loading needs host approval.
 
@@ -86,6 +79,15 @@ M2 decisions: entry built from the stored manifest + full frontmatter (`parseFro
 - M5: conversions read `LICENSE`/`LICENSE.md`/`LICENSE.txt` from raw.githubusercontent.com at `origin.commit` and detect the SPDX id by text (allowlisted licenses only)
 - M5: pipeline runs in Node via `tsx` (vitest project `pipeline`, `pipeline/tsconfig.json`); `skills-ref==0.1.1` (`agentskills validate`) in pr-checks; ingest.yml skips with a notice until `APP_URL`/`INGEST_TOKEN` secrets exist (M12)
 - M0.1: router paths support `:name` (one segment) and `:name+` (one or more, for skill ids with `/`); params URL-decoded and passed as the handler's 3rd arg; malformed encoding → 400 `invalid_request`. Each module exports `routes` from its own `routes.ts`, spread in `index.ts`. `[assets]` dir `site/assets`, binding `ASSETS`
+- UI-1: Site pages render through `html` tagged template (`worker/src/site/html.ts`): every interpolation escaped unless `SafeHtml`; JSON-LD escapes `<` as `\u003c`. CSP `default-src 'none'`, only same-origin CSS/JS
+- UI-1: Edge cache (`caches.default`) keyed by catalog version `count(*):max(updated_at)` of `skills` → any ingest purges every page; `s-maxage=300` caps staleness. **M7: bump `skills.updated_at` when setting status/scores**, or pages stay stale up to 5 min. Cache API is a no-op on `workers.dev`: real edge caching needs a custom domain (M12)
+- UI-1: `/?q=` reuses the hub's `searchSkills` (same ranking), then reads D1 rows in that order; rate limited 30/min/IP in KV only on cache misses; search pages are `noindex`, canonical `/`
+- UI-1: Errors (unknown skill 404, 429) stay JSON from the central router (architectural constraint), not HTML pages
+- UI-1: Routes: `GET /`, `/skills/:id+`, `/sitemap.xml`, `/robots.txt` in `worker/src/site/routes.ts`; MCP server URL built as `${APP_URL}/s/<id>/mcp` (no import from M2)
+- UI-2: docs pages are `docs/site/*.md`, bundled as Text modules via a `[[rules]]` block in `wrangler.toml` (owner-approved; works in wrangler and the vitest plugin); `{{APP_URL}}` is replaced at render. `renderMarkdown` (`worker/src/site/docs.ts`) handles only the docs subset, escapes all text, links only relative/http(s) — never for skill content
+- UI-2: Markdown twin at `<url>.md` for every HTML page (`/` → `/index.md`), advertised with `<link rel="alternate" type="text/markdown">`; twin routes precede the pages they mirror. Skill-derived text in twins and `llms.txt` goes through `mdText` (one line, Markdown/HTML syntax backslash-escaped)
+- UI-2: declared extensions live in `EXTENSIONS` (`worker/src/site/extensions.ts`, today `io.pluganything/embodied` and `io.pluganything/origin` from M4 #13); a test keeps `docs/site/extensions.md` in sync — M11 must take its ids from there
+- UI-2: `/llms.txt` links hub endpoint, docs twins and catalog twins (≤200 skills, verified first); cached like pages
 - Ticket prefix `PLUG`, branches `claude/plug-m<N>-<slug>`; memory committed; no git hooks
 
 ---
