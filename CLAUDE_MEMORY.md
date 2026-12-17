@@ -9,7 +9,7 @@
 - [x] M0 — Scaffold: Worker TS, router, errors, Vitest, `/health` — `prompts/M0_scaffold.md`
 - [x] M0.1 — Prep for parallel sessions: router path params, per-module route files, assets binding — no prompt (owner-approved prep, 2026-12-17)
 - [x] M1 — Catalog ingest: skill folders → D1 + R2, manifest — `prompts/M1_catalog_ingest.md`
-- [ ] M2 — SEP-2640 server per skill — `prompts/M2_skill_servers.md`
+- [ ] M2 — SEP-2640 server per skill — `prompts/M2_skill_servers.md` — implemented, PR open; only the conformance run is pending
 - [x] M3 — Hub `search` / `fetch` — `prompts/M3_hub_search_fetch.md`
 - [ ] M4 — Hub proxy of the found skill + install link (needs M2) — `prompts/M4_hub_proxy.md`
 - [x] M5 — PR pipeline: format, limits, license, provenance → "unverified" — `prompts/M5_pr_pipeline.md`
@@ -28,16 +28,17 @@
 ## Current Session
 
 **Last session:** 2026-12-17
-**Branch:** `claude/plug-m0-1-routing`
-**Current PR:** see M0.1 PR (M5 #8 already merged)
+**Branch:** `claude/plug-m2-skill-servers` (Wave 1; UI-1 and M7 run in parallel)
+**Current PR:** M2 — `/s/<id>/mcp` SEP-2640 servers
 
 **Next session — start here:**
-M0.1 removes the shared hotspots (router.ts, index.ts routes, assets in wrangler.toml). Once it merges, run up to 3 parallel sessions, each on its own branch from `main`, in waves:
+M2: run `npm run conformance` once (official runner `@modelcontextprotocol/conformance@0.2.0-alpha.12`, skills scenarios against `wrangler dev --local`; see `docs/conformance.md`). In the M2 session the run was blocked, so this criterion is not verified yet. If it passes, mark M2 `[x]`; if a scenario fails, fix it in `worker/src/skills/source.ts`/`server.ts`. Then continue with the waves:
 - Wave 1: M2 · UI-1 · M7
 - Wave 2: M4 (needs M2) · UI-2 (needs UI-1) · M8 (needs M7)
 - Wave 3: M9 · M10 · M6 (needs M7)
 - Wave 4: M11 (after M6: both touch `pipeline/`), then M12 alone
-Routes go in the module's own `routes.ts` (`skills/`, `site/`, `keys/`, `hub/registry/`), not in `index.ts`. M7 is the only Wave 1 session that edits `index.ts` (queue handler) and `wrangler.toml` (queue, vars).
+Routes go in the module's own `routes.ts`. M4/M9 reuse `skillSource(env, id)` from `worker/src/skills/source.ts` (returns `null` for an unknown or invalid id).
+M2 decisions: entry built from the stored manifest + full frontmatter (`parseFrontmatter`, now exported by `catalog/frontmatter.ts`); R2 read only by manifest digest; `ID_RE` exported from `catalog/store.ts`; rate limit 60/min/IP (`skill-mcp:` key), body ≤ 64 KiB; POST/GET/DELETE routed (GET/DELETE → 405 from the SDK); no KV entry cache (~15 ms wall per request in `wrangler dev`).
 
 ---
 
