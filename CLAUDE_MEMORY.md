@@ -6,34 +6,21 @@
 
 ## Macro Status
 
-- [ ] M0 — Scaffold monorepo, prototype moved — `prompts/M0_scaffold.md`
-- [ ] M1 — Target registry + plugin parser — `prompts/M1_targets_parser.md`
-- [ ] M2 — Conversion, static estimate, cost — `prompts/M2_convert_analyze.md`
-- ⏳ M2b — Targets Muse, Dots, Duet — SPIKE PENDING — `docs/spike-M2b.md` (no prompt file yet)
-- [ ] M3 — Python CLI + parity test — `prompts/M3_cli_parity.md`
-- ⏳ M4 — Automatic test method (+ CLI `test`) — SPIKE PENDING — `docs/spike-M4.md` (no prompt file yet)
-- [ ] M5 — Login with magic link — `prompts/M5_auth_magic_link.md`
-- [ ] M6 — Encrypted custody of user API keys — `prompts/M6_api_keys.md`
-- ⏳ M7 — Conversion API, downloads, free quota — DECISION PENDING — `docs/spike-M7.md` — `prompts/M7_convert_api_quota.md`
-- ⏳ M8 — Running measured tests — DECISION PENDING (and needs M4) — `docs/spike-M8.md` — `prompts/M8_test_runner.md`
-- ⏳ M9 — Payments with Stripe — DECISION PENDING — `docs/spike-M9.md` — `prompts/M9_stripe_payments.md`
-- ⏳ M10 — Gallery: crawler, requests, listing — DECISION PENDING — `docs/spike-M10.md` — `prompts/M10_gallery.md`
-- [ ] M11 — Site: converter, matrix, cost, download — `prompts/M11_site_converter.md`
-- [ ] M12 — Site: account, keys, credits, tests — `prompts/M12_site_account.md`
-- ⏳ M13 — Site: gallery and marketer path — DECISION PENDING — `docs/spike-M13.md` — `prompts/M13_site_gallery_marketer.md`
-- [ ] M14 — Deploy — `prompts/M14_deploy.md`
-
-<!-- Status legend:
-  [ ]  to implement
-  [x]  completed
-  ⏳   spike pending — INVESTIGATION: prompt not yet generatable, awaits docs/spike-MN.md;
-       DECISION: prompt drafted with `DECISION PENDING` lines, awaits the author's answer
-       in docs/spike-MN.md. Either way the macro is not executable.
-  ⚠️   out of scope — do not remove, serves as reminder
-
-The trailing `prompts/M<N>_<name>.md` on each row is the CANONICAL path to that
-macro's prompt file. The "Missing prompt gate" reads this exact path.
--->
+- [ ] M0 — Scaffold: Worker TS, router, errors, Vitest, `/health` — `prompts/M0_scaffold.md`
+- [ ] M1 — Catalog ingest: skill folders → D1 + R2, manifest — `prompts/M1_catalog_ingest.md`
+- ⏳ M2 — SEP-2640 server per skill — SPIKE PENDING — `docs/spike-M2.md` (no prompt file yet)
+- [ ] M3 — Hub `search` / `fetch` — `prompts/M3_hub_search_fetch.md`
+- [ ] M4 — Hub proxy of the found skill + install link (needs M2) — `prompts/M4_hub_proxy.md`
+- [ ] M5 — PR pipeline: format, limits, license, provenance → "unverified" — `prompts/M5_pr_pipeline.md`
+- ⏳ M6 — Plagiarism check + injection/script scan — SPIKE PENDING — `docs/spike-M6.md` (no prompt file yet)
+- ⏳ M7 — Measured tests → "verified" — DECISION PENDING — `docs/spike-M7.md` — `prompts/M7_measured_tests.md`
+- ⏳ M8 — Contributor BYOK keys — DECISION PENDING — `docs/spike-M8.md` — `prompts/M8_contributor_keys.md`
+- [ ] M9 — Registry and discovery (needs M2) — `prompts/M9_registry_discovery.md`
+- [ ] M10 — Meta-skill "create a skill" (needs M2) — `prompts/M10_meta_skill.md`
+- [ ] M11 — Embodied layer: conventions + 2 demo skills (needs M2) — `prompts/M11_embodied.md`
+- [ ] UI-1 — SSR site: catalog and skill pages — `prompts/UI-1_site_catalog.md`
+- [ ] UI-2 — Docs pages, `llms.txt`, Markdown versions — `prompts/UI-2_site_docs_agent_ready.md`
+- [ ] M12 — Deploy — `prompts/M12_deploy.md`
 
 ---
 
@@ -44,28 +31,31 @@ macro's prompt file. The "Missing prompt gate" reads this exact path.
 **Current PR:** —
 
 **Next session — start here:**
-Start from M0 (`prompts/M0_scaffold.md`). First: `git mv` the prototype files into `prototype/`, then scaffold `package.json`, `wrangler.toml` and `worker/index.js` with `/api/health`. Order: M0 → M1 → M2 → M3 → M5 → M6 → M7 → M11; meanwhile resolve spikes M2b and M4 and the DECISION spikes.
+Start from M0 (`prompts/M0_scaffold.md`) on branch `claude/plug-m0-scaffold`. In parallel, resolve spike M2 (`docs/spike-M2.md`: can `@olaservo/ext-skills` run in a Worker?) — it blocks M4, M9, M10, M11. Order: M0 → M1 → M3 → M5 → UI-1 → (M2 after spike) → M4 → M9 → M10 → M11 → UI-2 → (M6, M7, M8 after spikes) → M12.
 
 ---
 
 ## Decisions made
 
-- Mode: **GREENFIELD** on simonediroma/Rulesevwrything (to be renamed plug-anything); prototype kept in `prototype/` as reference only
-- Stack all Cloudflare: Pages, Workers (JS), D1, R2, KV, Queues; Stripe via fetch; magic link login
-- Shared JS engine `core/` + Python CLI `cli/` kept identical by `npm run test:parity`; targets as JSON in `targets/`
-- Only non-native environments are targets (ChatGPT, Muse, Dots, open-weight, API); native list in `targets/native.json`
-- Ticket prefix `PLUG`, branches `claude/plug-m<N>-<slug>`; no git hooks
+- Mode: **GREENFIELD** on simonediroma/plug-anything; translator v2 archived in `docs/archive/translator-v2/` (reference only)
+- Single Cloudflare Worker in TypeScript: hub `/mcp`, per-skill `/s/<id>/mcp`, site, admin — D1, Vectorize, R2 (sha256), KV, Queues
+- Catalog lives as files in `skills/` (+ `meta-skill/`); ingest on merge via `POST /admin/ingest`
+- No new protocols; extensions only under `io.pluganything/*`, declared and documented
+- Site: vanilla SSR from the Worker, SEO + agent-ready (`llms.txt`, `.md` twins)
+- Ticket prefix `PLUG`, branches `claude/plug-m<N>-<slug>`; memory committed; no git hooks
 
 ---
 
 ## Blockers
 
-- Spike M4 (test method) blocks M8 → M10 → M12/M13 path; it is the principal risk in `risk-register.md`
-- Spike M2b (Muse/Dots/Duet formats) blocks M2b and the Muse/Dots install steps in M13
+- Spike M2 (SEP-2640 on Workers) blocks M4, M9, M10, M11
+- Spike M6 (plagiarism/injection tools) blocks M6
+- DECISION M7 (models, monthly cap) and M8 (how contributors submit keys) wait for the author
 
 ---
 
 ## Operational notes
 
-- Spec is frozen (`project-spec.md` v2.0): product changes go through `/cdp:integrate`, and DECISION answers must be written back to the spec section named in each spike
+- Spec is frozen (`project-spec.md` v2.1): product changes go through `/cdp:integrate`; DECISION answers must be written back to the spec section named in each spike
 - Resolve spikes with `/cdp:spike-integrate`
+- `@olaservo/ext-skills` is experimental: pin exact versions

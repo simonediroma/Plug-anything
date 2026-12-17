@@ -54,3 +54,9 @@ belong in `project-spec.md` alone.
 | 2026-12-09 | Spec v2.0 congelata (frozen) | /cdp:arch-init, poi /cdp:spec-to-code |
 | 2026-12-09 | arch-init: architecture-context.md (stack Cloudflare) | /cdp:spec-to-code |
 | 2026-12-09 | spec-to-code (Claude Code, GREENFIELD): CLAUDE.md, 13 prompt, 2 spike INVESTIGATION (M2b, M4), 5 file DECISION (7 domande) | Rispondere alle DECISION, investigare M4/M2b, iniziare da M0 |
+| 2026-12-14 | Pivot: onboarding nuova spec (hub MCP di skill SEP-2640 per agenti autonomi) → project-spec.md v1.0 draft (unhardened). Spec v2.0 del traduttore, demolition-history e risk-register archiviati in docs/archive/translator-v2/. 9 limiti dichiarati in §10 | /cdp:demolish (primo ciclo) |
+| 2026-12-17 | Demolish ciclo 1 (giornalista) su v1.0: 11 issue, 10 risolte + 1 accettata (KPI). Embodied dentro metadata/estensione (2026-12-15). risk-register.md ricreato: 1 accepted, 3 MONITOR | /cdp:integrate |
+| 2026-12-17 | Integrated 10 issues from cycle 1 (+1 accepted into §10), spec updated to v2.0 (hardened), translated to English. Rule: all repo files in English | Settle messages (§5) with the author; then freeze or /cdp:demolish cycle 2 |
+| 2026-12-17 | Spec v2.1 frozen (author confirmed) | /cdp:arch-init, then /cdp:spec-to-code |
+| 2026-12-17 | arch-init: docs/architecture-context.md (single TS Worker: hub + per-skill SEP-2640 servers, D1/Vectorize/R2/KV/Queues, SSR vanilla site, SEO + agent-ready) | /cdp:spec-to-code |
+| 2026-12-17 | spec-to-code (Claude Code, GREENFIELD, memory committed, prefix PLUG, no hooks): CLAUDE.md, CLAUDE_MEMORY.md, HANDOFF.md, docs/architecture.md, lessons.md, deploy-setup.md, 13 prompts, 2 INVESTIGATION spikes (M2, M6), 2 DECISION spikes (M7: 2 questions, M8: 1) | Answer DECISIONs M7/M8, investigate M2/M6, start M0 |

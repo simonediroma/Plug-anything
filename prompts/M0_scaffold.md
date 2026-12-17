@@ -1,43 +1,47 @@
-# M0 — Scaffold Monorepo
+# M0 — Scaffold
 
 ## Context
-Starting point. The repo holds the CDP files (`project-spec.md`, `architecture-context.md`, `CLAUDE.md`, `CLAUDE_MEMORY.md`, `docs/`, `prompts/`) and an exploratory prototype at the root (`pluganything.py`, `index.html`, `scripts/`, `gallery/`, `.github/workflows/gallery-*.yml`, `.github/ISSUE_TEMPLATE/gallery.yml`, `README.md`, `MANIFESTO.md`).
+Starting point. Repo holds only the spec, CDP files, `docs/` and `docs/archive/` (translator v2, reference only — never import from it).
 
 ## Objective
-Move the prototype to `prototype/` and create the monorepo structure of `docs/architecture.md`, with a Worker that answers `/api/health`, a placeholder site and CLI, test runners and CI. Must build without errors.
+Create the TypeScript Worker skeleton: config, central router with the error format, `/health`, Vitest with the Workers pool. Must typecheck, test and build at completion.
 
 ## Out of scope (do not do)
-- Any parsing, conversion, auth or DB table (M1+)
-- Rewriting README/MANIFESTO content (only move the prototype README to `prototype/README.md` and write a 10-line root README pointing to `project-spec.md`; MANIFESTO.md stays at the root)
+- Any D1 table, R2/Vectorize/Queue binding usage (M1, M3, M7)
+- MCP code (M2, M3)
+- Anything under `docs/archive/`
 
 ## Acceptance criteria
-- [ ] Prototype files live under `prototype/` (incl. old workflows as `prototype/github-workflows/*.yml`); `.github/workflows/` contains only `ci.yml`; `.github/ISSUE_TEMPLATE/gallery.yml` moved to `prototype/`
-- [ ] `GET /api/health` returns `200 {"ok":true}` — Test: `npm test` (`worker/index.test.js`)
-- [ ] `python -m pytest cli/tests` passes (one placeholder test)
-- [ ] Build: `npx wrangler deploy --dry-run --outdir dist` succeeds
-- [ ] `.dev.vars`, `node_modules/`, `.wrangler/`, `dist/` are gitignored; `.dev.vars.example` lists every variable of `docs/architecture.md`
+- [ ] `GET /health` → `200 {"ok":true}`; unknown path → `404 {"error":{"code":"not_found","message":"..."}}` (test in `worker/test/router.test.ts`)
+- [ ] An exception inside a handler → `500 {"error":{"code":"internal","message":"Internal error"}}`, no stack trace in the body
+- [ ] `.dev.vars` and `.wrangler/` in `.gitignore`; `.dev.vars.example` lists the variables of `docs/architecture.md`
+- [ ] Test: `npm test`
+- [ ] Build: `npm run typecheck && npx wrangler deploy --dry-run`
 
 ## Data contract
 No data changes.
 
 ## Files that will be created or modified
-- `prototype/` — moved prototype files
-- `package.json` — `type: module`; scripts `test` (vitest run), `test:parity` (placeholder exit 0 until M3), `dev` (wrangler dev); devDeps `vitest`, `wrangler`, `@cloudflare/vitest-pool-workers`
-- `vitest.config.js` — workers pool for `worker/**`, node for `core/**`
-- `wrangler.toml` — name `plug-anything`, main `worker/index.js`, bindings `DB` (D1), `ARTIFACTS` (R2), `CACHE` (KV), producer/consumer `TESTS` queue `plug-anything-tests`, `[vars]` with `APP_URL`, `EMAIL_FROM`; placeholder ids
-- `worker/index.js` — `fetch` handling `/api/health`, 404 JSON otherwise; empty `queue` and `scheduled` exports
-- `worker/index.test.js`
-- `site/index.html` — placeholder page "Plug-Anything"
-- `cli/pluganything.py` — placeholder printing version; `cli/tests/test_placeholder.py`
-- `core/.gitkeep`, `targets/.gitkeep`, `fixtures/.gitkeep`, `migrations/.gitkeep`
-- `.github/workflows/ci.yml` — on PR: `npm ci && npm test`, `python -m pytest cli/tests`
-- `.dev.vars.example`, `.gitignore`, `README.md`
+- `package.json` — scripts `dev`, `test`, `typecheck`, `pipeline`; deps pinned exactly
+- `tsconfig.json` — strict
+- `wrangler.toml` — Worker `plug-anything`, `main = worker/src/index.ts`, compatibility date, `[vars] APP_URL`
+- `vitest.config.ts` — `@cloudflare/vitest-pool-workers`
+- `worker/src/index.ts` — fetch entry → router
+- `worker/src/lib/router.ts` — path router, the only place that formats errors
+- `worker/src/lib/errors.ts` — `AppError(code, message, status)` + `errorResponse()`
+- `worker/test/router.test.ts`
+- `.gitignore`, `.dev.vars.example`
+- `README.md` — replace the placeholder with how to run locally (keep it short)
+
+## Implementation — TDD
+Write the failing test → implement → refactor.
 
 ## Pre-PR Gate
-Apply `CLAUDE.md` §8 (5-axis review). Security checklist mandatory: no.
-- [ ] `git mv` used for the prototype so history is preserved
-- [ ] No real ids/secrets in `wrangler.toml`
+Apply `CLAUDE.md` §8 (5-axis review).
+Security checklist (`CLAUDE.md` §8) mandatory: yes — the macro exposes an endpoint.
+Checks specific to this macro:
+- [ ] Error bodies never contain stack traces or internal messages
 
 ## Notes for Claude Code
-- Keep `CLAUDE.md`, `CLAUDE_MEMORY.md`, `project-spec.md`, CDP files (`cdp-memory.md`, `demolition-history.md`, `risk-register.md`, `project.config.json`) at the root, untouched.
-- Python CLI must stay standard-library only; pytest is a dev tool only.
+- Router: a tiny hand-written matcher (method + path pattern), no framework.
+- Pin versions exactly; `@modelcontextprotocol/server` and `@olaservo/ext-skills` are NOT added here (M2 decides).

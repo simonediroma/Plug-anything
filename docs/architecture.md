@@ -2,9 +2,9 @@
 
 ## Project
 
-**Plug-Anything** — *Plug any skill into any LLM.* Analyzer + converter that takes a Claude skill or plugin and makes it usable on LLMs that do not read skills natively, with a measured test score.
+**Plug-Anything** — an MCP hub of agent skills: find them, load them over SEP-2640, see measured scores, and let agents write new ones.
 
-**Objective:** for creators of Claude skills/plugins (primary) and marketers using other AI tools (secondary): convert a skill/plugin into a "punch card" for ChatGPT, Muse, Dots, open-weight models and generic APIs, test it automatically, and show how well it really works. Source of truth: `project-spec.md` v2.0 (frozen).
+**Objective:** for agent builders (primary, v1) and skill creators, human or agent (secondary): a remote MCP hub that searches skills (`search`/`fetch`), serves each skill through its own SEP-2640 server, measures how much a skill helps (with/without, declared model and tasks), and teaches agents to create and submit skills. Source of truth: `project-spec.md` v2.1 (frozen). Detailed context: `docs/architecture-context.md`.
 
 ---
 
@@ -12,40 +12,40 @@
 
 | Layer | Technology |
 |-------|-----------|
-| Frontend | HTML + vanilla JavaScript (ES modules), no framework, on Cloudflare Pages (`site/`) |
-| Backend | Cloudflare Workers (JavaScript, `worker/`), Queues for test jobs, Cron Trigger for the gallery crawler |
-| Database | Cloudflare D1 (SQLite) — users, magic links, API keys, conversions, downloads, test runs, payments, gallery |
-| Storage | R2 (`ARTIFACTS` bucket: punch card zips, test reports), KV (`CACHE`: rate limits, GitHub cache) |
-| Auth | Magic link by email sent from the Worker; session = HMAC-signed cookie `pa_session` |
-| Payments | Stripe Checkout + webhook, called with `fetch` (no SDK) |
-| LLM for tests | OpenAI, Meta, OpenRouter (open-weight) APIs; user keys encrypted in D1 |
-| CLI | Python 3.10+, standard library only (`cli/pluganything.py`) |
-| Deploy | Wrangler + GitHub Actions |
+| Frontend | Vanilla, server-side rendered HTML from the same Worker (TS template functions), edge-cached; minimal JS as progressive enhancement. SEO (semantic HTML, meta/OG, JSON-LD, sitemap) + agent-ready (`/llms.txt`, `<url>.md`) |
+| Backend | Cloudflare Worker, TypeScript strict. MCP over Streamable HTTP: `@modelcontextprotocol/server` v2 + `@olaservo/ext-skills` (SEP-2640, experimental) |
+| Database | D1 (SQLite) via plain SQL + typed helpers; Vectorize (semantic index); R2 `SKILL_FILES` (content-addressed by sha256); KV `CACHE` (cache, rate limits); Queues `TEST_JOBS` (measured tests) |
+| Deploy | Wrangler + GitHub Actions (PR pipeline, deploy on merge to `main`) |
+| Auth | None to use the hub. Admin ingest: bearer `INGEST_TOKEN`. Contributors: GitHub account (PR author); key submission per spike M8 |
 
 ---
 
 ## Architecture
 
-Monorepo. One shared engine (`core/`, pure JS, no I/O) used by the Worker and the site; a Python port in `cli/` kept identical by a parity test. Target definitions are JSON in `targets/`, read by both JS and Python. The Worker exposes `/api/*` on the same domain as the Pages site.
+Single Worker, routed by path; the catalog of skills lives as files in the repo (`skills/`) and is ingested into D1/R2/Vectorize on merge.
 
 ### Repository Structure
 
 ```
 plug-anything/
-├── core/            # parse, convert, analyze (static estimate, plugin score, cost), zip
-├── targets/         # <id>.json per non-native target + native.json
-├── fixtures/        # sample plugins shared by JS and Python tests
-├── cli/             # pluganything.py + tests/ (pytest)
 ├── worker/
-│   ├── index.js     # entry: fetch (router), queue, scheduled
-│   ├── lib/         # router, errors, session, crypto, github, ratelimit, email
-│   ├── api/         # auth, keys, convert, quota, billing, tests, gallery handlers
-│   ├── tests/       # queue consumer for test runs
-│   └── gallery/     # crawler
-├── site/            # index.html, app.js, styles.css, components/*.js
-├── migrations/      # D1 SQL migrations, one per macro that needs it
-├── tests/parity/    # JS vs Python output comparison
-├── prototype/       # exploratory v1 (reference only)
+│   ├── src/
+│   │   ├── index.ts         # fetch (router), queue
+│   │   ├── lib/             # router, errors, sql, storage, crypto, ratelimit
+│   │   ├── catalog/         # ingest, manifest, skill store (M1)
+│   │   ├── skills/          # SEP-2640 per-skill servers (M2), proxy (M4)
+│   │   ├── hub/             # search/fetch (M3), registry + well-known (M9)
+│   │   ├── tests/           # measured tests: queue consumer (M7)
+│   │   ├── keys/            # contributor BYOK keys (M8)
+│   │   └── site/            # SSR pages (UI-1, UI-2)
+│   └── test/                # Vitest (workers pool)
+├── skills/                  # catalog: skills/<category>/<name>/{SKILL.md, references/, evals/, PROVENANCE.json}
+├── meta-skill/              # "create a skill" skill (M10)
+├── pipeline/                # CI checks run on PRs (M5, M6)
+├── site/assets/             # CSS + small JS
+├── migrations/              # D1 SQL migrations, one per macro that needs it
+├── .github/workflows/       # pr-checks.yml (M5), deploy.yml (M12)
+├── docs/
 ├── wrangler.toml
 └── package.json
 ```
@@ -56,15 +56,11 @@ plug-anything/
 
 | Variable | Description | Example |
 |----------|-------------|---------|
-| `APP_URL` | Public site URL | `https://plug-anything.pages.dev` |
-| `SESSION_SECRET` | HMAC key for session cookies (secret) | 64 hex chars |
-| `KEY_ENCRYPTION_KEY` | AES-256 key for user API keys, base64 (secret) | 44 chars base64 |
-| `EMAIL_FROM` | Sender of magic links | `login@plug-anything.dev` |
-| `FREE_TESTED_CONVERSIONS` | Free tested conversions per account | `⏳ DECISION (spike-M7-d1)` |
-| `FREE_COST_CAP_USD` | Max estimated cost for a free test | `⏳ DECISION (spike-M7-d2)` |
-| `OPENAI_API_KEY`, `META_API_KEY`, `OPENROUTER_API_KEY` | Project keys for free tests and gallery (secrets) | — |
-| `GITHUB_TOKEN` | GitHub read token for loader and crawler (secret) | — |
-| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Stripe (secrets) | — |
+| `APP_URL` | Public base URL | `https://plug-anything.<account>.workers.dev` |
+| `INGEST_TOKEN` | Bearer token for `POST /admin/ingest` (secret) | 64 hex chars |
+| `KEY_ENCRYPTION_KEY` | AES-256 key for contributor API keys, base64 (secret) | 44 chars base64 |
+| `TEST_MONTHLY_CAP_USD` | Global monthly cap for tests we pay | `⏳ DECISION (spike-M7-d2)` |
+| `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY` | Project keys for measured tests (secrets) — which ones per spike-M7-d1 | — |
 
 Local: `.dev.vars` (gitignored), template in `.dev.vars.example`.
 
@@ -72,24 +68,28 @@ Local: `.dev.vars` (gitignored), template in `.dev.vars.example`.
 
 ## I/O Schema — Main Flows
 
-**Convert (preview):**
+**Ingest (on merge):**
 ```
-POST /api/convert {source:{type:github|paste|files,...}, targets:[id]}
-→ core.parse → core.convert per target → core.analyze (estimate) + estimateCost
-→ {conversionId, components[], scores[kind=estimate], cost{usd}, warnings[]}
-```
-
-**Test (measured):**
-```
-POST /api/conversions/:id/test {targets, keyMode:own|free}
-→ consume credit → Queue msg per component×target → runTest (core/testing)
-→ test_runs rows + R2 report → measured scores + pluginScore
+skills/<id>/ → pipeline bundle {files, sha256} → POST /admin/ingest
+→ R2 files/<sha256> + D1 skills/skill_versions/skill_files + Vectorize upsert → status "unverified"
 ```
 
-**Gallery:**
+**Search (hub):**
 ```
-Cron weekly / POST /api/gallery/requests {repo} → createConversion → enqueueTests
-→ gallery_entries (only with measured scores) → GET /api/gallery
+MCP tools/call search {query, context?, maxTokenBudget?} → Vectorize + D1 filters → verified first
+→ results [{id, title, url, skillUri, serverUrl, status, score?}]
+MCP tools/call fetch {id} → full SKILL.md + metadata
+```
+
+**Load (per skill):**
+```
+/s/<id>/mcp: skills/list → skills/get skill://<id>/SKILL.md → resources/read skill://<id>/<file>
+```
+
+**Measured test:**
+```
+merge → enqueue TEST_JOBS {skillId, versionId, keyMode} → with/without runs on declared model → judge
+→ test_runs + skills.score/score_model → status "verified"
 ```
 
 ---
@@ -97,22 +97,20 @@ Cron weekly / POST /api/gallery/requests {repo} → createConversion → enqueue
 ## Commands
 
 ```bash
-npx wrangler dev                      # Worker locally (with local D1/R2/KV)
-npx wrangler pages dev site           # site locally
-npm test                              # Vitest (core, worker, site)
-npm run test:parity                   # JS vs Python output
-python -m pytest cli/tests            # CLI tests
-npx wrangler d1 migrations apply DB   # apply migrations (--local / --remote)
-npx wrangler deploy                   # deploy Worker
-npx wrangler pages deploy site        # deploy site
+npm run dev                          # wrangler dev (local D1/R2/KV/Queues)
+npm test                             # Vitest
+npm run typecheck                    # tsc --noEmit
+npm run pipeline -- skills/<id>      # run PR checks locally on one skill
+npx wrangler d1 migrations apply DB --local   # apply migrations (--remote on prod)
+npx wrangler deploy                  # deploy
 ```
 
 ---
 
 ## Operational Notes
 
-- Score rounding: `Math.floor(x + 0.5)` in JS, `int(x + 0.5)` in Python (Python's `round` is banker's rounding).
-- Plugin score = 70% mean of components + 30% weakest component.
-- Confidence: high ≥ 85, medium 60-84, low < 60.
-- GitHub API: authenticated from the Worker only (`GITHUB_TOKEN`); the browser never calls GitHub directly.
-- Waiting on LLM APIs does not count as Worker CPU time; long runs go through Queues anyway.
+- `@olaservo/ext-skills` is experimental and peers on `@modelcontextprotocol/server` v2: pin exact versions; compatibility with Workers is spike M2.
+- Skill ids are paths (`martial-arts/kung-fu`); the last segment equals the Agent Skills `name`.
+- SEP-2640 limits: 512 files and 16 MiB per skill — enforced by the pipeline, re-checked on ingest.
+- Ranking: verified before unverified, then semantic similarity; never similarity alone (search poisoning).
+- Test method: archived spike M4 (`docs/archive/translator-v2/docs/spike-M4.md`): 3 tasks + assertions + LLM judge, with vs. without the skill.

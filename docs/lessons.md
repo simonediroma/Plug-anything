@@ -1,18 +1,21 @@
 # Plug-Anything — Lessons
 
-Consolidated patterns and errors to avoid. Seeded from the exploratory prototype (`prototype/`); add new entries as macros land.
+Consolidated patterns and errors to avoid. Seeded from the translator prototype (archived in `docs/archive/translator-v2/`) and the onboarding research; add entries as macros land.
 
-## From the prototype
+## From the prototype and research
 
-- **Rounding mismatch:** Python `round()` is banker's rounding, JS `Math.round` is not. Use `int(x + 0.5)` / `Math.floor(x + 0.5)` everywhere a score is rounded, or parity breaks.
-- **Regexes must be identical** in JS and Python (fidelity heuristics): keep them in one place per language and cover them with the parity test.
-- **Link rewriting:** paths to support files (`references/x.md`, `scripts/y.py`) must be rewritten to where the files land in the output, or the punch card points to nothing.
-- **ChatGPT limit:** instructions max 8000 chars; overflow goes to knowledge files with a warning, never truncated.
-- **GitHub from the browser:** unauthenticated API = 60 req/hour and CORS issues; load repos server-side.
-- **Repo URL parsing:** strip the `https://github.com/` prefix before matching `owner/repo[@ref][/subdir]`.
-- **Popularity proxy:** GitHub has no public download counts; use stars + 2×forks + recent push (≤120 days).
+- **GitHub from the browser:** unauthenticated API = 60 req/hour and CORS issues. All GitHub access is server-side or in Actions.
+- **Repo URL parsing:** strip `https://github.com/` before matching `owner/repo[@ref][/subdir]`.
+- **Link rewriting:** paths to support files (`references/x.md`) must resolve where the files land, or the skill points to nothing.
+- **Popularity proxy:** GitHub has no download counts; stars + 2×forks + recent push (≤120 days) if a popularity signal is ever needed.
+- **Measured vs estimated:** an estimated score read as a measurement was the core weakness of v1 — only measured scores ship.
+- **SEP-2640 approval is digest-bound:** hosts re-approve when any file digest changes, so never mutate a published version.
+- **Text-only skills travel best:** scripts and `allowed-tools` need host approval; prefer text-only content in seed skills.
+- **Token budget matters:** agents pay for context — every `search` response honours a token budget (MS Learn `maxTokenBudget`, Context7 `tokens`).
 
 ## Decisions already made
 
-- Stack all on Cloudflare (Pages, Workers, D1, R2, KV, Queues) — see `architecture-context.md`.
-- Only non-native environments are conversion targets; native ones are listed in `targets/native.json`.
+- Stack all Cloudflare (single Worker, D1, Vectorize, R2, KV, Queues) — see `docs/architecture-context.md`.
+- No new protocols; extensions only under `io.pluganything/*`, declared and documented.
+- Submission is a GitHub PR; no custom submission tool.
+- v1: only permissive licenses (MIT, Apache-2.0, BSD, CC-BY, CC0).

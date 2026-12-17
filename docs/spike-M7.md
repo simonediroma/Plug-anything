@@ -1,64 +1,66 @@
-# Spike M7 — Conversion API, downloads and free quota
+# Spike M7 — Measured tests → "verified"
 
 **Kind:** DECISION
-**Status:** OPEN
+**Status:** RESOLVED
 **Macro blocked:** M7
-**Created by:** /cdp:spec-to-code on 2026-12-09
+**Created by:** /cdp:spec-to-code on 2026-12-17
 
 ---
 
 ## d1 — Question
 
-How many tested conversions are free per account: 4 or 5?
+On which model(s) do we run the measured test that makes a skill "verified" and whose name we show next to the score?
 
 ### Why the PRD doesn't answer it
 
-§9 says "4-5 conversioni testate gratuite"; §10 lists "soglia gratuita esatta (4 o 5)" as open.
+§3 and §5 require the score to declare model and tasks, but no section names the models.
 
 ### Options
 
-- A — 4 — impact: `FREE_TESTED_CONVERSIONS=4` in `wrangler.toml`
-- B — 5 — impact: same variable = 5
+- A — One reference model, cheap and widely used (e.g. a small OpenAI or Claude model) — impact: one key, lowest cost, score says "on <model>"
+- B — Two models from different families (one closed, one open-weight via OpenRouter) — impact: two keys, ~2× cost, two scores per skill
+- C — Contributor chooses with BYOK; our free tests use the reference model of A — impact: M8 must store the model with the key
 
 ### Generator's default
 
-A — 4: lower exposure until real test costs are measured (spike M4).
+A, with C for BYOK. One declared model keeps the score readable and the cost bounded; BYOK lets contributors add more.
 
 ### Decision (to be filled by the author)
 
-**Chosen:** [A / B / other]
-**Rationale:** [...]
-**PRD section to update:** [§9 — mandatory]
+**Chosen:** A + C — one reference model for our free tests: Claude Haiku 5.5 (`claude-haiku-5-5`, Anthropic API); with BYOK the contributor may choose the model
+**Rationale:** Author accepted the generator's default (2026-12-17). One declared model keeps the score readable and the cost bounded; Haiku 5.5 is the cheapest current Claude model. Model id is a config value, changeable without a spec change.
+**PRD section to update:** [§3 Contributions / Success Metrics]
 
 ### Impact on other macros
 
-M12 (credits panel shows the number) — no code change.
+M8: a BYOK key may carry a chosen model (`contributor_keys.model`, optional, default = reference model). UI-1: score label shows the model id.
 
 ---
 
 ## d2 — Question
 
-Above which estimated cost is a test never free ("le più costose a pagamento")?
+What is the global monthly cap (USD) for the tests we pay for, and what happens to the queue when it is reached?
 
 ### Why the PRD doesn't answer it
 
-§9 says the costlier conversions are paid, without a threshold; §10 "Prezzi" open.
+§10 lists the cap value as open (owner: author).
 
 ### Options
 
-- A — fixed cap per test request, e.g. 0.50 USD estimated — impact: `FREE_COST_CAP_USD=0.5`
-- B — no cap, every free credit valid whatever the cost — impact: `FREE_COST_CAP_USD` unset
+- A — $20/month; over the cap, jobs wait in the queue until the next month (skills stay "unverified")
+- B — $50/month; same behaviour
+- C — Another value
 
 ### Generator's default
 
-A — 0.50 USD, revisited after spike M4 measures real costs.
+A. Low enough to be safe while volumes are unknown; waiting jobs are visible on the skill page.
 
 ### Decision (to be filled by the author)
 
-**Chosen:** [A / B / other]
-**Rationale:** [...]
-**PRD section to update:** [§9 — mandatory]
+**Chosen:** A — $20/month; over the cap jobs wait until the next month (skills stay "unverified")
+**Rationale:** Author accepted the generator's default (2026-12-17).
+**PRD section to update:** [§3 Contributions; §10 remove "Global monthly cap"]
 
 ### Impact on other macros
 
-M12 shows "This test is too large for a free credit" when the cap applies.
+none (M7 only: `TEST_MONTHLY_CAP_USD=20`).
