@@ -6,6 +6,7 @@ export type Provenance = {
   createdByAgent?: string;
   sources: string[];
   origin?: { repo: string; commit: string };
+  reviewedBy?: string; // GitHub login of the human who reviewed an embodied skill
 };
 
 // v1: permissive licenses only (SPDX ids). Copyleft is a later change to this list, not a flag.
@@ -14,7 +15,7 @@ export const LICENSE_ALLOWLIST = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Cl
 export const GITHUB_LOGIN_RE = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
 const REPO_RE = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}\/[A-Za-z0-9._-]{1,100}$/;
 const COMMIT_RE = /^[0-9a-f]{40}$/;
-const KEYS = new Set(["onBehalfOf", "createdByAgent", "sources", "origin"]);
+const KEYS = new Set(["onBehalfOf", "createdByAgent", "sources", "origin", "reviewedBy"]);
 
 function invalid(message: string): AppError {
   return new AppError("invalid_provenance", `PROVENANCE.json: ${message}`, 400);
@@ -34,10 +35,10 @@ function isHttpUrl(v: unknown): boolean {
 }
 
 export function parseProvenance(value: unknown): Provenance {
-  if (!isObject(value)) throw invalid("must be an object { onBehalfOf, createdByAgent?, sources, origin? }");
+  if (!isObject(value)) throw invalid("must be an object { onBehalfOf, createdByAgent?, sources, origin?, reviewedBy? }");
   const unknown = Object.keys(value).filter((k) => !KEYS.has(k));
   if (unknown.length) throw invalid(`unknown field(s): ${unknown.join(", ")}`);
-  const { onBehalfOf, createdByAgent, sources, origin } = value;
+  const { onBehalfOf, createdByAgent, sources, origin, reviewedBy } = value;
   if (typeof onBehalfOf !== "string" || !GITHUB_LOGIN_RE.test(onBehalfOf)) throw invalid("onBehalfOf must be a GitHub login");
   if (createdByAgent !== undefined && (typeof createdByAgent !== "string" || createdByAgent.length > 100)) {
     throw invalid("createdByAgent must be a string of at most 100 characters");
@@ -45,6 +46,10 @@ export function parseProvenance(value: unknown): Provenance {
   if (!Array.isArray(sources) || !sources.every(isHttpUrl)) throw invalid("sources must be an array of http(s) URLs");
   const result: Provenance = { onBehalfOf, sources: sources as string[] };
   if (createdByAgent !== undefined) result.createdByAgent = createdByAgent as string;
+  if (reviewedBy !== undefined) {
+    if (typeof reviewedBy !== "string" || !GITHUB_LOGIN_RE.test(reviewedBy)) throw invalid("reviewedBy must be a GitHub login");
+    result.reviewedBy = reviewedBy;
+  }
   if (origin !== undefined) {
     if (!isObject(origin) || typeof origin.repo !== "string" || !REPO_RE.test(origin.repo)) throw invalid("origin.repo must be owner/repo");
     if (typeof origin.commit !== "string" || !COMMIT_RE.test(origin.commit)) throw invalid("origin.commit must be a 40-hex commit sha");

@@ -1,7 +1,15 @@
 import { parse } from "yaml";
 import { AppError } from "../lib/errors";
 
-export type SkillMeta = { name: string; description: string; license: string | null };
+export type Embodied = { embodiment: string[]; sensors: string[]; actuators: string[] };
+export type SkillMeta = { name: string; description: string; license: string | null; embodied: Embodied | null };
+
+// Embodied layer (declared extension io.pluganything/embodied): comma-separated values in the Agent Skills `metadata` map.
+const EMBODIED_KEYS = {
+  embodiment: "io.pluganything/embodiment",
+  sensors: "io.pluganything/sensors",
+  actuators: "io.pluganything/actuators",
+} as const;
 
 // Agent Skills `name`: lowercase letters, digits, single hyphens between parts, ≤64 chars.
 export const NAME_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -24,8 +32,23 @@ export function parseFrontmatter(text: string): Record<string, unknown> {
   return data as Record<string, unknown>;
 }
 
+// `null` when the skill declares none of the embodied keys. Values must be strings (validated by parseSkillMd).
+export function embodiedMeta(frontmatter: Record<string, unknown>): Embodied | null {
+  const metadata = frontmatter.metadata;
+  if (typeof metadata !== "object" || metadata === null) return null;
+  const m = metadata as Record<string, unknown>;
+  if (!Object.values(EMBODIED_KEYS).some((k) => k in m)) return null;
+  const values = (key: string) => {
+    const v = m[key];
+    if (v !== undefined && typeof v !== "string") throw invalid(`metadata ${key} must be a string of comma-separated values`);
+    return (v ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  };
+  return { embodiment: values(EMBODIED_KEYS.embodiment), sensors: values(EMBODIED_KEYS.sensors), actuators: values(EMBODIED_KEYS.actuators) };
+}
+
 export function parseSkillMd(text: string): SkillMeta {
-  const { name, description, license } = parseFrontmatter(text);
+  const frontmatter = parseFrontmatter(text);
+  const { name, description, license } = frontmatter;
   if (typeof name !== "string" || name.length > 64 || !NAME_RE.test(name)) {
     throw invalid("name must be lowercase letters, digits and single hyphens, at most 64 characters");
   }
@@ -33,5 +56,5 @@ export function parseSkillMd(text: string): SkillMeta {
     throw invalid("description is required, at most 1024 characters");
   }
   if (license !== undefined && typeof license !== "string") throw invalid("license must be a string");
-  return { name, description, license: license ?? null };
+  return { name, description, license: license ?? null, embodied: embodiedMeta(frontmatter) };
 }

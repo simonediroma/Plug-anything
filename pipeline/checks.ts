@@ -8,6 +8,11 @@ export type CheckOptions = { author?: string; fetch?: typeof fetch };
 
 const LICENSE_FILES = ["LICENSE", "LICENSE.md", "LICENSE.txt"];
 
+// Embodied convention (docs/site/extensions.md, io.pluganything/embodied).
+const EMBODIED_MD = "references/embodied.md";
+const EMBODIED_SECTIONS = ["Goal", "Physical principles", "Calibration", "Stop signals", "Safety"];
+const DISCLAIMER = "knowledge, not robot control";
+
 // skills/cooking/fry-an-egg → cooking/fry-an-egg
 export function skillIdOf(dir: string): string {
   const parts = dir.split(/[\\/]/).filter(Boolean);
@@ -45,6 +50,17 @@ async function originLicense(repo: string, commit: string, fetchFn: typeof fetch
   return undefined;
 }
 
+function embodiedErrors(embodiment: string[], md: string | undefined): string[] {
+  const errors: string[] = [];
+  if (embodiment.length === 0) errors.push("SKILL.md: an embodied skill declares metadata io.pluganything/embodiment (comma-separated body classes)");
+  if (md === undefined) return [...errors, `${EMBODIED_MD} is missing`];
+  if (!md.replace(/\s+/g, " ").toLowerCase().includes(DISCLAIMER)) errors.push(`${EMBODIED_MD}: add the disclaimer "${DISCLAIMER}"`);
+  const headings = md.split("\n").filter((l) => /^#{2,3} /.test(l)).map((l) => l.replace(/^#+ /, "").toLowerCase());
+  const missing = EMBODIED_SECTIONS.filter((s) => !headings.some((h) => h.startsWith(s.toLowerCase())));
+  if (missing.length) errors.push(`${EMBODIED_MD}: missing section(s): ${missing.join(", ")}`);
+  return errors;
+}
+
 // Returns readable reasons; empty means the skill passes.
 export async function checkSkill(dir: string, opts: CheckOptions = {}): Promise<string[]> {
   const errors: string[] = [];
@@ -52,8 +68,13 @@ export async function checkSkill(dir: string, opts: CheckOptions = {}): Promise<
   const files = all.filter((f) => f.path !== "PROVENANCE.json");
 
   let license: string | null = null;
+  let embodied = false;
   try {
-    license = validateBundle({ id: skillIdOf(dir), files }).license;
+    const meta = validateBundle({ id: skillIdOf(dir), files });
+    license = meta.license;
+    const md = files.find((f) => f.path === EMBODIED_MD);
+    embodied = meta.embodied !== null || md !== undefined;
+    if (embodied) errors.push(...embodiedErrors(meta.embodied?.embodiment ?? [], md && new TextDecoder().decode(md.bytes)));
   } catch (err) {
     errors.push(err instanceof Error ? err.message : String(err));
   }
@@ -73,6 +94,9 @@ export async function checkSkill(dir: string, opts: CheckOptions = {}): Promise<
     return [...errors, err instanceof Error ? err.message : String(err)];
   }
 
+  if (embodied && !provenance.reviewedBy) {
+    errors.push("PROVENANCE.json: an embodied skill is published only after a human review: add reviewedBy (GitHub login of the reviewer)");
+  }
   if (opts.author && provenance.onBehalfOf !== opts.author) {
     errors.push(`PROVENANCE.json: onBehalfOf "${provenance.onBehalfOf}" must be the PR author "${opts.author}"`);
   }

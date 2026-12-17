@@ -119,3 +119,54 @@ describe("skillIdOf", () => {
     expect(skillIdOf("/repo/skills/a/b/")).toBe("a/b");
   });
 });
+
+describe("embodied skills", () => {
+  const SECTIONS = "## Goal and end state\n\n## Physical principles\n\n## Calibration\n\n## Stop signals\n\n## Safety\n";
+  const DISCLAIMER = "This is knowledge, not robot control.\n";
+  const META = 'metadata:\n  io.pluganything/embodiment: "manipulator"\n';
+
+  function embodied(opts: { meta?: string; embodiedMd?: string | null; reviewedBy?: string | null } = {}): string {
+    const dir = join(mkdtempSync(join(tmpdir(), "pipe-")), "skills/t/emb");
+    mkdirSync(join(dir, "references"), { recursive: true });
+    writeFileSync(join(dir, "SKILL.md"), `---\nname: emb\ndescription: d\nlicense: MIT\n${opts.meta ?? META}---\n`);
+    const embodiedMd = opts.embodiedMd === undefined ? DISCLAIMER + SECTIONS : opts.embodiedMd;
+    if (embodiedMd !== null) writeFileSync(join(dir, "references/embodied.md"), embodiedMd);
+    const reviewedBy = opts.reviewedBy === undefined ? "reviewer" : opts.reviewedBy;
+    writeFileSync(join(dir, "PROVENANCE.json"), JSON.stringify({ onBehalfOf: "octocat", sources: [], ...(reviewedBy ? { reviewedBy } : {}) }));
+    return dir;
+  }
+  const errorsOf = async (dir: string) => (await checkSkill(dir, { fetch: noFetch })).join("\n");
+
+  it("passes with metadata, embodied.md (disclaimer + sections) and a human review", async () => {
+    expect(await checkSkill(embodied(), { fetch: noFetch })).toEqual([]);
+  });
+
+  it("needs a human review recorded in PROVENANCE.json reviewedBy", async () => {
+    expect(await errorsOf(embodied({ reviewedBy: null }))).toMatch(/reviewedBy/);
+  });
+
+  it("needs the safety disclaimer", async () => {
+    expect(await errorsOf(embodied({ embodiedMd: SECTIONS }))).toMatch(/knowledge, not robot control/);
+  });
+
+  it("needs every section of the convention", async () => {
+    expect(await errorsOf(embodied({ embodiedMd: DISCLAIMER + "## Goal\n## Safety\n" }))).toMatch(
+      /missing section\(s\): Physical principles, Calibration, Stop signals/,
+    );
+  });
+
+  it("metadata without references/embodied.md fails, and so does embodied.md without metadata", async () => {
+    expect(await errorsOf(embodied({ embodiedMd: null }))).toMatch(/references\/embodied\.md is missing/);
+    expect(await errorsOf(embodied({ meta: "" }))).toMatch(/io\.pluganything\/embodiment/);
+  });
+
+  it("a non-embodied skill needs none of this", async () => {
+    expect(await checkSkill(fx("fry-an-egg"), { fetch: noFetch })).toEqual([]);
+  });
+
+  // The demos wait for a real human review: until the owner records reviewedBy, the review check is their only failure.
+  it.each(["skills/cooking/fry-an-egg", "skills/martial-arts/kung-fu"])("demo %s passes every check but the human review", async (dir) => {
+    const errors = await checkSkill(join(import.meta.dirname, "../..", dir), { fetch: noFetch });
+    expect(errors.filter((e) => !e.includes("add reviewedBy"))).toEqual([]);
+  });
+});
