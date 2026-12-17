@@ -9,7 +9,7 @@
 - [x] M0 — Scaffold: Worker TS, router, errors, Vitest, `/health` — `prompts/M0_scaffold.md`
 - [x] M1 — Catalog ingest: skill folders → D1 + R2, manifest — `prompts/M1_catalog_ingest.md`
 - [ ] M2 — SEP-2640 server per skill — `prompts/M2_skill_servers.md`
-- [ ] M3 — Hub `search` / `fetch` — `prompts/M3_hub_search_fetch.md`
+- [x] M3 — Hub `search` / `fetch` — `prompts/M3_hub_search_fetch.md`
 - [ ] M4 — Hub proxy of the found skill + install link (needs M2) — `prompts/M4_hub_proxy.md`
 - [ ] M5 — PR pipeline: format, limits, license, provenance → "unverified" — `prompts/M5_pr_pipeline.md`
 - [ ] M6 — Plagiarism check + injection/script scan — `prompts/M6_scan_plagiarism.md`
@@ -27,11 +27,11 @@
 ## Current Session
 
 **Last session:** 2026-12-17
-**Branch:** `claude/plug-m1-catalog-ingest`
+**Branch:** `claude/plug-m3-hub-search-fetch`
 **Current PR:** https://github.com/simonediroma/Plug-anything/pull/6
 
 **Next session — start here:**
-M1 done (pending PR merge). Next: M3 (`prompts/M3_hub_search_fetch.md`) on a new branch `claude/plug-m3-hub-search-fetch` from `main` once M1 merges. Order: M3 → M5 → UI-1 → M2 → M4 → M9 → M10 → M11 → UI-2 → M7 → M8 → M6 → M12.
+M3 done (pending PR merge). Next: M5 (`prompts/M5_pr_pipeline.md`) on a new branch `claude/plug-m5-pr-pipeline` from `main` once M3 merges. Order: M5 → UI-1 → M2 → M4 → M9 → M10 → M11 → UI-2 → M7 → M8 → M6 → M12.
 
 ---
 
@@ -49,6 +49,10 @@ M1 done (pending PR merge). Next: M3 (`prompts/M3_hub_search_fetch.md`) on a new
 - M1: identical content under a different skill id → 400 `duplicate_content` (version digest is the PK)
 - M1: frontmatter parsed with `yaml` 2.9.1; skill id = folder path below its root (`skills/`, `meta-skill/`); ingest script sends every file in the folder (M5 decides on `PROVENANCE.json`)
 - M1: `INGEST_TOKEN` declared via `[secrets] required` in wrangler.toml so `wrangler types` types it; tests reset D1/R2 in `beforeEach` (storage is shared across tests in a file)
+- M3: hub `/mcp` uses the low-level `Server` (not `McpServer.registerTool`) so `search`/`fetch` argument errors and unknown ids are JSON-RPC `-32602`, not `isError` results
+- M3: search re-reads D1 for the Vectorize matches (topK 20): D1 decides filters, status and ranking (verified first, then similarity); index metadata is only a pre-filter. Ingest embeds before any write, upserts after D1; M7 must also refresh the vector's `status` metadata (not used for ranking)
+- M3: budget = (JSON results block + warning blocks) chars / 4; whole results dropped from the tail with a warning; query >500 chars truncated with a warning; `maxTokenBudget` integer ≥ 100; `/mcp` body ≤ 64 KiB; rate limit 60/min/IP fixed window in KV
+- M3: tests run with `remoteBindings: false` and spy on Workers AI / Vectorize (`worker/test/fakes.ts`); deploy needs Vectorize metadata indexes `hasEmbodied` (boolean) and `license` (string) — in `docs/deploy-setup.md`
 - Ticket prefix `PLUG`, branches `claude/plug-m<N>-<slug>`; memory committed; no git hooks
 
 ---
