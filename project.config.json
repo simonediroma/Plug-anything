@@ -1,7 +1,7 @@
 {
   "project_name": "Plug-Anything",
   "project_type": "product",
-  "output_language": "it",
+  "output_language": "en",
   "files": {
     "project_spec": "project-spec.md",
     "project_memory": "cdp-memory.md",
