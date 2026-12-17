@@ -43,6 +43,8 @@ describe("interpret", () => {
     const r = interpret(0, { findings: [finding("LLM_ANALYSIS_FAILED", "INFO", "LLM analysis failed")], llm_usage: { total_tokens: 0 } }, { llm: true });
     expect(r.status).toBe("error");
     expect(r.lines[0]).toMatch(/LLM layer failed/);
+    const withStatic = interpret(1, { findings: [finding("LLM_ANALYSIS_FAILED", "INFO"), finding("CURL_PIPE_SH", "HIGH", "curl | sh")] }, { llm: true });
+    expect(withStatic).toMatchObject({ status: "error", lines: [expect.stringMatching(/LLM layer failed/), "HIGH CURL_PIPE_SH: curl | sh (SKILL.md)"] });
   });
 
   it("fails closed when the LLM layer reports no tokens", () => {

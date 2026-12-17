@@ -29,14 +29,13 @@ export function interpret(exitCode: number | null, report: ScanJson | null, opts
   if (!report) return { status: "error", lines: [`scanner produced no report (exit ${exitCode})`], tokens: 0 };
   const findings = report.findings ?? [];
   const tokens = report.llm_usage?.total_tokens ?? 0;
+  const high = findings
+    .filter((f) => BLOCKING.has(String(f.severity).toUpperCase()))
+    .map((f) => oneLine(`${f.severity} ${f.rule_id}: ${f.title ?? ""} (${f.file_path ?? "skill"})`, 300));
   const llmFailed = findings.find((f) => f.rule_id === "LLM_ANALYSIS_FAILED");
-  if (opts.llm && llmFailed) return { status: "error", lines: [`LLM layer failed: ${oneLine(llmFailed.title ?? "", 200)}`], tokens };
-  if (opts.llm && tokens === 0) return { status: "error", lines: ["LLM layer reported no token usage: semantic scan not run"], tokens };
-  const high = findings.filter((f) => BLOCKING.has(String(f.severity).toUpperCase()));
-  if (high.length) {
-    const lines = high.map((f) => oneLine(`${f.severity} ${f.rule_id}: ${f.title ?? ""} (${f.file_path ?? "skill"})`, 300));
-    return { status: "flagged", lines, tokens };
-  }
+  if (opts.llm && llmFailed) return { status: "error", lines: [`LLM layer failed: ${oneLine(llmFailed.title ?? "", 200)}`, ...high], tokens };
+  if (opts.llm && tokens === 0) return { status: "error", lines: ["LLM layer reported no token usage: semantic scan not run", ...high], tokens };
+  if (high.length) return { status: "flagged", lines: high, tokens };
   if (exitCode !== 0) return { status: "error", lines: [`scanner exited ${exitCode} without a high finding`], tokens };
   return { status: "pass", lines: ["no findings at high severity or above (no findings, not a guarantee of safety)"], tokens };
 }
