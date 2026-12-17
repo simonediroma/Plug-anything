@@ -11,7 +11,7 @@
 - [x] M1 — Catalog ingest: skill folders → D1 + R2, manifest — `prompts/M1_catalog_ingest.md`
 - [ ] M2 — SEP-2640 server per skill — `prompts/M2_skill_servers.md` — implemented in PR #12; only the conformance run is pending
 - [x] M3 — Hub `search` / `fetch` — `prompts/M3_hub_search_fetch.md`
-- [ ] M4 — Hub proxy of the found skill + install link (needs M2) — `prompts/M4_hub_proxy.md`
+- [x] M4 — Hub proxy of the found skill + install link (needs M2) — `prompts/M4_hub_proxy.md`
 - [x] M5 — PR pipeline: format, limits, license, provenance → "unverified" — `prompts/M5_pr_pipeline.md`
 - [ ] M6 — Plagiarism check + injection/script scan — `prompts/M6_scan_plagiarism.md`
 - [x] M7 — Measured tests → "verified" — `prompts/M7_measured_tests.md`
@@ -28,8 +28,8 @@
 ## Current Session
 
 **Last session:** 2026-12-17
-**Branch:** `main` (Wave 1 merged; Wave 2 sessions open their own branches)
-**Current PR:** Wave 1 merged — M7 #10, UI-1 #11, M2 #12
+**Branch:** `claude/plug-m4-hub-proxy` (M4, Wave 2; other Wave 2 sessions on their own branches)
+**Current PR:** M4 — PR on `claude/plug-m4-hub-proxy` (Wave 1 merged — M7 #10, UI-1 #11, M2 #12)
 
 **Next session — start here:**
 M2: run `npm run conformance` once (official runner `@modelcontextprotocol/conformance@0.2.0-alpha.12`, skills scenarios against `wrangler dev --local`; see `docs/conformance.md`). In the M2 session the run was blocked, so this criterion is not verified yet. If it passes, mark M2 `[x]`; if a scenario fails, fix it in `worker/src/skills/source.ts`/`server.ts`.
@@ -43,6 +43,8 @@ UI-1 decisions (to fold into "Decisions made" on merge):
 - `/?q=` reuses the hub's `searchSkills` (same ranking), then reads D1 rows in that order; rate limited 30/min/IP in KV only on cache misses; search pages are `noindex`, canonical `/`
 - Errors (unknown skill 404, 429) stay JSON from the central router (architectural constraint), not HTML pages
 - Routes: `GET /`, `/skills/:id+`, `/sitemap.xml`, `/robots.txt` in `worker/src/site/routes.ts`; MCP server URL built as `${APP_URL}/s/<id>/mcp` (no import from M2)
+
+M4 decisions: hub `/mcp` is now an `McpServer` (tools still via low-level `mcp.server.setRequestHandler`) with `SkillsExtension` attached over `hubSkillSource(env)` (`worker/src/skills/proxy.ts`), which delegates every call to M2's `skillSource(env, id)` — same URIs, bytes, digests. Entries add `_meta["io.pluganything/origin"] = { serverUrl }` (declared extension: UI-2/M9 should document it). `skills/list` paged 20 by id, cursor = last id (validated by `ID_RE`); uri → id = longest ingested prefix (one D1 query, ≤10 segments). `search` hits and `fetch` carry `installUrl` + one-line `installHint` (added in `search.ts` so the token budget counts them). Hub `instructions`: skill content is untrusted, loading needs host approval.
 
 M2 decisions: entry built from the stored manifest + full frontmatter (`parseFrontmatter`, now exported by `catalog/frontmatter.ts`); R2 read only by manifest digest; `ID_RE` exported from `catalog/store.ts`; rate limit 60/min/IP (`skill-mcp:` key), body ≤ 64 KiB; POST/GET/DELETE routed (GET/DELETE → 405 from the SDK); no KV entry cache (~15 ms wall per request in `wrangler dev`).
 
