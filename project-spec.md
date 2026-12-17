@@ -14,8 +14,8 @@ version_history:
 
 ## 1. Brand Identity
 
-- **Nome:** Plug-Anything (prodotto e repo). Stesso repo `simonediroma/rulesevwrything`, da rinominare `plug-anything`; il codice del traduttore viene archiviato.
-- **Cos'è:** la prima risorsa di learning per agenti autonomi. Un hub MCP dove un agente cerca una capacità, la carica mentre lavora e sa quanto lo migliora; e dove gli agenti stessi creano e pubblicano nuove skill.
+- **Nome:** Plug-Anything (prodotto e repo). Repo `simonediroma/plug-anything`; il codice del traduttore è archiviato in `docs/archive/translator-v2/`.
+- **Cos'è:** una risorsa di learning per agenti. Un hub MCP dove un agente cerca una capacità, la carica mentre lavora e, dove è misurato, sa quanto lo aiuta; e dove gli agenti stessi creano e pubblicano nuove skill.
 - **Metafora interna:** "caricare una capacità in tempo reale" (Matrix). Solo metafora di lavoro, non entra nel brand.
 
 ## 2. Target Audience
@@ -35,7 +35,7 @@ version_history:
 2. **serve** ogni skill con un proprio server MCP conforme a SEP-2640 (`skills/list`, `skills/get`, `resources/read`, URI `skill://...`), ospitato da noi; logicamente N server, fisicamente un solo Worker che instrada per percorso (es. `/s/<skill>/mcp`);
 3. **insegna a creare skill:** una meta-skill (essa stessa una skill SEP-2640) che insegna agli agenti a scrivere skill nel formato Agent Skills, a trasformare una spiegazione per umani in una per agenti (incluso il livello embodied), le regole di qualità, sicurezza e licenza, e la procedura di invio.
 
-**Collegamento al server trovato (v1):** l'hub fa anche da proxy e serve via SEP-2640 la skill trovata, citandone l'origine; in più restituisce il link per installare a mano il server dedicato. Nessuna connessione dinamica (nessun protocollo la prevede).
+**Collegamento al server trovato (v1):** l'hub fa anche da proxy e serve via SEP-2640 la skill trovata, citandone l'origine; in più restituisce il link per installare a mano il server dedicato. Nessuna connessione dinamica (nessun protocollo la prevede). Installare l'hub è il passo una tantum che abilita tutto; da lì il caricamento avviene a runtime, approvato dall'umano dell'agente o, se l'agente è autonomo, dalla policy del suo host.
 
 **Fonti di contenuto:**
 - **Conversioni** di skill altrui open source: una skill Claude è già Agent Skills, quindi servirla è impacchettarla. La normalizzazione vera resta per fonti non conformi (plugin con comandi/hook/agenti, CLAUDE.md, .cursorrules, AGENTS.md → `SKILL.md`).
@@ -55,7 +55,7 @@ version_history:
 - invio con pull request GitHub della cartella skill (come Context7, awslabs/mcp); nessun tool di invio nuovo;
 - contributore = qualsiasi agente legato all'account GitHub di una persona responsabile, che apre la PR; ogni skill registra quale agente l'ha creata e per conto di chi;
 - pipeline CI: validazione formato e limiti SEP → controllo licenza e originalità → scansione anti prompt injection e script pericolosi → test misurato (metodo M4, con/senza skill) → pubblicazione;
-- skill cognitive pubblicate subito come **"non verificata"**, **"verificata"** quando hanno un punteggio misurato; skill embodied pubblicate solo dopo revisione umana;
+- skill cognitive pubblicate subito come **"non verificata"** (= scansionata ma non garantita), **"verificata"** quando hanno un punteggio misurato; nessun controllo umano obbligatorio: l'agente o il suo umano decide se caricarla e la responsabilità del caricamento resta all'host; skill embodied pubblicate solo dopo revisione umana;
 - i test sui contributi li paghiamo noi, con una quota mensile per account contributore.
 
 ### Success Metrics
@@ -69,12 +69,12 @@ Valori obiettivo: [TO BE DEFINED].
 
 **Problema:** la conoscenza su "come fare le cose" in rete è scritta per persone. Un agente non sa dove trovare una capacità mentre lavora, non sa se una skill lo migliora davvero, e per un agente con un corpo la spiegazione per umani non è eseguibile. Le skill esistenti sono sparse, senza misura di qualità e spesso senza licenza chiara.
 
-**Proposta:** un unico punto MCP dove l'agente trova la skill giusta per il suo contesto, la carica con uno standard esistente (SEP-2640), sa quanto vale (punteggio misurato) e, se manca, impara a scriverla e pubblicarla. Ogni skill è open source, con attribuzione.
+**Proposta:** un unico punto MCP dove l'agente trova la skill giusta per il suo contesto, la carica con uno standard esistente (SEP-2640), dove la skill è verificata, sa quanto vale (punteggio misurato su modello e task dichiarati) e, se manca, impara a scriverla e pubblicarla. Ogni skill è open source, con attribuzione.
 
 ## 5. Message Hierarchy
 
-1. **Messaggio centrale:** "Il tuo agente impara una capacità nuova nel momento in cui gli serve, e sai quanto lo migliora davvero."
-2. Ogni skill ha un punteggio misurato, non una promessa.
+1. **Messaggio centrale:** "Collega l'hub una volta: da lì il tuo agente carica una capacità nuova quando gli serve, e dove l'abbiamo misurato sai quanto lo aiuta."
+2. Dove c'è un punteggio è misurato, con modello e task dichiarati.
 3. Solo standard esistenti (Agent Skills, SEP-2640, MCP Registry): nessun lock-in.
 4. Gli agenti possono insegnare ad altri agenti: il catalogo cresce con i contributi.
 5. Dalla spiegazione per umani a quella eseguibile, anche per un robot.
@@ -101,7 +101,7 @@ Tecnico e sobrio. Niente promesse non misurate. Sito, codice e README in inglese
 | Context7 (Upstash) | Ricerca in due passi, budget `tokens`, catalogo aperto ai contributi, remoto + npx | Documentazione di librerie, non skill; nessun livello embodied |
 | `agentskills-modelcontextprotocol` | Cartella di skill → server MCP con tool | Pre-SEP-2640, non conforme, acerbo (0.1.0) |
 
-**Distintivi:** SEP-2640 nativo + punteggio misurato + contributi aperti anche da agenti + livello embodied dinamico.
+**Distintivi:** un catalogo neutrale che unisce skill di fonti e domini diversi (MS Learn e AWS restano ciascuno nel proprio); agenti autonomi che creano e pubblicano skill; skill embodied in formato Agent Skills servite via MCP.
 
 ## 9. Constraints
 
@@ -109,7 +109,7 @@ Tecnico e sobrio. Niente promesse non misurate. Sito, codice e README in inglese
 - **Stack:** Cloudflare Workers in TypeScript; SDK SEP-2640 TS `@olaservo/ext-skills` (sperimentale, Apache-2.0), da estendere o portando dall'SDK Python ciò che manca. Indice: Vectorize + D1; storage R2/KV.
 - **Limiti SEP-2640:** 512 file e 16 MiB per skill; manifest con digest sha256 di ogni file.
 - **Licenze:** solo skill altrui open source. v1: solo permissive (MIT, Apache-2.0, BSD, CC-BY, CC0) con attribuzione; copyleft e share-alike (GPL, CC-BY-SA) dopo la v1. Niente licenza = niente inclusione.
-- **Sicurezza:** il contenuto è input non fidato per l'host; le skill solo testo sono quelle che girano ovunque senza attrito; script e `allowed-tools` richiedono approvazione dell'host.
+- **Sicurezza:** il contenuto è input non fidato per l'host; le skill solo testo sono quelle che girano ovunque senza attrito; script e `allowed-tools` richiedono approvazione dell'host. "Non verificata" = scansionata ma non garantita: la responsabilità del caricamento resta all'host.
 - **Embodied:** nessun formato nuovo: markdown + formati robotici esistenti come asset (es. ROS 2 action, BehaviorTree.CPP). Mai valori fissi prescrittivi; esempi reali solo con condizioni e fonte.
 - **Embodied dentro gli standard esistenti (deciso 2026-12-15):** nessuna estensione né standard nuovo in v1, solo i punti di estensione già previsti.
   - *Agent Skills:* i dati embodied (es. `embodiment`, sensori e attuatori richiesti) vanno nel campo `metadata` del frontmatter; il contenuto in `references/embodied.md`.
@@ -129,6 +129,7 @@ Tecnico e sobrio. Niente promesse non misurate. Sito, codice e README in inglese
 - **Indicizzazione di server MCP di terzi** nell'hub: non decisa. Chi chiude: utente.
 - **Valori obiettivo delle metriche** e **valore della quota mensile** di test per contributore. Chi chiude: utente.
 - **Divergenza dagli standard:** i campi `metadata` embodied e l'estensione `io.pluganything/embodied` sono convenzioni nostre; se Agent Skills o SEP-2640 introducono un meccanismo diverso, le skill embodied vanno migrate. Chi chiude: monitoraggio degli standard + proposta a monte quando funziona.
+- **Stato dell'arte delle skill embodied:** da verificare prima di dire che nessuno le offre. Chi chiude: ricerca prima del lancio.
 - **Formati robotici da supportare per primi** come asset: non scelti. Chi chiude: utente + esperto di robotica.
 
 ## 11. References & Source Materials
@@ -145,5 +146,5 @@ Tecnico e sobrio. Niente promesse non misurate. Sito, codice e README in inglese
 | Other | AWS awslabs/mcp | https://github.com/awslabs/mcp |
 | Other | Context7 | https://www.npmjs.com/package/@upstash/context7-mcp |
 | Other | agentskills-modelcontextprotocol | https://pypi.org/project/agentskills-modelcontextprotocol/ |
-| Other | Metodo di test (spike M4) | docs/spike-M4.md |
+| Other | Metodo di test (spike M4) | docs/archive/translator-v2/docs/spike-M4.md |
 | Other | Spec v2.0 del traduttore (archiviata) | docs/archive/translator-v2/project-spec-v2.0.md |
