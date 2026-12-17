@@ -1,7 +1,7 @@
 # Spike M8 — Contributor BYOK keys
 
 **Kind:** DECISION
-**Status:** OPEN
+**Status:** RESOLVED
 **Macro blocked:** M8
 **Created by:** /cdp:spec-to-code on 2026-12-17
 
@@ -27,10 +27,10 @@ A. It keeps results produced by our pipeline (trustworthy scores) and the custod
 
 ### Decision (to be filled by the author)
 
-**Chosen:** [A / B / C / other]
-**Rationale:** [...]
+**Chosen:** A — "Sign in with GitHub" (OAuth) on the site, only for contributors
+**Rationale:** Author accepted the generator's default (2026-12-17). Keeps scores produced by our pipeline; custody rules of §9 already assume stored keys.
 **PRD section to update:** [§3 Contributions; §9 User API keys]
 
 ### Impact on other macros
 
-[TO BE FILLED — or "none"] (B would remove most of M8 and change M7's key handling; A adds a contributor-only settings page to UI-2)
+M8: GitHub OAuth app + signed session cookie, contributor-only key settings page (served by M8's routes). UI-2: link to it from /docs/contribute. New env vars: `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `SESSION_SECRET`.

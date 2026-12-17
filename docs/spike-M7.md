@@ -1,7 +1,7 @@
 # Spike M7 — Measured tests → "verified"
 
 **Kind:** DECISION
-**Status:** OPEN
+**Status:** RESOLVED
 **Macro blocked:** M7
 **Created by:** /cdp:spec-to-code on 2026-12-17
 
@@ -27,13 +27,13 @@ A, with C for BYOK. One declared model keeps the score readable and the cost bou
 
 ### Decision (to be filled by the author)
 
-**Chosen:** [A / B / C / other]
-**Rationale:** [...]
+**Chosen:** A + C — one reference model for our free tests: Claude Haiku 5.5 (`claude-haiku-5-5`, Anthropic API); with BYOK the contributor may choose the model
+**Rationale:** Author accepted the generator's default (2026-12-17). One declared model keeps the score readable and the cost bounded; Haiku 5.5 is the cheapest current Claude model. Model id is a config value, changeable without a spec change.
 **PRD section to update:** [§3 Contributions / Success Metrics]
 
 ### Impact on other macros
 
-[TO BE FILLED — or "none"] (M8 key model field; UI-1 score label)
+M8: a BYOK key may carry a chosen model (`contributor_keys.model`, optional, default = reference model). UI-1: score label shows the model id.
 
 ---
 
@@ -57,10 +57,10 @@ A. Low enough to be safe while volumes are unknown; waiting jobs are visible on 
 
 ### Decision (to be filled by the author)
 
-**Chosen:** [A / B / C: $___]
-**Rationale:** [...]
+**Chosen:** A — $20/month; over the cap jobs wait until the next month (skills stay "unverified")
+**Rationale:** Author accepted the generator's default (2026-12-17).
 **PRD section to update:** [§3 Contributions; §10 remove "Global monthly cap"]
 
 ### Impact on other macros
 
-[TO BE FILLED — or "none"]
+none (M7 only: `TEST_MONTHLY_CAP_USD=20`).
