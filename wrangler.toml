@@ -4,7 +4,7 @@ compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
 
 [secrets]
-required = ["INGEST_TOKEN", "ANTHROPIC_API_KEY"]
+required = ["INGEST_TOKEN", "ANTHROPIC_API_KEY", "KEY_ENCRYPTION_KEY", "SESSION_SECRET", "GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET"]
 
 [vars]
 APP_URL = "http://localhost:8787"

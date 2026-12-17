@@ -6,9 +6,9 @@ export function monthStart(now: Date, offset = 0): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset, 1));
 }
 
-// Spend = sum of test_runs.cost_usd recorded this UTC month: no separate counter to drift.
+// Spend = sum of project-key test_runs.cost_usd this UTC month (BYOK runs are paid by the contributor): no separate counter.
 export async function spentThisMonth(env: Env, now: Date): Promise<number> {
-  const row = await env.DB.prepare("SELECT COALESCE(SUM(cost_usd), 0) AS spent FROM test_runs WHERE finished_at >= ?")
+  const row = await env.DB.prepare("SELECT COALESCE(SUM(cost_usd), 0) AS spent FROM test_runs WHERE key_mode = 'project' AND finished_at >= ?")
     .bind(monthStart(now).toISOString())
     .first<{ spent: number }>();
   return row?.spent ?? 0;
@@ -20,12 +20,12 @@ export function monthlyCap(env: Env): number {
   return Number.isFinite(cap) ? cap : 0;
 }
 
-// Upper bound: every call uses its max output; skill text ≈ 4 chars per token.
+// Project-key runs only (Anthropic, TEST_MODEL). Upper bound: every call uses its max output; skill text ≈ 4 chars per token.
 export function estimateCost(model: string, skillChars: number, tasks: number): number {
   const skill = Math.ceil(skillChars / 4);
   const input = skill + 500 + tasks * (skill + 500 + 500 + 2 * (4000 + 1000));
   const output = 4000 + tasks * (2 * 4000 + 2 * 2000);
-  const p = price(model);
+  const p = price("anthropic", model);
   return (input * p.input + output * p.output) / 1_000_000;
 }
 

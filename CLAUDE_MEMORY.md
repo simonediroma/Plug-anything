@@ -15,7 +15,7 @@
 - [x] M5 — PR pipeline: format, limits, license, provenance → "unverified" — `prompts/M5_pr_pipeline.md`
 - [ ] M6 — Plagiarism check + injection/script scan — `prompts/M6_scan_plagiarism.md`
 - [x] M7 — Measured tests → "verified" — `prompts/M7_measured_tests.md`
-- [ ] M8 — Contributor BYOK keys (Sign in with GitHub) — `prompts/M8_contributor_keys.md`
+- [x] M8 — Contributor BYOK keys (Sign in with GitHub) — `prompts/M8_contributor_keys.md`
 - [ ] M9 — Registry and discovery (needs M2) — `prompts/M9_registry_discovery.md`
 - [ ] M10 — Meta-skill "create a skill" (needs M2) — `prompts/M10_meta_skill.md`
 - [ ] M11 — Embodied layer: conventions + 2 demo skills (needs M2) — `prompts/M11_embodied.md`
@@ -29,13 +29,25 @@
 
 **Last session:** 2026-12-17
 **Branch:** `main` (Wave 1 merged; Wave 2 sessions open their own branches)
-**Current PR:** Wave 1 merged — M7 #10, UI-1 #11, M2 #12
+**Current PR:** Wave 1 merged — M7 #10, UI-1 #11, M2 #12. Wave 2: M8 on `claude/plug-m8-contributor-keys` (PR open, not merged)
 
 **Next session — start here:**
 M2: run `npm run conformance` once (official runner `@modelcontextprotocol/conformance@0.2.0-alpha.12`, skills scenarios against `wrangler dev --local`; see `docs/conformance.md`). In the M2 session the run was blocked, so this criterion is not verified yet. If it passes, mark M2 `[x]`; if a scenario fails, fix it in `worker/src/skills/source.ts`/`server.ts`.
 Wave 1 = M2 · UI-1 · M7. Then Wave 2: M4 (needs M2) · UI-2 (needs UI-1) · M8 (needs M7) — each on its own branch from `main`; then Wave 3: M9 · M10 · M6; Wave 4: M11, then M12 alone. Routes go in the module's own `routes.ts`, not in `index.ts`. UI-2: add docs routes to `worker/src/site/routes.ts`, reuse `html`/`htmlPage`/`cachedPage`/`seoHead` from `worker/src/site/`.
 M4/M9 reuse `skillSource(env, id)` from `worker/src/skills/source.ts` (returns `null` for an unknown or invalid id).
 M8 notes from M7: `TestJob.keyMode` and `test_runs.key_mode` already accept `byok`; `lib/llm.ts` prices only `claude-haiku-5-5` (a model without a price cannot be tested) — BYOK models need prices and provider calls there. M7 decisions are in the PR description (`finished_at` column added; known gap: a known version becoming current again is not re-tested).
+
+M8 decisions (to fold into "Decisions made" on merge):
+- `lib/crypto.ts`: AES-256-GCM, random 12-byte IV per encryption, AAD `lower(login):provider` binds each ciphertext to its row; HMAC-SHA256 session signing (`crypto.subtle.verify`)
+- Session cookie `__Host-pa_session` = base64url({login, exp 7 d}).HMAC(SESSION_SECRET); HttpOnly, Secure, SameSite=Lax, Path=/. OAuth state in `__Host-pa_oauth_state` (10 min); no scope; GitHub token never stored. Login validated against GitHub's login syntax
+- CSRF: SameSite=Lax + Origin/Sec-Fetch-Site check on every POST/DELETE; logout is POST
+- `contributor_keys.github_login` is `COLLATE NOCASE` (PR author vs OAuth login case)
+- Key checked on save with one provider call (Anthropic/OpenAI `GET /v1/models`, OpenRouter `GET /api/v1/key`); 10 checks/min/login, OAuth callback 30/min/IP
+- Models per provider are priced in `lib/llm.ts` (`anthropic: claude-haiku-5-5`, `openai: gpt-5-mini`, `openrouter: anthropic/claude-haiku-5-5`); `model` NULL = TEST_MODEL on that provider (OpenAI has no default: model required)
+- Consumer picks the key at run time (not at enqueue): preference anthropic → openrouter → openai; records `key_mode`/`model` on the run; BYOK skips the cap and `spentThisMonth` counts only `key_mode='project'`. An unreadable key falls back to the project key within the cap. A retry that already spent on the project key stays on it (cap integrity)
+- Open question for the owner (security review): keys are keyed by GitHub login, which can be re-registered after a rename; binding to GitHub's numeric user id needs a schema change beyond the M8 data contract
+- Settings page `/contribute/keys` works with plain forms (`POST /contribute/keys`, `/contribute/keys/delete`), `private, no-store`, noindex. UI-2 should link it from /docs/contribute
+- Deploy (M12): `wrangler secret put` KEY_ENCRYPTION_KEY, SESSION_SECRET, GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET; OAuth app callback `${APP_URL}/auth/github/callback`
 
 UI-1 decisions (to fold into "Decisions made" on merge):
 - Site pages render through `html` tagged template (`worker/src/site/html.ts`): every interpolation escaped unless `SafeHtml`; JSON-LD escapes `<` as `\u003c`. CSP `default-src 'none'`, only same-origin CSS/JS
