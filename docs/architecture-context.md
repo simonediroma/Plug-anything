@@ -6,7 +6,7 @@
 | Layer | Technology |
 |-------|-----------|
 | Frontend | Vanilla, no framework. Server-side rendered HTML from the same Worker (catalog, skill pages, docs), edge-cached; minimal JS only as progressive enhancement (search box). SEO-compliant (semantic HTML, meta/OG, JSON-LD, sitemap.xml, canonical URLs) and agent-ready (`/llms.txt`, a Markdown version of every page at `<url>.md`, links to the MCP endpoints) |
-| Backend | Cloudflare Workers, TypeScript. MCP over Streamable HTTP with `@modelcontextprotocol/server` v2 + `@olaservo/ext-skills` (SEP-2640, experimental). One Worker: hub (`/mcp`) + per-skill servers (`/s/<skill>/mcp`) routed by path |
+| Backend | Cloudflare Workers, TypeScript. MCP over Streamable HTTP with `@modelcontextprotocol/server` 2.5.0 + its `ext/skills` subpath (SEP-2640, experimental; spike M2). One Worker: hub (`/mcp`) + per-skill servers (`/s/<skill>/mcp`) routed by path |
 | Database | D1 (SQLite): skills, versions, manifests, licenses, provenance, scores, test runs, encrypted contributor keys. Vectorize: semantic index for `search`. R2: skill files (content-addressed by sha256). KV: cache, rate limits |
 | Auth | None to use the hub (public, rate-limited). Contributors identified by GitHub account (PR author). Contributor API keys: AES-GCM encrypted in D1, key in a Worker secret |
 | Deploy | Wrangler + GitHub Actions. Contribution pipeline = GitHub Actions on PRs (validate → license/plagiarism → injection scan → publish "unverified"); measured tests via Cloudflare Queues |
