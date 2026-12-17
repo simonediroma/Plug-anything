@@ -1,0 +1,224 @@
+import { env, exports } from "cloudflare:workers";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ingestSkill } from "../src/catalog/store";
+import type { Provenance } from "../src/catalog/provenance";
+import { html, raw } from "../src/site/html";
+import { fakeAiAndVectorize } from "./fakes";
+
+let fakes: ReturnType<typeof fakeAiAndVectorize>;
+let ipCounter = 0;
+
+function skillMd(name: string, description: string): string {
+  return `---\nname: ${name}\ndescription: ${JSON.stringify(description)}\nlicense: MIT\n---\n\n# ${name}\n`;
+}
+
+async function addSkill(id: string, opts: { description?: string; verified?: boolean; provenance?: Partial<Provenance> } = {}) {
+  const name = id.split("/").pop()!;
+  const files = [{ path: "SKILL.md", bytes: new TextEncoder().encode(skillMd(name, opts.description ?? `Do ${name}.`)) }];
+  await ingestSkill(env, { id, files }, { onBehalfOf: "simonediroma", sources: [], ...opts.provenance });
+  if (opts.verified) {
+    // What M7 does on a measured run: status, scores, and updated_at (which also purges cached pages).
+    await env.DB.prepare(
+      "UPDATE skills SET status = 'verified', score_with = 80, score_without = 40, score_model = 'claude-haiku-5-5', score_tasks = 3, updated_at = ? WHERE id = ?",
+    )
+      .bind(new Date(Date.now() + 1).toISOString(), id)
+      .run();
+  }
+}
+
+function get(path: string, ip = `10.1.0.${++ipCounter % 250}`): Promise<Response> {
+  return exports.default.fetch(`http://x${path}`, { headers: { "cf-connecting-ip": ip } });
+}
+
+async function page(path: string): Promise<string> {
+  const res = await get(path);
+  expect(res.status).toBe(200);
+  expect(res.headers.get("content-type")).toBe("text/html; charset=utf-8");
+  return res.text();
+}
+
+function jsonLd(body: string): unknown {
+  const m = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(body);
+  return JSON.parse(m![1]!);
+}
+
+beforeEach(async () => {
+  await env.DB.batch([env.DB.prepare("DELETE FROM skill_files"), env.DB.prepare("DELETE FROM skill_versions"), env.DB.prepare("DELETE FROM skills")]);
+  fakes = fakeAiAndVectorize();
+});
+
+describe("html template", () => {
+  it("escapes interpolated values, not nested templates", () => {
+    const inner = html`<b>${"<i>"}</b>`;
+    expect(html`<p title="${`"'&`}">${inner}${["<a>", html`<br>`]}${null}${undefined}${false}</p>`.value).toBe(
+      "<p title=\"&quot;&#39;&amp;\"><b>&lt;i&gt;</b>&lt;a&gt;<br></p>",
+    );
+    expect(html`${raw("<x>")}`.value).toBe("<x>");
+  });
+});
+
+describe("GET / — catalog", () => {
+  it("lists skills, verified first, linking each skill page", async () => {
+    await addSkill("cooking/boil-water");
+    await addSkill("cooking/fry-an-egg", { verified: true });
+    const body = await page("/");
+    expect(body).toContain('href="/skills/cooking/boil-water"');
+    expect(body.indexOf("fry-an-egg")).toBeLessThan(body.indexOf("boil-water"));
+    expect(body).toMatch(/<form[^>]*action="\/"[^>]*method="get"/);
+    expect(body).toContain('name="q"');
+  });
+
+  it("searches with ?q= without JS, in the hub's ranking order", async () => {
+    await addSkill("cooking/boil-water");
+    await addSkill("cooking/fry-an-egg");
+    await addSkill("cooking/slice-bread");
+    fakes.query.mockResolvedValue({ matches: [{ id: "cooking/fry-an-egg", score: 0.9 }, { id: "cooking/boil-water", score: 0.5 }], count: 2 } as never);
+    const body = await page("/?q=eggs");
+    expect(fakes.embed).toHaveBeenLastCalledWith(expect.anything(), { text: ["eggs"] });
+    expect(body.indexOf("fry-an-egg")).toBeLessThan(body.indexOf("boil-water"));
+    expect(body).not.toContain("slice-bread");
+    expect(body).toContain('value="eggs"');
+    expect(body).toContain('name="robots" content="noindex"');
+  });
+
+  it("escapes the query and reports no results", async () => {
+    const body = await page(`/?q=${encodeURIComponent('<script>x</script>"')}`);
+    expect(body).not.toContain("<script>x");
+    expect(body).toContain("&lt;script&gt;x&lt;/script&gt;&quot;");
+    expect(body).toContain("No skills found");
+  });
+
+  it("rate limits searches per IP", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(Date.UTC(2026, 11, 17, 12, 0, 30)); // one fixed-window minute
+    for (let i = 0; i < 30; i++) expect((await get(`/?q=rl${i}`, "10.9.9.9")).status).toBe(200);
+    const res = await get("/?q=rl-last", "10.9.9.9");
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({ error: { code: "rate_limited", message: expect.any(String) } });
+  });
+
+  it("serves cached pages until an ingest changes the catalog", async () => {
+    await addSkill("cooking/boil-water");
+    expect(await page("/")).toContain("boil-water");
+    await env.DB.prepare("UPDATE skills SET description = 'changed in place'").run();
+    expect(await page("/")).not.toContain("changed in place");
+    await addSkill("cooking/fry-an-egg");
+    const body = await page("/");
+    expect(body).toContain("fry-an-egg");
+    expect(body).toContain("changed in place");
+  });
+});
+
+describe("GET /skills/<id> — skill page", () => {
+  it("shows an unverified skill with label, license, attribution, provenance and install hint", async () => {
+    await addSkill("cooking/fry-an-egg", {
+      provenance: {
+        onBehalfOf: "octocat",
+        createdByAgent: "claude-code",
+        origin: { repo: "acme/skills", commit: "a".repeat(40) },
+        sources: ["https://example.com/eggs"],
+      },
+    });
+    const body = await page("/skills/cooking/fry-an-egg");
+    expect(body).toContain("<h1>fry-an-egg</h1>");
+    expect(body).toContain("Do fry-an-egg.");
+    expect(body).toContain("Unverified");
+    expect(body).toContain("scanned, not guaranteed");
+    expect(body).not.toMatch(/Measured score/);
+    expect(body).toContain("MIT");
+    expect(body).toContain('href="https://github.com/octocat"');
+    expect(body).toContain("claude-code");
+    expect(body).toContain(`href="https://github.com/acme/skills/tree/${"a".repeat(40)}"`);
+    expect(body).toContain('href="https://example.com/eggs"');
+    expect(body).toContain("http://localhost:8787/s/cooking/fry-an-egg/mcp");
+    expect(body).toContain("claude mcp add --transport http fry-an-egg http://localhost:8787/s/cooking/fry-an-egg/mcp");
+    expect(body).toContain("skill://cooking/fry-an-egg/SKILL.md");
+  });
+
+  it("shows a measured score with model and tasks only when verified", async () => {
+    await addSkill("cooking/fry-an-egg", { verified: true });
+    const body = await page("/skills/cooking/fry-an-egg");
+    expect(body).toContain("Verified");
+    expect(body).not.toContain("scanned, not guaranteed");
+    expect(body).toMatch(/Measured score.*80.*with.*40.*without/s);
+    expect(body).toContain("claude-haiku-5-5");
+    expect(body).toContain("3 tasks");
+  });
+
+  it("answers 404 for an unknown skill", async () => {
+    const res = await get("/skills/nope/missing");
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: { code: "not_found", message: expect.any(String) } });
+  });
+});
+
+describe("escaping skill-derived text", () => {
+  it("never emits a description's <script> unescaped, in HTML or JSON-LD", async () => {
+    const evil = '<script>alert(1)</script></script><img src=x onerror="alert(2)">';
+    await addSkill("cooking/fry-an-egg", { description: evil });
+    for (const path of ["/", "/skills/cooking/fry-an-egg"]) {
+      const body = await page(path);
+      expect(body).not.toContain("<script>alert");
+      expect(body).not.toContain("<img src=x");
+      expect(body).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+      expect(JSON.stringify(jsonLd(body))).toContain("<script>alert(1)");
+    }
+  });
+});
+
+describe("SEO", () => {
+  it("every page has title, description, canonical, OG and SoftwareSourceCode JSON-LD", async () => {
+    await addSkill("cooking/fry-an-egg");
+    for (const [path, canonical] of [
+      ["/", "http://localhost:8787/"],
+      ["/skills/cooking/fry-an-egg", "http://localhost:8787/skills/cooking/fry-an-egg"],
+    ]) {
+      const body = await page(path!);
+      expect(body).toMatch(/<html lang="en">/);
+      expect(body).toMatch(/<title>[^<]+<\/title>/);
+      expect(body).toMatch(/<meta name="description" content="[^"]+">/);
+      expect(body).toContain(`<link rel="canonical" href="${canonical}">`);
+      for (const p of ["og:title", "og:description", "og:type", "og:site_name"]) expect(body).toMatch(new RegExp(`<meta property="${p}" content="[^"]+">`));
+      expect(body).toContain(`<meta property="og:url" content="${canonical}">`);
+      expect(JSON.stringify(jsonLd(body))).toContain('"@type":"SoftwareSourceCode"');
+    }
+  });
+
+  it("the skill page JSON-LD describes the skill", async () => {
+    await addSkill("cooking/fry-an-egg");
+    expect(jsonLd(await page("/skills/cooking/fry-an-egg"))).toMatchObject({
+      "@context": "https://schema.org",
+      "@type": "SoftwareSourceCode",
+      name: "fry-an-egg",
+      description: "Do fry-an-egg.",
+      url: "http://localhost:8787/skills/cooking/fry-an-egg",
+      license: "https://spdx.org/licenses/MIT.html",
+    });
+  });
+
+  it("serves sitemap.xml with the home page and every skill page", async () => {
+    await addSkill("cooking/fry-an-egg");
+    const res = await get("/sitemap.xml");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("application/xml; charset=utf-8");
+    const body = await res.text();
+    expect(body).toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">');
+    expect(body).toContain("<loc>http://localhost:8787/</loc>");
+    expect(body).toMatch(/<url><loc>http:\/\/localhost:8787\/skills\/cooking\/fry-an-egg<\/loc><lastmod>\d{4}-\d\d-\d\d<\/lastmod><\/url>/);
+  });
+
+  it("serves robots.txt pointing to the sitemap", async () => {
+    const res = await get("/robots.txt");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+    const body = await res.text();
+    expect(body).toContain("User-agent: *");
+    expect(body).toContain("Disallow: /admin/");
+    expect(body).toContain("Sitemap: http://localhost:8787/sitemap.xml");
+  });
+
+  it("sends a strict CSP that allows only same-origin assets", async () => {
+    const res = await get("/");
+    expect(res.headers.get("content-security-policy")).toContain("default-src 'none'");
+    expect(res.headers.get("content-security-policy")).toContain("script-src 'self'");
+  });
+});
