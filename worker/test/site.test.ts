@@ -1,5 +1,5 @@
 import { env, exports } from "cloudflare:workers";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { ingestSkill } from "../src/catalog/store";
 import type { Provenance } from "../src/catalog/provenance";
 import { html, raw } from "../src/site/html";
@@ -89,6 +89,9 @@ describe("GET / — catalog", () => {
   });
 
   it("rate limits searches per IP", async () => {
+    // One fixed rate-limit window: requests straddling a minute boundary would reset the count.
+    const now = vi.spyOn(Date, "now").mockReturnValue(1_800_000_000_000);
+    onTestFinished(() => now.mockRestore());
     vi.spyOn(Date, "now").mockReturnValue(Date.UTC(2026, 11, 17, 12, 0, 30)); // one fixed-window minute
     for (let i = 0; i < 30; i++) expect((await get(`/?q=rl${i}`, "10.9.9.9")).status).toBe(200);
     const res = await get("/?q=rl-last", "10.9.9.9");
