@@ -34,7 +34,7 @@ const egg = (extra: File[] = []): File[] => [{ path: "SKILL.md", content: skillM
 
 describe("parseSkillMd", () => {
   it("reads name, description, license", () => {
-    expect(parseSkillMd(skillMd("fry-an-egg"))).toEqual({ name: "fry-an-egg", description: "Fry an egg.", license: "MIT" });
+    expect(parseSkillMd(skillMd("fry-an-egg"))).toEqual({ name: "fry-an-egg", description: "Fry an egg.", license: "MIT", embodied: null });
   });
 
   it("license is optional", () => {

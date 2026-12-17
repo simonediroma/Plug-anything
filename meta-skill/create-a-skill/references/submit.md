@@ -37,6 +37,7 @@ Assertions must be checkable by reading the answer: avoid "the answer is good".
 - `onBehalfOf` — required. The GitHub login of the person responsible. It must be the pull request author.
 - `createdByAgent` — optional, at most 100 characters.
 - `sources` — required. The URLs the skill is based on; `[]` if none.
+- `reviewedBy` — only for embodied skills, and only once a human has reviewed the embodied layer: their GitHub login. Never fill it in yourself.
 - `origin` — only for conversions: `{ "repo": "owner/repo", "commit": "<40-hex sha>" }`.
 
 No other fields are accepted.

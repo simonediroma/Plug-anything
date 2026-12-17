@@ -1,8 +1,12 @@
 import { ProtocolError, ProtocolErrorCode } from "@modelcontextprotocol/server";
 import type { Skill, SkillReadResult, SkillSource } from "@modelcontextprotocol/server/ext/skills";
-import { parseFrontmatter } from "../catalog/frontmatter";
+import { embodiedMeta, parseFrontmatter } from "../catalog/frontmatter";
 import type { Manifest, ManifestFile } from "../catalog/manifest";
 import { ID_RE } from "../catalog/store";
+import { EXTENSIONS } from "../site/extensions";
+
+// Typed literal: reordering EXTENSIONS fails the build instead of emitting the wrong key.
+const EMBODIED: "io.pluganything/embodied" = EXTENSIONS[0].id;
 
 const TEXT_TYPES: Record<string, string> = { md: "text/markdown", markdown: "text/markdown", txt: "text/plain" };
 
@@ -40,7 +44,14 @@ export async function skillSource(env: Env, skillId: string): Promise<SkillSourc
       if (!obj) throw new ProtocolError(ProtocolErrorCode.InternalError, "Skill content unavailable");
       const resources = [...byUri].map(([uri, f]) => ({ uri, digest: f.digest, size: f.size }));
       resources.sort((a, b) => (a.uri < b.uri ? -1 : a.uri > b.uri ? 1 : 0));
-      return { uri: skillMdUri, frontmatter: parseFrontmatter(await obj.text()) as Skill["frontmatter"], resources };
+      const frontmatter = parseFrontmatter(await obj.text());
+      const skill: Skill = { uri: skillMdUri, frontmatter: frontmatter as Skill["frontmatter"], resources };
+      const embodied = embodiedMeta(frontmatter);
+      if (embodied) {
+        const resource = `${base}references/embodied.md`;
+        skill._meta = { [EMBODIED]: { ...embodied, ...(byUri.has(resource) ? { resource } : {}) } };
+      }
+      return skill;
     })());
 
   return {

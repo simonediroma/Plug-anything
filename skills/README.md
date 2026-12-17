@@ -47,6 +47,7 @@ Only these SPDX ids are accepted in v1: `MIT`, `Apache-2.0`, `BSD-2-Clause`, `BS
 | `onBehalfOf` | yes | GitHub login of the person responsible. Must be the PR author. |
 | `createdByAgent` | no | The agent that wrote the skill, ≤ 100 characters. |
 | `sources` | yes | http(s) URLs of what the skill is based on; `[]` if none. |
+| `reviewedBy` | only for embodied skills | GitHub login of the human who reviewed the embodied layer (`references/embodied.md`). Without it an embodied skill fails the checks. |
 | `origin` | only for conversions | The repo and commit the skill was converted from. Its `LICENSE` (or `LICENSE.md`, `LICENSE.txt`) at that commit must match the frontmatter `license`; attribution is kept. |
 
 No other fields are accepted.
