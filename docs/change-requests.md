@@ -27,7 +27,7 @@ Spike M2 found the official SDK now ships SEP-2640 with a pluggable source, whil
 
 **Action taken**
 - [x] Macro prompt M2 updated / generated (Step 2)
-- [ ] PRD section 9 and 10 updated
+- [x] PRD section 9 and 10 updated (spec v2.3)
 - [ ] Re-run /cdp:spec-to-code for affected macros if scope change is significant
 
 **Jira:** not connected — this entry is authoritative
@@ -55,7 +55,7 @@ Spike M6 showed pattern-only scanning misses plain-language exfiltration, so an 
 
 **Action taken**
 - [x] Macro prompt M6 updated / generated (Step 2)
-- [ ] PRD section 9 updated
+- [x] PRD section 9 updated (spec v2.3)
 - [ ] Re-run /cdp:spec-to-code for affected macros if scope change is significant
 
 **Jira:** not connected — this entry is authoritative

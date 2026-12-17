@@ -1,10 +1,13 @@
 ---
-version: 2.2
+version: 2.3
 status: frozen
 created: 2026-12-14
 last_demolition_cycle: 2026-12-17
 demolition_cycles_count: 1
 version_history:
+  - version: 2.3
+    date: 2026-12-17
+    notes: "Reopened (text modified via /cdp:integrate): wrote back spike M2 (SEP-2640 via the official MCP TS SDK, CR-1) and spike M6 (scan + plagiarism tools, CR-2) into §9 and §10. Re-frozen 2026-12-17 (author asked to integrate and merge; cycle 1 integrated, no ACT NOW open)."
   - version: 2.2
     date: 2026-12-17
     notes: "Reopened (text modified via /cdp:integrate): wrote back the author's decisions from spikes M7 (reference test model Claude Haiku 5.5, BYOK model choice, $20/month cap) and M8 (contributor sign-in with GitHub) into §3, §9, §10. Re-frozen 2026-12-17 (author confirmed; cycle 1 integrated, no ACT NOW open)."
@@ -118,10 +121,11 @@ Technical and sober. No unmeasured promises. Site, code and README in English. T
 ## 9. Constraints
 
 - **No new protocol:** only existing protocols, formats and libraries, experimental ones included (map: brief §0). Where we need more, we use the extension points the standards already provide and **declare them openly as extension proposals**, documented in the hub's MCP.
-- **Stack:** Cloudflare Workers in TypeScript; SEP-2640 TS SDK `@olaservo/ext-skills` (experimental, Apache-2.0), to be extended or by porting what's missing from the Python SDK. Index: Vectorize + D1; storage R2/KV.
+- **Stack:** Cloudflare Workers in TypeScript; SEP-2640 through the official MCP TypeScript SDK (`@modelcontextprotocol/server` with its `ext/skills` support, experimental, pinned), serving skills from our own storage; verified on Workers (spike M2). Index: Vectorize + D1; storage R2/KV.
 - **SEP-2640 limits:** 512 files and 16 MiB per skill; manifest with sha256 digest of every file.
 - **Licenses:** third-party skills only if open source. v1: permissive only (MIT, Apache-2.0, BSD, CC-BY, CC0) with attribution; copyleft and share-alike (GPL, CC-BY-SA) after v1. No license = no inclusion. Agent-written skills: original wording required (plagiarism check), licensed by the responsible account.
 - **Security:** content is untrusted input for the host; text-only skills are the ones that run everywhere without friction; scripts and `allowed-tools` require host approval. "Unverified" = scanned, not guaranteed: responsibility for loading stays with the host.
+- **Pipeline checks (spike M6):** injection and script scan with an existing open-source skill scanner, static rules plus an LLM pass (static rules alone miss injections written in plain language); plagiarism checked against the cited sources and the web through a paid search API (cents per contribution). A pass means "no findings", never "safe". Steps that need secrets never run contributor code.
 - **User API keys** (for contributor tests): stored encrypted only, never logged, never returned in clear. Contributor sign-in is GitHub OAuth, used only for key management.
 - **Embodied:** no new format: markdown + existing robotics formats as assets (e.g. ROS 2 action, BehaviorTree.CPP). Never fixed prescriptive values; real examples only with conditions and source.
 - **Embodied inside existing standards (decided 2026-12-15):** only the extension points the standards already provide.
@@ -135,7 +139,7 @@ Technical and sober. No unmeasured promises. Site, code and README in English. T
 
 - **Success metrics without targets (accepted, cycle 1):** the metrics have no targets and some can be inflated (bot calls, low-value contributions). Accepted for now (author, 2026-12-17); to revisit before launch.
 - **SEP-2640 client support:** few clients support it (snapshot Oct 2026). Re-check against the official matrix before development. Owner: research before spec-to-code.
-- **`@olaservo/ext-skills` compatibility with Workers:** not verified. Owner: technical spike.
+- **Scan recall:** the LLM pass of the injection scan is not yet measured; the bar is a red-team set (at least 18 of 20 hidden injections caught, no false positives on clean skills) before the scan gates contributions. Owner: M6.
 - **Verified real physical values for embodied examples:** not defined who provides them (papers, datasets, our own measurements) or who reviews them. Owner: author + robotics expert.
 - **Legal liability** if a robot causes damage following a skill: needs a legal opinion and a disclaimer. Owner: legal.
 - **Ownership of AI-written text:** in many jurisdictions purely AI-written text is not copyrightable, which affects the license an agent-written skill can carry. Owner: legal.

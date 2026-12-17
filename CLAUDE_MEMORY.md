@@ -54,7 +54,7 @@ Start from M0 (`prompts/M0_scaffold.md`) on branch `claude/plug-m0-scaffold`. Al
 
 ## Operational notes
 
-- Spec is frozen (`project-spec.md` v2.2): product changes go through `/cdp:integrate`; DECISION answers must be written back to the spec section named in each spike
+- Spec is frozen (`project-spec.md` v2.3): product changes go through `/cdp:integrate`; DECISION answers must be written back to the spec section named in each spike
 - Resolve spikes with `/cdp:spike-integrate`
 - SEP-2640 via the official `@modelcontextprotocol/server/ext/skills` (spike M2), pinned 2.5.0: `attach` is experimental, pin exact versions
-- PRD write-back pending (CR-1, CR-2 in `docs/change-requests.md`): spec §9 stack line and §10 "ext-skills compatibility" limitation
+- CR-1, CR-2 (`docs/change-requests.md`) written back to spec v2.3 (frozen)

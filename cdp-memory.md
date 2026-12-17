@@ -63,3 +63,5 @@ belong in `project-spec.md` alone.
 | 2026-12-17 | spike-integrate: DECISION spikes M7 (Haiku 5.5 + BYOK model, cap $20) and M8 (Sign in with GitHub) applied to prompts M7, M8, UI-1, UI-2, architecture, memory, handoff. No scope change (anticipated options). PRD write-back pending (§3, §9, §10) | Investigate spikes M2, M6; start M0 |
 | 2026-12-17 | Integrate (spike decisions M7, M8 written back to §3, §9, §10): spec v2.2, reopened to hardened | Re-freeze v2.2 (author), then M0 |
 | 2026-12-17 | Spec v2.2 re-frozen (author confirmed) | Spikes M2, M6; start M0 |
+| 2026-12-17 | INVESTIGATION spikes M2 (official MCP TS SDK `ext/skills` on Workers) and M6 (skill-scanner static+LLM, winnowing, Brave Search) resolved; spike-integrate: prompts M2, M6, CR-1, CR-2 | Write back to spec |
+| 2026-12-17 | Integrate (CR-1, CR-2 written back to §9, §10): spec v2.3, re-frozen (author asked to integrate and merge) | Start M0 |
