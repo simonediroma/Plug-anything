@@ -28,7 +28,7 @@
 
 **Last session:** 2026-12-17
 **Branch:** `claude/plug-m0-scaffold`
-**Current PR:** — (branch pushed, PR not opened yet)
+**Current PR:** https://github.com/simonediroma/Plug-anything/pull/5
 
 **Next session — start here:**
 M0 done (pending PR merge). Next: M1 (`prompts/M1_catalog_ingest.md`) on a new branch `claude/plug-m1-catalog-ingest` from `main` once M0 merges. Order: M1 → M3 → M5 → UI-1 → M2 → M4 → M9 → M10 → M11 → UI-2 → M7 → M8 → M6 → M12.
