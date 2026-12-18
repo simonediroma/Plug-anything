@@ -1,0 +1,32 @@
+{
+  "skill_name": "train-a-microduck-move",
+  "evals": [
+    {
+      "prompt": "I have a Plug-Anything skill for the kung-fu horse stance with an embodied.md. How do I get my Microduck robot to do it?",
+      "assertions": [
+        "Explains that Microduck runs trained reinforcement learning policies, so the text skill must become a training task",
+        "Says to write a task in the microduck_rl repo and train it in MuJoCo simulation",
+        "Maps the goal and end state to a fixed target pose with rewards",
+        "Maps stop signals to terminations or safety to penalties",
+        "Mentions exporting or publishing an ONNX policy and installing it on the robot"
+      ]
+    },
+    {
+      "prompt": "I want to train a new Microduck pose. Should I start a 4000-iteration run on Hugging Face Jobs right away?",
+      "assertions": [
+        "Says to run a short smoke test with few environments and iterations first",
+        "Recommends checking in simulation that the target pose is a stable equilibrium before training",
+        "Says to confirm the cost or get agreement before a paid GPU run",
+        "Notes that a simple pose needs far fewer iterations than a gait"
+      ]
+    },
+    {
+      "prompt": "The human horse stance puts the feet about twice shoulder width apart. Can I use that width as the training target for Microduck?",
+      "assertions": [
+        "Says not to copy human values onto the robot",
+        "Says to derive the target from the robot's own joint ranges",
+        "Says to tell the user if the robot cannot reach the pose and adapt it"
+      ]
+    }
+  ]
+}

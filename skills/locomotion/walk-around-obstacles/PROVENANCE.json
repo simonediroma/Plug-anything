@@ -1,0 +1,9 @@
+{
+  "onBehalfOf": "simonediroma",
+  "createdByAgent": "claude-code",
+  "sources": [
+    "https://github.com/pollen-robotics/microduck/blob/main/docs/design/autonomous.md",
+    "https://github.com/pollen-robotics/microduck/blob/main/docs/design/robotd-design.md"
+  ],
+  "reviewedBy": "simonediroma"
+}
