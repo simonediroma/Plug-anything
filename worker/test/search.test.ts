@@ -97,6 +97,17 @@ describe("search", () => {
     expect(boil!.text).not.toContain("score");
   });
 
+  it("CR-5: a behaviour score is listed apart with its declaration", async () => {
+    await addSkill("cooking/fry-an-egg", { verified: true, embodied: true });
+    await env.DB.prepare("UPDATE skills SET behaviour_with = 90, behaviour_without = 30, behaviour_model = 'claude-haiku-5-5', behaviour_scenarios = 3, behaviour_source = 'evals', updated_at = ? WHERE id = ?").bind(new Date().toISOString(), "cooking/fry-an-egg").run();
+    matches(["cooking/fry-an-egg", 0.9]);
+    const { results } = await search({ query: "egg" });
+    expect(results[0]!.text).toContain("behaviour score: 90 with / 30 without (model claude-haiku-5-5, simulated tools, 3 scenarios — no physics, no robot)");
+    const { result } = await call("fetch", { id: "cooking/fry-an-egg" });
+    const doc = JSON.parse((result as { content: { text: string }[] }).content[0]!.text);
+    expect(doc.metadata).toMatchObject({ behaviour_with: 90, behaviour_without: 30, behaviour_scenarios: 3, behaviour_source: "evals", behaviour_note: "simulated tools — no physics, no robot" });
+  });
+
   it("every verified result precedes every unverified one; similarity within a group", async () => {
     await addSkill("t/a");
     await addSkill("t/b", { verified: true });

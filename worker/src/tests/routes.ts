@@ -1,0 +1,34 @@
+import { requireIngestToken } from "../catalog/admin";
+import { AppError } from "../lib/errors";
+import type { Route } from "../lib/router";
+import { enqueueTest } from "./consumer";
+
+const MAX_IDS = 500;
+const MAX_BODY_BYTES = 64 * 1024;
+
+// CR-5: one-off re-test of current versions (e.g. after the test method changes). Admin only, never automatic.
+// Each job is a normal text run: cap, deferral and BYOK rules apply, and embodied skills then get their behaviour job.
+async function retestHandler(request: Request, env: Env): Promise<Response> {
+  await requireIngestToken(request, env);
+  const raw = await request.arrayBuffer();
+  if (raw.byteLength > MAX_BODY_BYTES) throw new AppError("payload_too_large", "Request body too large", 413);
+  let body: unknown;
+  try {
+    body = JSON.parse(new TextDecoder().decode(raw));
+  } catch {
+    throw new AppError("invalid_request", "Body must be JSON", 400);
+  }
+  const ids = (body ?? {}) as { ids?: unknown };
+  if (ids.ids !== undefined && (!Array.isArray(ids.ids) || ids.ids.length > MAX_IDS || !ids.ids.every((i) => typeof i === "string"))) {
+    throw new AppError("invalid_request", `ids must be a list of at most ${MAX_IDS} skill ids`, 400);
+  }
+  const { results } = await env.DB.prepare("SELECT id, current_version FROM skills ORDER BY id").all<{ id: string; current_version: string }>();
+  const wanted = ids.ids as string[] | undefined;
+  const rows = wanted ? results.filter((r) => wanted.includes(r.id)) : results;
+  const enqueued: { id: string; runId: string }[] = [];
+  for (const r of rows) enqueued.push({ id: r.id, runId: await enqueueTest(env, r.id, r.current_version) });
+  const skipped = wanted ? wanted.filter((id) => !rows.some((r) => r.id === id)) : [];
+  return Response.json({ enqueued, skipped });
+}
+
+export const routes: Route[] = [{ method: "POST", path: "/admin/retest", handler: retestHandler }];

@@ -86,3 +86,11 @@ Consolidated patterns and errors to avoid. Seeded from the translator prototype 
 - **The measured test sees only `SKILL.md`:** put what the test should credit in `SKILL.md`; `references/` (including `embodied.md`) is not measured today (CR-5 proposes it).
 - **Check third-party docs against their sources:** Microduck's docs disagreed with its code (fall response, e-stop) and omitted limits (MJCF `hip_roll` ±22°); the training repo's current branch was `develop`, not `main`.
 - **A conflicting PR runs no checks:** `pull_request` workflows need a mergeable PR; merge `main` first when nothing starts.
+
+## From M14 (2026-12-18)
+
+- **Estimate only what you pay for:** cost estimates use Anthropic prices, so compute them only for project-key runs. Computing one for a BYOK run on another provider throws `unknown_model` (a regression caught by the BYOK OpenAI test).
+- **A scripted world beats a judge:** behaviour checks are computed from the tool-call trace (contact, min distance, move after a fall, `ask_human` after a stop signal). The LLM judge only decides checks written as plain statements, one assertion per call, so each check keeps its own result.
+- **Two scores, one display rule:** the behaviour score and its declaration come from one helper (`catalog/scores.ts`) used by the page, its Markdown twin, `search` and `fetch`, so no surface can show the number without "no physics, no robot".
+- **One file, two readers:** scenario entries live in `evals/evals.json` next to text evals. The text plan must skip them, or a scenario placed first breaks every text test.
+

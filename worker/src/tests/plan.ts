@@ -1,4 +1,5 @@
 import type { LlmRequest } from "../lib/llm";
+import { SCENARIO_KEY } from "./behaviour/scenario";
 
 // One metered LLM call: the runner adds each call's cost to the run, failures included.
 export type Ask = (req: Omit<LlmRequest, "model">) => Promise<string>;
@@ -35,7 +36,9 @@ export function planFromEvals(json: string): Plan {
     throw new Error("evals/evals.json is not valid JSON");
   }
   const evals = (data as { evals?: unknown })?.evals;
-  const tasks = Array.isArray(evals) ? evals.slice(0, TASKS).map(toTask) : [];
+  // Behaviour-test scenarios (CR-5) live in the same file and are not text tasks.
+  const textEvals = Array.isArray(evals) ? evals.filter((e) => !(typeof e === "object" && e !== null && SCENARIO_KEY in e)) : [];
+  const tasks = textEvals.slice(0, TASKS).map(toTask);
   if (tasks.length === 0 || tasks.some((t) => t === null)) throw new Error("evals/evals.json has no valid evals");
   return { source: "evals", tasks: tasks as Task[] };
 }

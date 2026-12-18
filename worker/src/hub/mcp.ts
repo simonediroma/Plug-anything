@@ -1,3 +1,4 @@
+import { BEHAVIOUR_NOTE } from "../catalog/scores";
 import { createMcpHandler, McpServer, ProtocolError, ProtocolErrorCode, type Tool } from "@modelcontextprotocol/server";
 import { getSkill, getVersionFiles } from "../catalog/store";
 import { enforceRateLimit } from "../lib/ratelimit";
@@ -88,6 +89,17 @@ async function fetchSkill(env: Env, id: string) {
       score_without: skill.score_without,
       score_model: skill.score_model,
       score_tasks: skill.score_tasks,
+      // CR-5: only when measured, always with its declaration.
+      ...(skill.behaviour_with !== null
+        ? {
+            behaviour_with: skill.behaviour_with,
+            behaviour_without: skill.behaviour_without,
+            behaviour_model: skill.behaviour_model,
+            behaviour_scenarios: skill.behaviour_scenarios,
+            behaviour_source: skill.behaviour_source,
+            behaviour_note: BEHAVIOUR_NOTE,
+          }
+        : {}),
     },
   };
 }

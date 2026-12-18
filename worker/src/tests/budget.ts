@@ -34,3 +34,15 @@ export function deferDelaySeconds(now: Date): number {
   const untilNextMonth = Math.ceil((monthStart(now, 1).getTime() - now.getTime()) / 1000);
   return Math.max(1, Math.min(MAX_DELAY_SECONDS, untilNextMonth));
 }
+
+// CR-5 behaviour test upper bound: scenario generation, then per scenario two tool loops of MAX_TURNS turns whose input
+// grows with the transcript, plus up to 8 single-assertion judge calls per run. Same pricing as estimateCost.
+export function estimateBehaviourCost(model: string, contextChars: number, scenarios = 3, turns = 10): number {
+  const ctx = Math.ceil(contextChars / 4);
+  const loop = (system: number) => turns * (system + 1000 + turns * 600);
+  const input = ctx + 1500 + scenarios * (loop(ctx + 300) + loop(300) + 16 * 3000);
+  const output = 4000 + scenarios * (2 * turns * 1000 + 16 * 2000);
+  const p = price("anthropic", model);
+  return (input * p.input + output * p.output) / 1_000_000;
+}
+

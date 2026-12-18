@@ -77,6 +77,21 @@ Set directly on the Worker (`npx wrangler secret put <NAME>` or Cloudflare → W
 4. Web visitors tab: Cloudflare → Web Analytics → Add site `pluganything.com` (manual JS snippet, not automatic setup). Put the site tag in `CF_WEB_ANALYTICS_SITE_TAG` and the snippet's token in `CF_WEB_ANALYTICS_TOKEN` (`wrangler.toml` `[vars]`): the site then serves the beacon and widens its CSP for it.
 5. Search Console tab: add the domain property `pluganything.com` in Search Console (DNS verification on Cloudflare) and submit `https://pluganything.com/sitemap.xml`. Then a Google Cloud OAuth client (type "Web application", redirect URI `https://pluganything.com/admin/google/callback`, Search Console API enabled) → secrets `GSC_OAUTH_CLIENT_ID`, `GSC_OAUTH_CLIENT_SECRET`; open `/admin/google/connect` and save the token it shows as `GSC_REFRESH_TOKEN`. The claudeghostwriter.com OAuth client can be reused by adding this redirect URI to it.
 
+## Re-test after a test-method change (M14, CR-5)
+
+From M14 on, the measured test reads `SKILL.md` plus the linked `references/`, and embodied skills also get a behaviour score. Scores measured before M14 used only `SKILL.md`, so after the deploy re-test once, with the same bearer token as ingest. Start with the embodied skills, then check the spend before running the rest:
+
+```bash
+curl -sS -X POST "$APP_URL/admin/retest" -H "authorization: Bearer $INGEST_TOKEN" -H "content-type: application/json" \
+  -d '{"ids":["cooking/fry-an-egg","martial-arts/kung-fu","locomotion/walk-around-obstacles"]}'
+```
+
+```bash
+curl -sS -X POST "$APP_URL/admin/retest" -H "authorization: Bearer $INGEST_TOKEN" -H "content-type: application/json" -d '{}'
+```
+
+Each skill gets a new text run. An embodied skill then queues its own behaviour run. Both count against `TEST_MONTHLY_CAP_USD`, and anything over the cap waits for the next month as usual. An upper bound for a behaviour run is `estimateBehaviourCost` (`worker/src/tests/budget.ts`).
+
 ## Cost check
 
 - Estimated cost at current scale: Workers Paid base ($5/mo) + LLM test spend up to `TEST_MONTHLY_CAP_USD`.
