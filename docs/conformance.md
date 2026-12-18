@@ -38,4 +38,4 @@ Expected behaviour (also covered by `worker/test/skills.test.ts`):
 
 ## Last run (2026-12-18)
 
-Verify workflow run 50310205375 (Actions → Verify → `conformance`), runner `0.2.0-alpha.12`: **3/3 SEP-2640 scenarios passed** — `skills-directory` 1/1, `skills-enumeration` 32/32, `skills-manifest` 4/4. Two SHOULD-level warnings: the `SKILL.md` resource `name` and `description` should match the frontmatter `name` and `description` (follow-up in `worker/src/skills/source.ts`).
+Verify workflow run 50320026126 (Actions → Verify → `conformance`), runner `0.2.0-alpha.12`: **3/3 SEP-2640 scenarios passed, 0 warnings** — `skills-directory` 1/1, `skills-enumeration` 32/32, `skills-manifest` 6/6. The earlier run (50310205375) had two SHOULD warnings (SKILL.md resource name/description vs frontmatter), fixed by `listResources` in `worker/src/skills/source.ts` (#28).
