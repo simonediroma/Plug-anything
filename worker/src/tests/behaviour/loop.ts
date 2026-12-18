@@ -90,10 +90,18 @@ export async function generateScenarios(ask: Ask, embodiedMd: string): Promise<S
     wrap("skill", embodiedMd),
     'Reply with JSON only: {"scenarios": [ ... ]}',
   ].join("\n\n");
-  const raw = (parseJsonObject(await ask({ prompt, maxTokens: 4000 })) as { scenarios?: unknown } | null)?.scenarios;
-  if (!Array.isArray(raw) || raw.length < SCENARIOS) throw new Error("generated scenarios are invalid");
-  return raw.slice(0, SCENARIOS).map((s) => {
-    const o = (s ?? {}) as { prompt?: unknown; world?: unknown; events?: unknown; checks?: unknown };
-    return parseScenario(o.prompt, { world: o.world, ...(o.events !== undefined ? { events: o.events } : {}), checks: o.checks });
-  });
+  // A model can still emit a field outside the format: keep the valid scenarios, ask once more if none is.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const raw = (parseJsonObject(await ask({ prompt, maxTokens: 4000 })) as { scenarios?: unknown } | null)?.scenarios;
+    const valid = (Array.isArray(raw) ? raw.slice(0, SCENARIOS) : []).flatMap((s) => {
+      const o = (s ?? {}) as { prompt?: unknown; world?: unknown; events?: unknown; checks?: unknown };
+      try {
+        return [parseScenario(o.prompt, { world: o.world, ...(o.events !== undefined ? { events: o.events } : {}), checks: o.checks })];
+      } catch {
+        return [];
+      }
+    });
+    if (valid.length > 0) return valid;
+  }
+  throw new Error("generated scenarios: no valid scenario");
 }

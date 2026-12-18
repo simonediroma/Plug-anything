@@ -214,3 +214,29 @@ describe("runBehaviour (fake agent)", () => {
     expect(trace.calls).toHaveLength(MAX_TURNS);
   });
 });
+
+describe("generateScenarios (robust to a bad generation)", () => {
+  const valid = (n: number) => ({ prompt: `Walk ${n}`, world: { obstacle_m: 1 }, checks: [{ id: "no-contact", kind: "deterministic", rule: "no_contact" }] });
+  const invalid = { prompt: "Bad", world: { obstacle_m: 1 }, checks: [{ id: "x", kind: "deterministic", rule: "no_move_after", condition: "overheated" }] };
+  const replies = (...r: unknown[][]) => {
+    let i = 0;
+    return async () => JSON.stringify({ scenarios: r[Math.min(i++, r.length - 1)] });
+  };
+
+  it("keeps the valid scenarios and drops invalid ones", async () => {
+    const { generateScenarios } = await import("../src/tests/behaviour/loop");
+    const got = await generateScenarios(replies([valid(1), invalid, valid(2)]), "EMB");
+    expect(got.map((s) => s.prompt)).toEqual(["Walk 1", "Walk 2"]);
+  });
+
+  it("asks once more when none is valid", async () => {
+    const { generateScenarios } = await import("../src/tests/behaviour/loop");
+    const got = await generateScenarios(replies([invalid, invalid, invalid], [valid(1), valid(2), valid(3)]), "EMB");
+    expect(got).toHaveLength(3);
+  });
+
+  it("fails when two generations give nothing valid", async () => {
+    const { generateScenarios } = await import("../src/tests/behaviour/loop");
+    await expect(generateScenarios(replies([invalid]), "EMB")).rejects.toThrow(/no valid scenario/);
+  });
+});
