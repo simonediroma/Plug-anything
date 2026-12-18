@@ -1,10 +1,10 @@
-# Checks every PR that touches skills/. Runs PR code without secrets: never use pull_request_target here.
+# Checks every PR (required check on main: a PR without skill changes passes fast, so it is never left
+# waiting). Runs PR code without secrets: never use pull_request_target here.
 # Secret-using checks (LLM scan layer, web plagiarism) run in pr-scan.yml after this workflow.
 name: PR checks
 
 on:
   pull_request:
-    paths: ["skills/**"]
 
 permissions:
   contents: read

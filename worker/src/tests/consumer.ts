@@ -63,9 +63,11 @@ export async function handleTestJob(env: Env, msg: JobMessage): Promise<void> {
   const skill = await getSkill(env, job.skillId);
   const skillMd = skill?.current_version === job.versionDigest ? await readFile(env, job.versionDigest, "SKILL.md") : null;
   // BYOK (M8): the key of the contributor the skill was submitted on behalf of; their runs are outside our monthly cap.
+  // Looked up by GitHub id (CR-3): a skill without one (ingested before CR-3) runs on the project key, within the cap.
   // A retry that already spent on the project key stays on it: switching modes would move that spend out of the cap.
   const pinnedProject = run?.key_mode === "project" && (run.cost_usd ?? 0) > 0;
-  const byok = skill && skillMd !== null && !pinnedProject ? await contributorCredential(env, skill.on_behalf_of) : null;
+  const byok =
+    skill?.on_behalf_of_id && skillMd !== null && !pinnedProject ? await contributorCredential(env, skill.on_behalf_of_id) : null;
   const cred: Credential = byok ?? { provider: "anthropic", apiKey: env.ANTHROPIC_API_KEY };
   const model = byok?.model ?? env.TEST_MODEL;
   const now = new Date();

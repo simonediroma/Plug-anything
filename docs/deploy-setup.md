@@ -43,7 +43,7 @@
 
 ## PR scan (M6)
 
-- `pr-scan.yml` runs after "PR checks" (`workflow_run`) with base-branch code and posts the **`PR scan`** commit status on the PR head. Make both `PR checks / skills` and `PR scan` **required status checks** on `main`: a PR that renames or breaks `pr-checks.yml` then never gets a `PR scan` status and cannot merge.
+- `pr-scan.yml` runs after "PR checks" (`workflow_run`) with base-branch code and posts the **`PR scan`** commit status on the PR head. Both `PR checks / skills` (check run `skills`) and `PR scan` are **required status checks** on `main` (set 2026-12-18; admins can still override). `PR checks` runs on every PR so code-only PRs are never left waiting: a PR that renames or breaks `pr-checks.yml` then never gets a `PR scan` status and cannot merge.
 - Without `ANTHROPIC_API_KEY` the scan fails closed (the LLM layer is required: static patterns miss plain-language injections, spike M6).
 - SARIF goes to Code Scanning (free on public repos; private repos need GitHub Advanced Security). The upload never blocks the status.
 - Scanner pin: `cisco-ai-skill-scanner==2.3.3` in both workflows; a bump re-runs `npm run redteam` (with `SKILL_SCANNER_LLM_API_KEY` and `SKILL_SCANNER_LLM_MODEL=claude-haiku-5-5` set) in the same PR.

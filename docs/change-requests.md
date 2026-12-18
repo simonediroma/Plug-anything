@@ -59,3 +59,38 @@ Spike M6 showed pattern-only scanning misses plain-language exfiltration, so an 
 - [ ] Re-run /cdp:spec-to-code for affected macros if scope change is significant
 
 **Jira:** not connected — this entry is authoritative
+
+---
+
+## CR-3 — M8 — Contributor BYOK keys — bind keys to the GitHub numeric user id, not the login
+
+**Date:** 2026-12-18
+**Status:** APPLIED (code)
+
+**Original requirement (from PRD)**
+M8 data contract: `contributor_keys` is keyed by `github_login` (+ `provider`); the measured-test consumer finds a skill's BYOK key through `skills.on_behalf_of` (the merged PR author's login). The session cookie carries the login.
+
+**Changed requirement**
+Keys belong to the GitHub account, identified by its immutable numeric id:
+- `contributor_keys.github_id INTEGER NOT NULL` replaces `github_login` in the primary key (`github_id, provider`); `github_login` stays as a display column, refreshed at each sign-in.
+- `skills.on_behalf_of_id INTEGER` stored at ingest next to `on_behalf_of`: `ingest.yml` reads `user.id` of the merged PR author (fallback: the actor's id) and sends it with the provenance; the pipeline keeps checking the login against the PR author.
+- The consumer looks up BYOK keys by `skills.on_behalf_of_id`; a skill without an id (ingested before this change) runs on the project key, within the cap.
+- OAuth callback reads `id` and `login` from `GET /user`; the session cookie carries `{id, login, exp}`; the key page, saves and deletes use the id.
+- AES-GCM AAD becomes `id:provider` (binds each ciphertext to the account, not to a name that can change hands).
+
+**Reason**
+M8 security review: a GitHub login can be renamed and then registered by someone else. With login-keyed rows, the new holder of an old login could sign in, manage the previous owner's keys and run measured tests on the previous owner's key (their skills are still attributed to that login). The numeric id never changes and is never reused.
+
+**Impact**
+- Macro affected: M8
+- Other macros impacted: M5 (ingest sends the PR author id), M7 (consumer lookup), M1 (ingest stores the id; `parseProvenance` accepts it from the endpoint, never from `PROVENANCE.json`)
+- Migration: new `migrations/0005_contributor_keys_github_id.sql`. Production has **0** rows in `contributor_keys` (checked 2026-12-18), so the table can be rebuilt with no re-encryption; `skills.on_behalf_of_id` is backfilled once for the 3 skills already ingested (all `simonediroma`)
+- PRD sections to update: M8 data contract (`contributor_keys`), §3 ingest (`on_behalf_of_id`), security notes on contributor keys
+- Key-encryption change (AAD): needs the dedicated review required by CLAUDE.md
+
+**Action taken**
+- [ ] Macro prompt M8 updated / generated (Step 2)
+- [ ] PRD sections updated (via /cdp:integrate; spec is frozen)
+- [x] Implement in a dedicated PR (`claude/plug-m8-github-id`), TDD, security checklist + dedicated review of the AAD change
+
+**Jira:** not connected — this entry is authoritative

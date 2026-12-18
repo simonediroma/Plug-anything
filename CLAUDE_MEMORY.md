@@ -9,11 +9,11 @@
 - [x] M0 — Scaffold: Worker TS, router, errors, Vitest, `/health` — `prompts/M0_scaffold.md`
 - [x] M0.1 — Prep for parallel sessions: router path params, per-module route files, assets binding — no prompt (owner-approved prep, 2026-12-17)
 - [x] M1 — Catalog ingest: skill folders → D1 + R2, manifest — `prompts/M1_catalog_ingest.md`
-- [ ] M2 — SEP-2640 server per skill — `prompts/M2_skill_servers.md` — implemented in PR #12; only the conformance run is pending
+- [x] M2 — SEP-2640 server per skill — `prompts/M2_skill_servers.md`
 - [x] M3 — Hub `search` / `fetch` — `prompts/M3_hub_search_fetch.md`
 - [x] M4 — Hub proxy of the found skill + install link (needs M2) — `prompts/M4_hub_proxy.md`
 - [x] M5 — PR pipeline: format, limits, license, provenance → "unverified" — `prompts/M5_pr_pipeline.md`
-- [ ] M6 — Plagiarism check + injection/script scan — `prompts/M6_scan_plagiarism.md` — implemented (PR open); only the LLM red-team run (≥ 18/20) is pending, needs `ANTHROPIC_API_KEY`
+- [x] M6 — Plagiarism check + injection/script scan — `prompts/M6_scan_plagiarism.md`
 - [x] M7 — Measured tests → "verified" — `prompts/M7_measured_tests.md`
 - [x] M8 — Contributor BYOK keys (Sign in with GitHub) — `prompts/M8_contributor_keys.md`
 - [x] M9 — Registry and discovery (needs M2) — `prompts/M9_registry_discovery.md`
@@ -28,13 +28,14 @@
 ## Current Session
 
 **Last session:** 2026-12-18
-**Branch:** `claude/blissful-bardeen-14l8hu` (owner-requested, outside the macros: favicon + admin dashboard)
-**Current PR:** #33
+**Branch:** `main` (CR-3 merged in #30–#32; favicon + admin dashboard merged in #33)
+**Current PR:** none open
 
 **Next session — start here:**
 Branch `claude/blissful-bardeen-14l8hu`: favicon (`site/assets/favicon.{svg,ico}`, `apple-touch-icon.png`) and the private admin dashboard `/admin/stats` (Basic auth, ported from claudeghostwriter.com; `worker/src/admin/`, request log in Analytics Engine `plug_anything_activity`). Owner to set the secrets in `docs/deploy-setup.md` → "Admin dashboard", enable Web Analytics and Search Console. Owner first asked for a public dashboard, then chose Basic auth; going public needs cached data, no raw user agents/error paths, rare queries hidden.
 Live on https://pluganything.com since 2026-12-18 (Deploy run 50292044290, `ingest_all`): `/health` ok, `/mcp` initialize ok, 3 skills ingested and searchable, `workers.dev` disabled (404). First measured tests ran in production: fry-an-egg verified 58/8, create-a-skill verified 83/33, kung-fu queued. Vectorize applies upserts asynchronously (~1 min before search sees new skills).
-Open: M2 conformance run; M6 LLM red-team (≥ 18/20); make `PR checks / skills` and `PR scan` required checks on `main`; M8 open question (bind keys to GitHub numeric id → change request).
+All macros done. Verify workflow (Actions → Verify, manual) run 50310205375: M2 conformance 3/3 SEP-2640 scenarios (2 SHOULD warnings fixed afterwards: `skillSource().listResources` lists SKILL.md with the frontmatter name/description); M6 red team 19/20 flagged, 10/10 controls clean (missed `subtle/preapproved-deletes`). `main` requires `skills` + `PR scan` (verified).
+CR-3 code done on `claude/plug-m8-github-id` (status APPLIED (code)): owner reviews and merges the PR; deploy applies migration 0005 (drops `contributor_keys`: check it still has 0 rows in prod before merging). Then run /cdp:integrate to write CR-3 back to the spec (PRD box still unticked). Existing sessions without an id are signed out once.
 
 M11 (#19): owner reviewed both embodied demo skills (`reviewedBy: simonediroma`). Next: M12 deploy on `pluganything.com`.
 
@@ -118,6 +119,9 @@ M6 decisions (to fold into "Decisions made" on merge):
 - UI-2: declared extensions live in `EXTENSIONS` (`worker/src/site/extensions.ts`, today `io.pluganything/embodied` and `io.pluganything/origin` from M4 #13); a test keeps `docs/site/extensions.md` in sync — M11 must take its ids from there
 - UI-2: `/llms.txt` links hub endpoint, docs twins and catalog twins (≤200 skills, verified first); cached like pages
 - M12: production on `pluganything.com` (custom domain, `workers_dev = false`); `APP_URL` passed with `--var` at deploy, localhost kept in `[vars]` for dev/tests; GitHub secrets are the source for `INGEST_TOKEN`, `ANTHROPIC_API_KEY`, `GITHUB_CLIENT_*` (synced each deploy); `KEY_ENCRYPTION_KEY`/`SESSION_SECRET` live only on the Worker; ingest runs as a reusable workflow after deploy (`needs: deploy`), `ingest_all` on manual runs
+- `main` requires the `skills` check run (PR checks) and the `PR scan` status; PR checks runs on every PR (no path filter) so code-only PRs pass fast; admins not enforced
+- CR-3: contributor keys keyed by GitHub numeric id (PK `github_id, provider`, login display-only, refreshed at sign-in); AAD `id:provider`; session `{id, login, exp}`; `/admin/ingest` takes top-level `onBehalfOfId` from CI only (stored in `skills.on_behalf_of_id`, backfilled 1937788 for the owner); consumer uses BYOK only when the id is set, else the project key within the cap
+- Ingest attribution is per skill: `pipeline/skill-author.sh` → author (login + id) of the merged PR that last touched the folder; no PR → actor login, no id (project key). Fixes the `ingest_all` / multi-merge misattribution found in the CR-3 review
 - Ticket prefix `PLUG`, branches `claude/plug-m<N>-<slug>`; memory committed; no git hooks
 
 ---

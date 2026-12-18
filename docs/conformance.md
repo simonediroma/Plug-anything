@@ -35,3 +35,7 @@ Expected behaviour (also covered by `worker/test/skills.test.ts`):
 - `resources/read` of a file not in the manifest → JSON-RPC `-32602`
 - unknown skill id → HTTP 404 `{ "error": { "code": "not_found", … } }`
 - `GET` → 405 (stateless server, no SSE stream)
+
+## Last run (2026-12-18)
+
+Verify workflow run 50320026126 (Actions → Verify → `conformance`), runner `0.2.0-alpha.12`: **3/3 SEP-2640 scenarios passed, 0 warnings** — `skills-directory` 1/1, `skills-enumeration` 32/32, `skills-manifest` 6/6. The earlier run (50310205375) had two SHOULD warnings (SKILL.md resource name/description vs frontmatter), fixed by `listResources` in `worker/src/skills/source.ts` (#28).

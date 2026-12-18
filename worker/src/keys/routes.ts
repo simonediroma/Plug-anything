@@ -1,6 +1,6 @@
 import { AppError } from "../lib/errors";
 import type { Route } from "../lib/router";
-import { assertSameOrigin, callbackHandler, logoutHandler, requireLogin, startHandler } from "./oauth";
+import { assertSameOrigin, callbackHandler, logoutHandler, requireUser, startHandler } from "./oauth";
 import { deleteFormHandler, saveFormHandler, settingsPageHandler } from "./settings-page";
 import { deleteKey, listKeys, parseProvider, saveKey } from "./store";
 
@@ -27,7 +27,7 @@ export const routes: Route[] = [
     method: "GET",
     path: "/api/keys",
     handler: async (request, env) => {
-      const keys = await listKeys(env, await requireLogin(request, env));
+      const keys = await listKeys(env, (await requireUser(request, env)).id);
       return Response.json({ keys }, { headers: { "cache-control": "private, no-store" } });
     },
   },
@@ -36,8 +36,8 @@ export const routes: Route[] = [
     path: "/api/keys",
     handler: async (request, env) => {
       assertSameOrigin(request, env);
-      const login = await requireLogin(request, env);
-      return Response.json(await saveKey(env, login, await readJson(request)), { status: 201 });
+      const user = await requireUser(request, env);
+      return Response.json(await saveKey(env, user, await readJson(request)), { status: 201 });
     },
   },
   {
@@ -45,8 +45,8 @@ export const routes: Route[] = [
     path: "/api/keys/:provider",
     handler: async (request, env, params) => {
       assertSameOrigin(request, env);
-      const login = await requireLogin(request, env);
-      if (!(await deleteKey(env, login, parseProvider(params.provider)))) throw new AppError("not_found", "No key for this provider", 404);
+      const user = await requireUser(request, env);
+      if (!(await deleteKey(env, user.id, parseProvider(params.provider)))) throw new AppError("not_found", "No key for this provider", 404);
       return new Response(null, { status: 204 });
     },
   },

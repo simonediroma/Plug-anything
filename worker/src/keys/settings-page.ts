@@ -2,7 +2,7 @@ import { AppError } from "../lib/errors";
 import { PROVIDERS, supportedModels } from "../lib/llm";
 import { html } from "../site/html";
 import { htmlPage } from "../site/layout";
-import { assertSameOrigin, sessionLogin } from "./oauth";
+import { assertSameOrigin, sessionUser, type SessionUser } from "./oauth";
 import { deleteKey, listKeys, parseProvider, saveKey } from "./store";
 
 const PATH = "/contribute/keys";
@@ -20,13 +20,13 @@ const ERRORS: Record<string, string> = {
 };
 
 export async function settingsPageHandler(request: Request, env: Env): Promise<Response> {
-  const login = await sessionLogin(request, env);
+  const user = await sessionUser(request, env);
   const errorCode = new URL(request.url).searchParams.get("error");
   const error = errorCode ? (ERRORS[errorCode] ?? "Something went wrong. Try again.") : null;
-  const keys = login ? await listKeys(env, login) : [];
-  const main = login
+  const keys = user ? await listKeys(env, user.id) : [];
+  const main = user
     ? html`<h1>Your API keys</h1>
-<p>Signed in as <strong>${login}</strong>. Measured tests of skills submitted on your behalf run on your key, outside our monthly budget. Keys are stored encrypted and never shown again: only their last 4 characters.</p>
+<p>Signed in as <strong>${user.login}</strong>. Measured tests of skills submitted on your behalf run on your key, outside our monthly budget. Keys are stored encrypted and never shown again: only their last 4 characters.</p>
 <form method="post" action="/auth/logout"><button type="submit">Sign out</button></form>
 ${error && html`<p role="alert" class="error">${error}</p>`}
 <h2>Saved keys</h2>
@@ -53,7 +53,7 @@ ${keys.map(
 </form>`
     : html`<h1>Contributor API keys</h1>
 <p>Contributors can bring their own LLM API key: measured tests of the skills they submit then run on their key.</p>
-<p><a href="/auth/github">Sign in with GitHub</a> to manage your keys. We only read your public GitHub login.</p>`;
+<p><a href="/auth/github">Sign in with GitHub</a> to manage your keys. We only read your public GitHub login and account id.</p>`;
   const res = htmlPage(
     env,
     { title: "Contributor API keys", description: "Manage the API keys used to test the skills you contribute.", path: PATH, jsonLd: {}, noindex: true },
@@ -70,13 +70,13 @@ async function readForm(request: Request): Promise<URLSearchParams> {
 }
 
 // Form posts (no JS): same rules as /api/keys, outcome shown on the page via a fixed error code.
-async function formAction(request: Request, env: Env, action: (login: string, form: URLSearchParams) => Promise<void>): Promise<Response> {
+async function formAction(request: Request, env: Env, action: (user: SessionUser, form: URLSearchParams) => Promise<void>): Promise<Response> {
   assertSameOrigin(request, env);
-  const login = await sessionLogin(request, env);
+  const user = await sessionUser(request, env);
   let location = PATH;
-  if (login) {
+  if (user) {
     try {
-      await action(login, await readForm(request));
+      await action(user, await readForm(request));
     } catch (e) {
       if (!(e instanceof AppError)) throw e;
       location = `${PATH}?error=${encodeURIComponent(e.code)}`;
@@ -86,11 +86,11 @@ async function formAction(request: Request, env: Env, action: (login: string, fo
 }
 
 export const saveFormHandler = (request: Request, env: Env) =>
-  formAction(request, env, async (login, form) => {
-    await saveKey(env, login, { provider: form.get("provider"), key: form.get("key"), model: form.get("model") });
+  formAction(request, env, async (user, form) => {
+    await saveKey(env, user, { provider: form.get("provider"), key: form.get("key"), model: form.get("model") });
   });
 
 export const deleteFormHandler = (request: Request, env: Env) =>
-  formAction(request, env, async (login, form) => {
-    if (!(await deleteKey(env, login, parseProvider(form.get("provider"))))) throw new AppError("not_found", "No key for this provider", 404);
+  formAction(request, env, async (user, form) => {
+    if (!(await deleteKey(env, user.id, parseProvider(form.get("provider"))))) throw new AppError("not_found", "No key for this provider", 404);
   });

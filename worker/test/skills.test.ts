@@ -104,6 +104,22 @@ describe("/s/<id>/mcp", () => {
   });
 });
 
+describe("resources/list", () => {
+  it("lists SKILL.md with the frontmatter name and description (SEP-2640 SHOULD)", async () => {
+    await ingest();
+    const res = await rpc<{ resources: { uri: string; name: string; description?: string; mimeType?: string; size?: number }[] }>("resources/list");
+    expect(res.result?.resources).toEqual([
+      {
+        uri: `skill://${ID}/SKILL.md`,
+        name: "fry-an-egg",
+        description: "Fry an egg. Use when asked to fry an egg.",
+        mimeType: "text/markdown",
+        size: new TextEncoder().encode(SKILL_MD).byteLength,
+      },
+    ]);
+  });
+});
+
 describe("resources/read", () => {
   it("returns markdown as text", async () => {
     await ingest();

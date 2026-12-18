@@ -2,9 +2,10 @@ import { decryptSecret, encryptSecret } from "../lib/crypto";
 import { AppError } from "../lib/errors";
 import { enforceRateLimit } from "../lib/ratelimit";
 import { checkKey, defaultModel, isProvider, PROVIDERS, supportedModels, type Credential, type Provider } from "../lib/llm";
+import type { SessionUser } from "./oauth";
 
 export type KeyInfo = { provider: Provider; last4: string; createdAt: string };
-type KeyRow = { github_login: string; provider: Provider; ciphertext: ArrayBuffer; iv: ArrayBuffer; model: string | null };
+type KeyRow = { github_id: number; provider: Provider; ciphertext: ArrayBuffer; iv: ArrayBuffer; model: string | null };
 
 // Printable ASCII, no spaces: the key ends up in an HTTP header.
 const KEY_RE = /^[\x21-\x7e]{8,512}$/;
@@ -12,8 +13,8 @@ const CHECKS_PER_MINUTE = 10; // each save makes one provider call
 // Run preference when a contributor has several keys: the reference model's own provider first.
 const PREFERENCE = "CASE provider WHEN 'anthropic' THEN 0 WHEN 'openrouter' THEN 1 ELSE 2 END";
 
-// Binds a ciphertext to its row; logins are case-insensitive.
-const aad = (login: string, provider: Provider) => `${login.toLowerCase()}:${provider}`;
+// Binds a ciphertext to its row: the account's immutable GitHub id (CR-3), never the login, which can change hands.
+const aad = (githubId: number, provider: Provider) => `${githubId}:${provider}`;
 
 export function parseProvider(v: unknown): Provider {
   if (!isProvider(v)) throw new AppError("unknown_provider", `provider must be one of ${PROVIDERS.join(", ")}`, 400);
@@ -28,13 +29,13 @@ function parseModel(env: Env, provider: Provider, v: unknown): string | null {
 }
 
 // Validates, checks the key with the provider, then stores it encrypted. Errors never echo the key.
-export async function saveKey(env: Env, login: string, input: { provider?: unknown; key?: unknown; model?: unknown }): Promise<KeyInfo> {
+export async function saveKey(env: Env, user: SessionUser, input: { provider?: unknown; key?: unknown; model?: unknown }): Promise<KeyInfo> {
   const provider = parseProvider(input.provider);
   const key = input.key;
   if (typeof key !== "string" || !KEY_RE.test(key)) throw new AppError("invalid_key", "key must be 8-512 printable characters without spaces", 400);
   const model = parseModel(env, provider, input.model);
 
-  await enforceRateLimit(env.CACHE, `keys:${login.toLowerCase()}`, CHECKS_PER_MINUTE);
+  await enforceRateLimit(env.CACHE, `keys:${user.id}`, CHECKS_PER_MINUTE);
   let accepted: boolean;
   try {
     accepted = await checkKey({ provider, apiKey: key });
@@ -43,45 +44,50 @@ export async function saveKey(env: Env, login: string, input: { provider?: unkno
   }
   if (!accepted) throw new AppError("key_rejected", `${provider} rejected this key`, 400);
 
-  const { ciphertext, iv } = await encryptSecret(env.KEY_ENCRYPTION_KEY, key, aad(login, provider));
+  const { ciphertext, iv } = await encryptSecret(env.KEY_ENCRYPTION_KEY, key, aad(user.id, provider));
   const createdAt = new Date().toISOString();
   const last4 = key.slice(-4);
   await env.DB.prepare(
-    `INSERT INTO contributor_keys (github_login, provider, ciphertext, iv, model, last4, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT (github_login, provider) DO UPDATE SET ciphertext = excluded.ciphertext, iv = excluded.iv, model = excluded.model,
-       last4 = excluded.last4, created_at = excluded.created_at`,
+    `INSERT INTO contributor_keys (github_id, github_login, provider, ciphertext, iv, model, last4, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (github_id, provider) DO UPDATE SET github_login = excluded.github_login, ciphertext = excluded.ciphertext, iv = excluded.iv,
+       model = excluded.model, last4 = excluded.last4, created_at = excluded.created_at`,
   )
-    .bind(login, provider, ciphertext, iv, model, last4, createdAt)
+    .bind(user.id, user.login, provider, ciphertext, iv, model, last4, createdAt)
     .run();
   return { provider, last4, createdAt };
 }
 
-export async function listKeys(env: Env, login: string): Promise<KeyInfo[]> {
+export async function listKeys(env: Env, githubId: number): Promise<KeyInfo[]> {
   const { results } = await env.DB.prepare(
-    "SELECT provider, last4, created_at AS createdAt FROM contributor_keys WHERE github_login = ? ORDER BY provider",
+    "SELECT provider, last4, created_at AS createdAt FROM contributor_keys WHERE github_id = ? ORDER BY provider",
   )
-    .bind(login)
+    .bind(githubId)
     .all<KeyInfo>();
   return results;
 }
 
-export async function deleteKey(env: Env, login: string, provider: Provider): Promise<boolean> {
-  const res = await env.DB.prepare("DELETE FROM contributor_keys WHERE github_login = ? AND provider = ?").bind(login, provider).run();
+export async function deleteKey(env: Env, githubId: number, provider: Provider): Promise<boolean> {
+  const res = await env.DB.prepare("DELETE FROM contributor_keys WHERE github_id = ? AND provider = ?").bind(githubId, provider).run();
   return res.meta.changes > 0;
 }
 
+// Each sign-in refreshes the display login of the account's keys (renames).
+export async function refreshLogin(env: Env, user: SessionUser): Promise<void> {
+  await env.DB.prepare("UPDATE contributor_keys SET github_login = ? WHERE github_id = ?").bind(user.login, user.id).run();
+}
+
 // Decrypted only here, at use, by the test consumer. null = no usable key: the run falls back to the project key and the cap.
-export async function contributorCredential(env: Env, login: string): Promise<(Credential & { model: string }) | null> {
+export async function contributorCredential(env: Env, githubId: number): Promise<(Credential & { model: string }) | null> {
   const { results } = await env.DB.prepare(
-    `SELECT github_login, provider, ciphertext, iv, model FROM contributor_keys WHERE github_login = ? ORDER BY ${PREFERENCE}`,
+    `SELECT github_id, provider, ciphertext, iv, model FROM contributor_keys WHERE github_id = ? ORDER BY ${PREFERENCE}`,
   )
-    .bind(login)
+    .bind(githubId)
     .all<KeyRow>();
   for (const row of results) {
     const model = row.model ?? defaultModel(row.provider, env.TEST_MODEL);
     if (!model || !supportedModels(row.provider).includes(model)) continue;
     try {
-      const apiKey = await decryptSecret(env.KEY_ENCRYPTION_KEY, new Uint8Array(row.ciphertext), new Uint8Array(row.iv), aad(row.github_login, row.provider));
+      const apiKey = await decryptSecret(env.KEY_ENCRYPTION_KEY, new Uint8Array(row.ciphertext), new Uint8Array(row.iv), aad(row.github_id, row.provider));
       return { provider: row.provider, apiKey, model };
     } catch {
       // Never log the error object: no key material, only which row failed.

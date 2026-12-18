@@ -61,6 +61,19 @@ export async function skillSource(env: Env, skillId: string): Promise<SkillSourc
     async get(uri) {
       return uri === skillMdUri ? getEntry() : undefined;
     },
+    // SKILL.md in resources/list with the frontmatter name and description (SEP-2640 SHOULD), as the SDK catalog does.
+    async listResources() {
+      const { frontmatter } = await getEntry();
+      return [
+        {
+          uri: skillMdUri,
+          name: frontmatter.name,
+          description: frontmatter.description,
+          mimeType: "text/markdown",
+          size: byUri.get(skillMdUri)!.size,
+        },
+      ];
+    },
     // Content is returned as data only: never interpreted, rendered or logged.
     async read(uri): Promise<SkillReadResult | undefined> {
       const obj = await object(uri);
