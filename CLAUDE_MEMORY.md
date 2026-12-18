@@ -120,6 +120,7 @@ M6 decisions (to fold into "Decisions made" on merge):
 - M12: production on `pluganything.com` (custom domain, `workers_dev = false`); `APP_URL` passed with `--var` at deploy, localhost kept in `[vars]` for dev/tests; GitHub secrets are the source for `INGEST_TOKEN`, `ANTHROPIC_API_KEY`, `GITHUB_CLIENT_*` (synced each deploy); `KEY_ENCRYPTION_KEY`/`SESSION_SECRET` live only on the Worker; ingest runs as a reusable workflow after deploy (`needs: deploy`), `ingest_all` on manual runs
 - `main` requires the `skills` check run (PR checks) and the `PR scan` status; PR checks runs on every PR (no path filter) so code-only PRs pass fast; admins not enforced
 - CR-3: contributor keys keyed by GitHub numeric id (PK `github_id, provider`, login display-only, refreshed at sign-in); AAD `id:provider`; session `{id, login, exp}`; `/admin/ingest` takes top-level `onBehalfOfId` from CI only (stored in `skills.on_behalf_of_id`, backfilled 1937788 for the owner); consumer uses BYOK only when the id is set, else the project key within the cap
+- Ingest attribution is per skill: `pipeline/skill-author.sh` → author (login + id) of the merged PR that last touched the folder; no PR → actor login, no id (project key). Fixes the `ingest_all` / multi-merge misattribution found in the CR-3 review
 - Ticket prefix `PLUG`, branches `claude/plug-m<N>-<slug>`; memory committed; no git hooks
 
 ---

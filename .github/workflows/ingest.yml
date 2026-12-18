@@ -45,31 +45,14 @@ jobs:
       - if: steps.gate.outputs.skip != 'true'
         run: npx -y npm@11 ci
 
-      # on_behalf_of and its GitHub id (CR-3) come from CI (the merged PR's author), not from the file.
-      - name: PR author
-        id: author
-        if: steps.gate.outputs.skip != 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          SHA: ${{ github.sha }}
-          ACTOR: ${{ github.actor }}
-          ACTOR_ID: ${{ github.actor_id }}
-        run: |
-          pr=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '.[0] | select(.) | "\(.user.login) \(.user.id)"')
-          read -r login id <<< "$pr"
-          # Login and id always come from the same account: the PR author, else the actor.
-          if [ -z "$login" ] || [ -z "$id" ]; then login=$ACTOR; id=$ACTOR_ID; fi
-          echo "login=$login" >> "$GITHUB_OUTPUT"
-          echo "id=$id" >> "$GITHUB_OUTPUT"
-
       - name: Ingest changed skills
         if: steps.gate.outputs.skip != 'true'
         env:
           INGEST_URL: ${{ secrets.APP_URL }}
           INGEST_TOKEN: ${{ secrets.INGEST_TOKEN }}
-          ON_BEHALF_OF: ${{ steps.author.outputs.login }}
-          ON_BEHALF_OF_ID: ${{ steps.author.outputs.id }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ACTOR: ${{ github.actor }}
           BEFORE: ${{ github.event.before }}
           SHA: ${{ github.sha }}
           ALL: ${{ inputs.all }}
@@ -82,4 +65,14 @@ jobs:
             dirs=() # manual run without ingest_all: nothing to compare against
           fi
           if [ ${#dirs[@]} -eq 0 ]; then echo "No skill folder changed"; exit 0; fi
-          npm run -s ingest -- "${dirs[@]}"
+          # on_behalf_of and its GitHub id (CR-3) come from CI, per skill: the author of the merged PR that last
+          # touched that folder. No PR (direct push): the actor is shown, but no id is sent, so no BYOK key is billed.
+          for dir in "${dirs[@]}"; do
+            read -r login id <<< "$(pipeline/skill-author.sh "$dir" "$SHA")" || true
+            if [ -n "${login:-}" ] && [ -n "${id:-}" ]; then
+              ON_BEHALF_OF=$login ON_BEHALF_OF_ID=$id npm run -s ingest -- "$dir"
+            else
+              ON_BEHALF_OF=$ACTOR npm run -s ingest -- "$dir"
+            fi
+            login=; id=
+          done
