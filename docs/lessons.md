@@ -57,3 +57,10 @@ Consolidated patterns and errors to avoid. Seeded from the translator prototype 
 - **Deploy from Actions, not from a proxied session:** `wrangler deploy` uploads static assets with a short-lived JWT in `Authorization`; a proxy that injects the account token into that header turns the upload into 401. API calls (resources, D1 migrations, `secret put`) work through it.
 - **`[secrets] required` blocks deploys:** wrangler refuses to deploy while any listed secret is missing, so every required secret must exist (or be synced in the same job) before the first deploy.
 - **GitHub secret names can't start with `GITHUB_`:** the OAuth app credentials are `OAUTH_GITHUB_CLIENT_*` on GitHub and synced to the Worker as `GITHUB_CLIENT_*`.
+
+## From CR-3 (2026-12-18)
+
+- **Key accounts by GitHub's numeric id, never the login:** a login can be renamed and re-registered by someone else. Keys, AES-GCM AAD (`id:provider`), session claims and BYOK lookups all use the id; the login is display only, refreshed at sign-in.
+- **Account ids come from CI, never from the PR:** `onBehalfOfId` is a top-level field of `/admin/ingest`, set from the merged PR author's `user.id` in `ingest.yml`; `parseProvenance` still rejects unknown fields, so `PROVENANCE.json` cannot claim an account. Login and id are read from the same API object, falling back together to the actor.
+- **A signed cookie can still be stale:** validate every claim on read; a pre-CR-3 cookie (no id) is a signed-out session, not an error.
+- **Rate-limit windows leak across tests:** per-account KV limits count every call in a test file; reset `rl:` keys in `beforeEach` when tests share an account.
