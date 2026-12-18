@@ -22,6 +22,7 @@
 - [x] UI-1 — SSR site: catalog and skill pages — `prompts/UI-1_site_catalog.md`
 - [x] UI-2 — Docs pages, `llms.txt`, Markdown versions — `prompts/UI-2_site_docs_agent_ready.md`
 - [x] M12 — Deploy — `prompts/M12_deploy.md`
+- [ ] M13 — Curated import of open-source skills — `prompts/M13_curated_import.md`
 
 ---
 
