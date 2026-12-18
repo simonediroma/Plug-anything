@@ -159,6 +159,22 @@ describe("GET /skills/<id> — skill page", () => {
     expect(body).toContain("3 tasks");
   });
 
+  it("CR-5: shows the behaviour score apart, with its declaration; the Markdown twin too", async () => {
+    await addSkill("cooking/fry-an-egg", { verified: true });
+    await env.DB.prepare("UPDATE skills SET behaviour_with = 90, behaviour_without = 30, behaviour_model = 'claude-haiku-5-5', behaviour_scenarios = 3, behaviour_source = 'generated', updated_at = ? WHERE id = ?").bind(new Date(Date.now() + 2).toISOString(), "cooking/fry-an-egg").run();
+    const body = await page("/skills/cooking/fry-an-egg");
+    expect(body).toMatch(/Measured score.*80.*with.*40.*without/s);
+    expect(body).toMatch(/Behaviour score: <strong>90<\/strong> with the skill \/ <strong>30<\/strong> without/);
+    expect(body).toContain("simulated tools, 3 generated scenarios — no physics, no robot");
+    const md = await (await get("/skills/cooking/fry-an-egg.md")).text();
+    expect(md).toContain("Behaviour score: **90** with the skill / **30** without (model `claude-haiku-5-5`, simulated tools, 3 generated scenarios — no physics, no robot)");
+  });
+
+  it("no behaviour score, no behaviour line", async () => {
+    await addSkill("cooking/fry-an-egg", { verified: true });
+    expect(await page("/skills/cooking/fry-an-egg")).not.toContain("Behaviour score");
+  });
+
   it("answers 404 for an unknown skill", async () => {
     const res = await get("/skills/nope/missing");
     expect(res.status).toBe(404);

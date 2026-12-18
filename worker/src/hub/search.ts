@@ -1,3 +1,4 @@
+import { behaviourScore } from "../catalog/scores";
 import type { SkillRow } from "../catalog/store";
 import { installHint, serverUrl } from "../skills/proxy";
 
@@ -29,6 +30,8 @@ function describe(env: Env, row: SkillRow): string {
   if (row.score_with !== null && row.score_without !== null && row.score_model && row.score_tasks) {
     lines.push(`score: ${row.score_with} with / ${row.score_without} without (model ${row.score_model}, ${row.score_tasks} tasks)`);
   }
+  const b = behaviourScore(row);
+  if (b) lines.push(`behaviour score: ${b.with} with / ${b.without} without (model ${b.model}, ${b.detail})`);
   return lines.join("\n");
 }
 

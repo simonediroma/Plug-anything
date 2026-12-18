@@ -1,3 +1,4 @@
+import { behaviourScore } from "../catalog/scores";
 import { getSkill, type SkillRow } from "../catalog/store";
 import { skillUri } from "../hub/search";
 import { AppError } from "../lib/errors";
@@ -23,6 +24,11 @@ function mdUrl(url: string): string {
 function score(row: SkillRow): string | null {
   if (row.score_with === null || row.score_without === null || !row.score_model || !row.score_tasks) return null;
   return `Measured score: **${row.score_with}** with the skill / **${row.score_without}** without (model \`${row.score_model}\`, ${row.score_tasks} tasks)`;
+}
+
+function behaviour(row: SkillRow): string | null {
+  const b = behaviourScore(row);
+  return b && `Behaviour score: **${b.with}** with the skill / **${b.without}** without (model \`${b.model}\`, ${b.detail})`;
 }
 
 function provenance(row: SkillRow): string[] {
@@ -53,6 +59,7 @@ export function skillTwinHandler(_request: Request, env: Env, params: Params): P
       `${statusLabel(row)} · \`${row.id}\``,
       "",
       ...(score(row) ? [score(row)!, ""] : []),
+      ...(behaviour(row) ? [behaviour(row)!, ""] : []),
       "## Load it over MCP",
       "",
       `MCP server (Streamable HTTP, SEP-2640): \`${serverUrl}\``,

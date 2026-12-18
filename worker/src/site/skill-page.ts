@@ -1,4 +1,5 @@
 import { IMPORTER_LOGIN } from "../catalog/provenance";
+import { behaviourScore } from "../catalog/scores";
 import { getSkill, type SkillRow } from "../catalog/store";
 import { skillUri } from "../hub/search";
 import { AppError } from "../lib/errors";
@@ -12,6 +13,12 @@ function score(row: SkillRow): SafeHtml | null {
   if (row.score_with === null || row.score_without === null || !row.score_model || !row.score_tasks) return null;
   return html`<p class="score">Measured score: <strong>${row.score_with}</strong> with the skill / <strong>${row.score_without}</strong> without
 (model <code>${row.score_model}</code>, ${row.score_tasks} tasks)</p>`;
+}
+
+function behaviour(row: SkillRow): SafeHtml | null {
+  const b = behaviourScore(row);
+  return b && html`<p class="score">Behaviour score: <strong>${b.with}</strong> with the skill / <strong>${b.without}</strong> without
+(model <code>${b.model}</code>, ${b.detail})</p>`;
 }
 
 // A GitHub App's bot account (the M13 importer) has its page under /apps/<slug>.
@@ -47,6 +54,7 @@ export function skillPageHandler(_request: Request, env: Env, params: Params): P
 <p class="lead">${row.description}</p>
 <p class="meta">${statusBadge(row)} <code>${row.id}</code></p>
 ${score(row)}
+${behaviour(row)}
 <h2>Load it over MCP</h2>
 <p>MCP server (Streamable HTTP, SEP-2640): <code>${serverUrl}</code></p>
 <p>Skill URI: <code>${skillUri(row.id)}</code></p>
