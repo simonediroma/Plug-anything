@@ -37,12 +37,16 @@ async function enqueueBehaviour(env: Env, skillId: string, versionDigest: string
 }
 
 // Enqueue before recording: if the send fails no row exists, so the next ingest of this version enqueues again.
-export async function enqueueTestIfNew(env: Env, skillId: string, versionDigest: string): Promise<void> {
-  const known = await env.DB.prepare("SELECT 1 FROM test_runs WHERE version_digest = ? AND kind = 'text' LIMIT 1").bind(versionDigest).first();
-  if (known) return;
+export async function enqueueTest(env: Env, skillId: string, versionDigest: string): Promise<string> {
   const job: TestJob = { runId: crypto.randomUUID(), skillId, versionDigest, keyMode: "project" };
   await env.TEST_JOBS.send(job);
   await insertRun(env, job);
+  return job.runId;
+}
+
+export async function enqueueTestIfNew(env: Env, skillId: string, versionDigest: string): Promise<void> {
+  const known = await env.DB.prepare("SELECT 1 FROM test_runs WHERE version_digest = ? AND kind = 'text' LIMIT 1").bind(versionDigest).first();
+  if (!known) await enqueueTest(env, skillId, versionDigest);
 }
 
 // Every file of the stored version, read from R2 by its manifest digest only.
@@ -102,13 +106,15 @@ export async function handleTestJob(env: Env, msg: JobMessage): Promise<void> {
   const cred: Credential = byok ?? { provider: "anthropic", apiKey: env.ANTHROPIC_API_KEY };
   const model = byok?.model ?? env.TEST_MODEL;
   const now = new Date();
-  const estimate = context && (behaviour ? estimateBehaviourCost(model, context.text.length) : estimateCost(model, context.text.length, TASKS));
+  // Project-key estimates only (Anthropic prices): BYOK runs are outside our cap.
+  const estimate =
+    context && !byok ? (behaviour ? estimateBehaviourCost(model, context.text.length) : estimateCost(model, context.text.length, TASKS)) : 0;
   // Superseded version (or a behaviour job for a skill that is no longer embodied), or a test that could never fit under the cap.
-  if (context === null || (!byok && estimate! > monthlyCap(env))) {
+  if (context === null || (!byok && estimate > monthlyCap(env))) {
     await env.DB.prepare("UPDATE test_runs SET status = 'failed', finished_at = ? WHERE id = ?").bind(now.toISOString(), job.runId).run();
     return msg.ack();
   }
-  if (!byok && (await spentThisMonth(env, now)) + estimate! > monthlyCap(env)) {
+  if (!byok && (await spentThisMonth(env, now)) + estimate > monthlyCap(env)) {
     await setStatus(env, job.runId, "deferred_cap");
     await env.TEST_JOBS.send(job, { delaySeconds: deferDelaySeconds(now) });
     return msg.ack();

@@ -30,12 +30,17 @@ function decodeBase64(value: string): Uint8Array {
   return Uint8Array.from(binary, (c) => c.charCodeAt(0));
 }
 
-export async function ingestHandler(request: Request, env: Env): Promise<Response> {
+// Admin routes (ingest, CR-5 re-test) share one bearer token.
+export async function requireIngestToken(request: Request, env: Env): Promise<void> {
   const auth = request.headers.get("authorization") ?? "";
   const token = auth.startsWith("Bearer ") ? auth.slice("Bearer ".length) : "";
   if (!env.INGEST_TOKEN || !token || !(await tokenMatches(token, env.INGEST_TOKEN))) {
     throw new AppError("unauthorized", "Missing or invalid bearer token", 401);
   }
+}
+
+export async function ingestHandler(request: Request, env: Env): Promise<Response> {
+  await requireIngestToken(request, env);
 
   const declared = Number(request.headers.get("content-length") ?? 0);
   if (declared > MAX_BODY_BYTES) throw new AppError("payload_too_large", "Request body too large", 413);

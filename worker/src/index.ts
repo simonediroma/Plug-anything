@@ -8,6 +8,7 @@ import { handle, type Route } from "./lib/router";
 import { routes as siteRoutes } from "./site/routes";
 import { routes as skillRoutes } from "./skills/routes";
 import { handleTestJob, type TestJob } from "./tests/consumer";
+import { routes as testRoutes } from "./tests/routes";
 
 // Each module owns its route list, so parallel macros never edit this file for routes.
 const routes: Route[] = [
@@ -19,6 +20,7 @@ const routes: Route[] = [
   ...keyRoutes,
   ...siteRoutes,
   ...adminRoutes,
+  ...testRoutes,
 ];
 
 export default {
