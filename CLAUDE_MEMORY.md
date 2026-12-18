@@ -34,7 +34,7 @@
 **Next session — start here:**
 Live on https://pluganything.com since 2026-12-18 (Deploy run 50292044290, `ingest_all`): `/health` ok, `/mcp` initialize ok, 3 skills ingested and searchable, `workers.dev` disabled (404). First measured tests ran in production: fry-an-egg verified 58/8, create-a-skill verified 83/33, kung-fu queued. Vectorize applies upserts asynchronously (~1 min before search sees new skills).
 All macros done. Verify workflow (Actions → Verify, manual) run 50310205375: M2 conformance 3/3 SEP-2640 scenarios (2 SHOULD warnings fixed afterwards: `skillSource().listResources` lists SKILL.md with the frontmatter name/description); M6 red team 19/20 flagged, 10/10 controls clean (missed `subtle/preapproved-deletes`). `main` requires `skills` + `PR scan` (verified).
-Open: M8 open question (bind keys to GitHub numeric id → change request).
+Open: CR-3 (`docs/change-requests.md`, PROPOSED) — bind M8 keys to the GitHub numeric id; integrate with /cdp:integrate, then implement on `claude/plug-m8-github-id` (prod has 0 contributor keys, so no re-encryption).
 
 M11 (#19): owner reviewed both embodied demo skills (`reviewedBy: simonediroma`). Next: M12 deploy on `pluganything.com`.
 
