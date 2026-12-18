@@ -182,6 +182,8 @@ describe("SEO", () => {
       expect(body).toContain(`<link rel="canonical" href="${canonical}">`);
       for (const p of ["og:title", "og:description", "og:type", "og:site_name"]) expect(body).toMatch(new RegExp(`<meta property="${p}" content="[^"]+">`));
       expect(body).toContain(`<meta property="og:url" content="${canonical}">`);
+      expect(body).toContain('<link rel="icon" href="/favicon.svg" type="image/svg+xml">');
+      expect(body).toContain('<link rel="apple-touch-icon" href="/apple-touch-icon.png">');
       expect(JSON.stringify(jsonLd(body))).toContain('"@type":"SoftwareSourceCode"');
     }
   });

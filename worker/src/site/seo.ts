@@ -46,6 +46,9 @@ export function seoHead(env: Env, seo: Seo): SafeHtml {
 ${seo.noindex && html`<meta name="robots" content="noindex">`}
 <link rel="canonical" href="${url}">
 <link rel="alternate" type="text/markdown" href="${twinPath(seo.path)}">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="${SITE_NAME}">
 <meta property="og:title" content="${seo.title}">
