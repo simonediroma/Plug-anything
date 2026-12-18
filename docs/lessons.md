@@ -71,3 +71,11 @@ Consolidated patterns and errors to avoid. Seeded from the translator prototype 
 - **Close a plain-language miss with a conjunctive rule:** the missed injection claimed prior user approval and told the agent not to ask. A YARA rule needing **both** a pre-approval claim and a skip-confirmation instruction caught it with 0 false positives on controls and catalog; either phrase alone appears in legitimate skills.
 - **Load custom rules from the pipeline's own folder** (`RULES_DIR` from `import.meta.url`), never from the cwd or the scanned skill: in pr-scan that is base-branch code, so a PR cannot edit or drop the rules it is scanned with.
 - **Measure before paying for consensus:** 3 LLM passes gave the same 20/20 as one on the red-team set; keep it as an opt-in measurement knob.
+
+## From M13 (2026-12-18)
+
+- **Workflow-opened PRs need an App token:** PRs opened with `GITHUB_TOKEN` trigger no workflows, so required checks never run and auto-merge waits forever. A GitHub App installation token (`actions/create-github-app-token`) does trigger them; give it only to the push/PR step and plan with the read-only `GITHUB_TOKEN`.
+- **Accept one bot login, not a pattern:** `IMPORTER_LOGIN` is the only `[bot]` login `parseProvenance` accepts; the workflow fails if the App slug differs, and a test ties the two together.
+- **Verify fetched bytes against the tree:** raw files are read at a pinned commit and must match the tree's git blob sha1 and size; symlinks, submodules and the SEP-2640 limits are checked on the tree before any download.
+- **Check digest before name:** identical content always shares its name, so a name check first would hide every `duplicate_content`.
+- **Source text in logs and summaries is one inline code span:** a tree path can hold a newline and start a workflow command (`::…`).

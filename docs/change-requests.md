@@ -120,6 +120,6 @@ The catalog has 3 skills; manual curation does not scale. The existing pipeline 
 **Action taken**
 - [x] Macro prompt M13 generated
 - [x] PRD sections updated (via /cdp:integrate; spec v2.5, re-frozen 2026-12-18)
-- [ ] Implement on `claude/plug-m13-curated-import`
+- [x] Implement on `claude/plug-m13-curated-import`
 
 **Jira:** not connected — this entry is authoritative
