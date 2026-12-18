@@ -1,0 +1,31 @@
+{
+  "skill_name": "connect-microduck-to-an-agent",
+  "evals": [
+    {
+      "prompt": "I want Claude to walk my Microduck around the living room using a Plug-Anything skill. What do I need to build?",
+      "assertions": [
+        "Proposes a local MCP server (bridge) separate from the Plug-Anything hub",
+        "Says the bridge talks to the robot daemon over JSON-RPC on its Unix socket",
+        "Says speed and duration limits must be enforced inside the bridge, not only in the agent's instructions",
+        "Mentions that motion commands must be resent continuously because the robot stops when they stop arriving",
+        "Says to test in the simulator before the real robot"
+      ]
+    },
+    {
+      "prompt": "My bridge sends robot.move once with vx 0.2 and the duck takes a step and stops. Is the robot broken?",
+      "assertions": [
+        "Explains the deadman: velocity goes to zero when intents stop arriving",
+        "Says to resend robot.move periodically while the move lasts",
+        "Says to send zero velocity at the end of the move"
+      ]
+    },
+    {
+      "prompt": "I want to use the Bluetooth duckctl call to drive the duck from my laptop with an agent. Good idea?",
+      "assertions": [
+        "Says Bluetooth refuses robot.move and other continuous control calls",
+        "Proposes running the bridge on the robot or reaching its sockets over the network (for example ssh)",
+        "Does not claim that robot.stop cuts motor power"
+      ]
+    }
+  ]
+}
