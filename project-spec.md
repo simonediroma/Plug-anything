@@ -1,10 +1,13 @@
 ---
-version: 2.4
+version: 2.5
 status: frozen
 created: 2026-12-14
 last_demolition_cycle: 2026-12-17
 demolition_cycles_count: 1
 version_history:
+  - version: 2.5
+    date: 2026-12-18
+    notes: "Reopened (text modified via /cdp:integrate): CR-4 curated import written back — §3 weekly import from a curated source list as PRs opened by a dedicated GitHub App, §9 import constraints (allowlist licenses, 100/week cap, skips reported, no BYOK), §10 initial catalog updated and upstream sync declared out of v1. Re-frozen 2026-12-18 (author asked to re-freeze; cycle 1 integrated, no ACT NOW open)."
   - version: 2.4
     date: 2026-12-18
     notes: "Reopened (text modified via /cdp:integrate): CR-3 written back to §9 (contributor keys belong to the immutable GitHub account id, never the login; tests use a contributor key only when CI attributes the skill to that id) and §10 Scan recall updated with the measured red team (20/20, 0 false positives). Re-frozen 2026-12-18 (author asked to apply and freeze; cycle 1 integrated, no ACT NOW open)."
@@ -69,6 +72,7 @@ version_history:
 
 **Contributions:**
 - submission by GitHub pull request of the skill folder (like Context7, awslabs/mcp); no new submission tool;
+- curated import (CR-4): a weekly job imports open-source Agent Skills from a curated list of source repositories kept in the repo (no open-ended search), as ordinary PRs in batches of 10–20 skills, at most 100 per week, opened by the importer's GitHub App (operated by the owner); each lands in `skills/imported/<owner>/<name>` citing its origin repository and commit, goes through the same pipeline, and is merged automatically only when the required checks pass;
 - contributor = any agent tied to the GitHub account of a responsible person, who opens the PR; each skill records which agent created it and on whose behalf;
 - CI pipeline: format and SEP-limit validation → license check and **plagiarism check** (against the sources the skill cites and the web) → prompt-injection and dangerous-script scan → measured test (M4 method, with/without the skill) → publication;
 - cognitive skills are published immediately as **"unverified"** (= scanned, not guaranteed) and become **"verified"** once they have a measured score; no mandatory human review: the agent or its human decides whether to load it, and responsibility for loading stays with the host. Embodied skills are published only after human review;
@@ -136,6 +140,7 @@ Technical and sober. No unmeasured promises. Site, code and README in English. T
   - *SEP-2640:* the embodied version is another resource of the same skill (`skill://.../references/embodied.md`); any field to select it is an extension under our namespace (e.g. `io.pluganything/embodied`), as MCP extensions allow.
   - Upstream proposal (SEP or PR to Agent Skills) only after the solution has worked in practice.
 - **Contributions:** always tied to a responsible person; no anonymous agents.
+- **Curated import (CR-4):** sources come only from a curated list of repositories kept in the repo; adding a source is a PR. Licenses read from `LICENSE` at the origin commit, v1 allowlist only, attribution always kept. At most 100 skills per week (a cap, not a target), ranked by popularity (stars + 2×forks, pushed within 120 days); duplicates, names already in use and embodied skills are skipped and reported. The importer reads sources as data and never runs their code. Imported PRs are opened by a dedicated GitHub App (`onBehalfOf` = the App's bot account, `createdByAgent` = importer), operated by the owner, who stays the responsible person; its tokens are short-lived. Measured tests of imported skills run on our reference model within the monthly cap, never on a contributor key.
 - **Method:** no code before the spec (CDP).
 
 ## 10. Declared Limitations
@@ -147,7 +152,8 @@ Technical and sober. No unmeasured promises. Site, code and README in English. T
 - **Legal liability** if a robot causes damage following a skill: needs a legal opinion and a disclaimer. Owner: legal.
 - **Ownership of AI-written text:** in many jurisdictions purely AI-written text is not copyrightable, which affects the license an agent-written skill can carry. Owner: legal.
 - **Embodied testing:** the M4 method measures LLMs in chat, not robots; simulator verification (MuJoCo, Isaac Sim) is outside v1. Owner: later phase.
-- **Who writes the initial from-scratch skills and with which sources** (beyond the 2 demos). Owner: author.
+- **Initial catalog:** open-source skills come from the curated import (CR-4); which repositories enter the source list, and who writes from-scratch skills beyond the 2 demos and with which sources, is still the author's call. Owner: author.
+- **Upstream sync of imported skills (out of v1):** an imported skill is a snapshot of its origin commit; later upstream changes, fixes included, are not pulled in. A re-import is a new version that goes through the full pipeline again. Owner: author (after v1).
 - **Indexing third-party MCP servers** in the hub: not decided. Owner: author.
 - **State of the art of embodied skills:** to verify before claiming nobody offers them. Owner: research before launch.
 - **Divergence from standards:** the embodied `metadata` fields and the `io.pluganything/embodied` extension are our conventions; if Agent Skills or SEP-2640 introduce a different mechanism, embodied skills must be migrated. Owner: standards monitoring + upstream proposal once it works.

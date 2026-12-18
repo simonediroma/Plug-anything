@@ -100,13 +100,13 @@ M8 security review: a GitHub login can be renamed and then registered by someone
 ## CR-4 — M13 (new) — Automated import of open-source skills from a curated source list
 
 **Date:** 2026-12-18
-**Status:** PROPOSED
+**Status:** APPLIED (spec) — implementation pending (M13)
 
 **Original requirement (from PRD)**
 §3 Contributions: submission by GitHub PR, no new submission tool. §10: indexing third-party sources not decided; who writes the initial skills: author.
 
 **Changed requirement**
-A weekly GitHub Actions job imports Agent Skills from a curated list of source repositories kept in the repo (no open-ended search for SKILL.md). For each candidate it reads LICENSE at the origin commit and keeps only the v1 allowlist (MIT, Apache-2.0, BSD, CC-BY, CC0: all allow derivative works; attribution always kept); drops duplicates (content digest, name already used) and embodied skills (human review required); ranks by popularity (stars + 2×forks + push ≤ 120 days); opens PRs in batches of 10–20, at most 100 skills per week. Each skill lands under `skills/imported/<owner>/<name>` with PROVENANCE.json citing the origin repository and commit, onBehalfOf = owner account (simonediroma), createdByAgent = importer. Imported PRs go through the unchanged pipeline (format, license, plagiarism, LLM scan, measured test) and are auto-merged only when `skills` and `PR scan` are green. Re-sync of upstream changes is out of v1. Measured tests stay within the existing $20/month cap (project key). Still submission by PR: no new submission tool.
+A weekly GitHub Actions job imports Agent Skills from a curated list of source repositories kept in the repo (no open-ended search for SKILL.md). For each candidate it reads LICENSE at the origin commit and keeps only the v1 allowlist (MIT, Apache-2.0, BSD, CC-BY, CC0: all allow derivative works; attribution always kept); drops duplicates (content digest, name already used) and embodied skills (human review required); ranks by popularity (stars + 2×forks + push ≤ 120 days); opens PRs in batches of 10–20, at most 100 skills per week. PRs are opened by a dedicated GitHub App operated by the owner (owner decision, 2026-12-18: short-lived tokens; PRs opened with `GITHUB_TOKEN` would not trigger the required checks). Each skill lands under `skills/imported/<owner>/<name>` with PROVENANCE.json citing the origin repository and commit, onBehalfOf = the App's bot account, createdByAgent = importer. Imported PRs go through the unchanged pipeline (format, license, plagiarism, LLM scan, measured test) and are auto-merged only when `skills` and `PR scan` are green. Re-sync of upstream changes is out of v1. Measured tests stay within the existing $20/month cap (project key). Still submission by PR: no new submission tool.
 
 **Reason**
 The catalog has 3 skills; manual curation does not scale. The existing pipeline (M5, M6, M7) already gates imported skills like any human PR.
@@ -119,7 +119,7 @@ The catalog has 3 skills; manual curation does not scale. The existing pipeline 
 
 **Action taken**
 - [x] Macro prompt M13 generated
-- [ ] PRD sections updated (via /cdp:integrate)
+- [x] PRD sections updated (via /cdp:integrate; spec v2.5, re-frozen 2026-12-18)
 - [ ] Implement on `claude/plug-m13-curated-import`
 
 **Jira:** not connected — this entry is authoritative
