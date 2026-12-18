@@ -1,7 +1,7 @@
 import { env, exports } from "cloudflare:workers";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { ingestSkill } from "../src/catalog/store";
-import type { Provenance } from "../src/catalog/provenance";
+import { IMPORTER_LOGIN, type Provenance } from "../src/catalog/provenance";
 import { html, raw } from "../src/site/html";
 import { htmlPage } from "../src/site/layout";
 import { fakeAiAndVectorize } from "./fakes";
@@ -136,6 +136,17 @@ describe("GET /skills/<id> — skill page", () => {
     expect(body).toContain("http://localhost:8787/s/cooking/fry-an-egg/mcp");
     expect(body).toContain("claude mcp add --transport http fry-an-egg http://localhost:8787/s/cooking/fry-an-egg/mcp");
     expect(body).toContain("skill://cooking/fry-an-egg/SKILL.md");
+  });
+
+  it("shows origin repository and commit for an imported skill, and links the importer App (M13)", async () => {
+    await addSkill("imported/acme/brew-tea", {
+      provenance: { onBehalfOf: IMPORTER_LOGIN, createdByAgent: "importer", origin: { repo: "Acme/skills", commit: "b".repeat(40) }, sources: [] },
+    });
+    const body = await page("/skills/imported/acme/brew-tea");
+    expect(body).toContain(`href="https://github.com/Acme/skills/tree/${"b".repeat(40)}"`);
+    expect(body).toContain("<code>bbbbbbb</code>");
+    expect(body).toContain(`href="https://github.com/apps/${IMPORTER_LOGIN.slice(0, -"[bot]".length)}"`);
+    expect(body).toContain("importer");
   });
 
   it("shows a measured score with model and tasks only when verified", async () => {

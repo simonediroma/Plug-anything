@@ -1,0 +1,100 @@
+# Curated import (M13, CR-4): weekly, Agent Skills from the repositories in pipeline/import/sources.json become
+# PRs of 10–20 skills under skills/imported/ (at most 100 per run). The PRs are opened by the importer GitHub App
+# (PRs opened with GITHUB_TOKEN would not trigger "PR checks" / "PR scan") and auto-merged only once the required
+# `skills` check and `PR scan` status are green. Never pushes to main.
+# Source repositories are data: read at a pinned commit through the API, never checked out, installed or run.
+# The planning step runs with the read-only GITHUB_TOKEN; only the git push / PR step gets the App token.
+name: Curated import
+
+on:
+  schedule:
+    - cron: "23 4 * * 1" # Mondays 04:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: import
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Skip until the importer App is configured
+        id: gate
+        env:
+          APP_ID: ${{ secrets.IMPORTER_APP_ID }}
+          APP_KEY: ${{ secrets.IMPORTER_APP_PRIVATE_KEY }}
+        run: |
+          if [ -z "$APP_ID" ] || [ -z "$APP_KEY" ]; then
+            echo "::notice::IMPORTER_APP_ID or IMPORTER_APP_PRIVATE_KEY secret not set: skipping the curated import until the importer GitHub App is installed (docs/deploy-setup.md)"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.skip != 'true'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.skip != 'true'
+        with:
+          node-version: 22
+      - if: steps.gate.outputs.skip != 'true'
+        run: npx -y npm@11 ci
+
+      - name: Plan the import and write the skill folders
+        if: steps.gate.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: npm run -s import -- --out "$RUNNER_TEMP/import"
+
+      - name: Importer App token
+        id: app
+        if: steps.gate.outputs.skip != 'true'
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.IMPORTER_APP_ID }}
+          private-key: ${{ secrets.IMPORTER_APP_PRIVATE_KEY }}
+
+      - name: Open one PR per batch, with auto-merge
+        if: steps.gate.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          OUT: ${{ runner.temp }}/import
+        run: |
+          # PROVENANCE.json names IMPORTER_LOGIN (worker/src/catalog/provenance.ts): the PR author must be that login.
+          if [ "$APP_SLUG" != "pluganything-importer" ]; then
+            echo "::error::The App slug must be pluganything-importer (IMPORTER_LOGIN), got a different one"; exit 1
+          fi
+          n=$(jq length "$OUT/batches.json")
+          if [ "$n" -eq 0 ]; then echo "No skills to import this week" | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          bot="$APP_SLUG[bot]"
+          uid=$(gh api "users/$APP_SLUG%5Bbot%5D" --jq .id)
+          git config user.name "$bot"
+          git config user.email "$uid+$bot@users.noreply.github.com"
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "### Import PRs" >> "$GITHUB_STEP_SUMMARY"
+          for ((i = 1; i <= n; i++)); do
+            mapfile -t dirs < <(jq -r ".[$((i - 1))][]" "$OUT/batches.json")
+            for d in "${dirs[@]}"; do
+              [[ "$d" =~ ^skills/imported/[a-z0-9-]+/[a-z0-9-]+$ ]] || { echo "::error::unexpected folder in batches.json"; exit 1; }
+            done
+            branch="import/$RUN_ID-$i"
+            git switch -q -c "$branch" "$GITHUB_SHA" # the other batches' folders stay untracked in the working tree
+            git add -- "${dirs[@]}"
+            git commit -q -m "Curated import: ${#dirs[@]} skills (batch $i of $n)"
+            git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push -q origin "$branch"
+            url=$(gh api "repos/$REPO/pulls" -f title="Curated import: ${#dirs[@]} skills (batch $i of $n)" \
+              -f head="$branch" -f base=main -F body=@"$OUT/pr-$i.md" --jq .html_url)
+            # Merges only when the required checks (skills, PR scan) are green; needs "Allow auto-merge" on the repo.
+            gh pr merge --auto --squash --repo "$REPO" "$url" || echo "::warning::auto-merge not enabled on $url"
+            echo "- PR $i: $url (${#dirs[@]} skills)" >> "$GITHUB_STEP_SUMMARY"
+            git switch -q --detach "$GITHUB_SHA"
+          done
