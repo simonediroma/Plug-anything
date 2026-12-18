@@ -171,7 +171,7 @@ M7: the measured test runs three tasks with and without the skill on a declared 
 **Action taken**
 - [x] Owner decisions above (2026-12-18)
 - [x] PRD sections updated (via /cdp:integrate; spec v2.6, re-frozen 2026-12-18)
-- [ ] Macro prompt generated (M7 follow-up or new macro)
+- [x] Macro prompt generated (`prompts/M14_behaviour_tests.md`, new macro M14)
 - [ ] Implement in a dedicated PR
 
 **Jira:** not connected — this entry is authoritative
