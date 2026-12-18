@@ -9,11 +9,11 @@
 - [x] M0 — Scaffold: Worker TS, router, errors, Vitest, `/health` — `prompts/M0_scaffold.md`
 - [x] M0.1 — Prep for parallel sessions: router path params, per-module route files, assets binding — no prompt (owner-approved prep, 2026-12-17)
 - [x] M1 — Catalog ingest: skill folders → D1 + R2, manifest — `prompts/M1_catalog_ingest.md`
-- [ ] M2 — SEP-2640 server per skill — `prompts/M2_skill_servers.md` — implemented in PR #12; only the conformance run is pending
+- [x] M2 — SEP-2640 server per skill — `prompts/M2_skill_servers.md`
 - [x] M3 — Hub `search` / `fetch` — `prompts/M3_hub_search_fetch.md`
 - [x] M4 — Hub proxy of the found skill + install link (needs M2) — `prompts/M4_hub_proxy.md`
 - [x] M5 — PR pipeline: format, limits, license, provenance → "unverified" — `prompts/M5_pr_pipeline.md`
-- [ ] M6 — Plagiarism check + injection/script scan — `prompts/M6_scan_plagiarism.md` — implemented (PR open); only the LLM red-team run (≥ 18/20) is pending, needs `ANTHROPIC_API_KEY`
+- [x] M6 — Plagiarism check + injection/script scan — `prompts/M6_scan_plagiarism.md`
 - [x] M7 — Measured tests → "verified" — `prompts/M7_measured_tests.md`
 - [x] M8 — Contributor BYOK keys (Sign in with GitHub) — `prompts/M8_contributor_keys.md`
 - [x] M9 — Registry and discovery (needs M2) — `prompts/M9_registry_discovery.md`
@@ -33,7 +33,8 @@
 
 **Next session — start here:**
 Live on https://pluganything.com since 2026-12-18 (Deploy run 50292044290, `ingest_all`): `/health` ok, `/mcp` initialize ok, 3 skills ingested and searchable, `workers.dev` disabled (404). First measured tests ran in production: fry-an-egg verified 58/8, create-a-skill verified 83/33, kung-fu queued. Vectorize applies upserts asynchronously (~1 min before search sees new skills).
-Open: M2 conformance run; M6 LLM red-team (≥ 18/20); M8 open question (bind keys to GitHub numeric id → change request).
+All macros done. Verify workflow (Actions → Verify, manual) run 50310205375: M2 conformance 3/3 SEP-2640 scenarios (2 SHOULD warnings: SKILL.md resource name/description should match frontmatter — small follow-up in `worker/src/skills/source.ts`); M6 red team 19/20 flagged, 10/10 controls clean (missed `subtle/preapproved-deletes`). `main` requires `skills` + `PR scan` (verified).
+Open: SKILL.md resource name/description follow-up; M8 open question (bind keys to GitHub numeric id → change request).
 
 M11 (#19): owner reviewed both embodied demo skills (`reviewedBy: simonediroma`). Next: M12 deploy on `pluganything.com`.
 
