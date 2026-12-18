@@ -1,0 +1,13 @@
+{
+  "onBehalfOf": "simonediroma",
+  "createdByAgent": "claude-code",
+  "sources": [
+    "https://github.com/pollen-robotics/microduck_rl/blob/develop/AGENTS.md",
+    "https://github.com/pollen-robotics/microduck_rl/blob/main/README.md",
+    "https://github.com/pollen-robotics/microduck_rl/blob/main/scripts/hf/README.md",
+    "https://github.com/pollen-robotics/microduck/blob/main/docs/policy-manifest.md",
+    "https://github.com/pollen-robotics/microduck_rl/blob/develop/src/mjlab_microduck/tasks/microduck_standup_env_cfg.py",
+    "https://github.com/pollen-robotics/microduck_rl/blob/develop/src/mjlab_microduck/robot/microduck/robot_groundcontact.xml",
+    "https://github.com/pollen-robotics/microduck/blob/main/docs/robot/cheatsheet.md"
+  ]
+}
