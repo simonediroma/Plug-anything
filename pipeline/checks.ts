@@ -9,7 +9,7 @@ const CATALOG_ROOTS = ["skills", "meta-skill"];
 
 export type CheckOptions = { author?: string; fetch?: typeof fetch };
 
-const LICENSE_FILES = ["LICENSE", "LICENSE.md", "LICENSE.txt"];
+export const LICENSE_FILES = ["LICENSE", "LICENSE.md", "LICENSE.txt"];
 
 // Embodied convention (docs/site/extensions.md, io.pluganything/embodied).
 const EMBODIED_MD = "references/embodied.md";
@@ -22,7 +22,7 @@ export function skillIdOf(dir: string): string {
   return parts.slice(Math.max(...CATALOG_ROOTS.map((r) => parts.lastIndexOf(r))) + 1).join("/");
 }
 
-function readFolder(dir: string): { path: string; bytes: Uint8Array }[] {
+export function readFolder(dir: string): { path: string; bytes: Uint8Array }[] {
   return readdirSync(dir, { recursive: true, encoding: "utf8" })
     .filter((p) => statSync(join(dir, p)).isFile())
     .map((p) => ({ path: p.split(sep).join("/"), bytes: readFileSync(join(dir, p)) }));
@@ -45,7 +45,7 @@ export function detectLicense(text: string): string | null {
   return null;
 }
 
-async function originLicense(repo: string, commit: string, fetchFn: typeof fetch): Promise<string | undefined> {
+export async function originLicense(repo: string, commit: string, fetchFn: typeof fetch): Promise<string | undefined> {
   for (const name of LICENSE_FILES) {
     const res = await fetchFn(`https://raw.githubusercontent.com/${repo}/${commit}/${name}`);
     if (res.ok) return res.text();

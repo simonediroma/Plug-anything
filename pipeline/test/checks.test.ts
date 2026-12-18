@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { IMPORTER_LOGIN } from "../../worker/src/catalog/provenance";
 import { checkSkill, detectLicense, skillIdOf } from "../checks";
 
 const FIXTURES = join(import.meta.dirname, "fixtures/skills/cooking");
@@ -62,6 +63,18 @@ describe("checkSkill", () => {
     writeFileSync(join(dir, "PROVENANCE.json"), '{"onBehalfOf":"octocat","sources":[]}');
     for (let i = 0; i < 511; i++) writeFileSync(join(dir, "references", `f${i}.md`), "x");
     expect(await checkSkill(dir, { fetch: noFetch })).toEqual([]);
+  });
+
+  it("accepts the importer App's bot login as PR author and onBehalfOf, and no other [bot] login (M13)", async () => {
+    const dir = join(mkdtempSync(join(tmpdir(), "pipe-")), "skills/imported/acme/bot-skill");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "SKILL.md"), "---\nname: bot-skill\ndescription: d\nlicense: MIT\n---\n");
+    const prov = (login: string) => writeFileSync(join(dir, "PROVENANCE.json"), JSON.stringify({ onBehalfOf: login, createdByAgent: "importer", sources: [] }));
+    prov(IMPORTER_LOGIN);
+    expect(await checkSkill(dir, { author: IMPORTER_LOGIN, fetch: noFetch })).toEqual([]);
+    expect((await checkSkill(dir, { author: "octocat", fetch: noFetch })).join("\n")).toMatch(/must be the PR author "octocat"/);
+    prov("dependabot[bot]");
+    expect((await checkSkill(dir, { author: "dependabot[bot]", fetch: noFetch })).join("\n")).toMatch(/onBehalfOf must be a GitHub login/);
   });
 
   it("the PR author must match onBehalfOf", async () => {

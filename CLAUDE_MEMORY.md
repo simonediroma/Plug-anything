@@ -29,11 +29,12 @@
 ## Current Session
 
 **Last session:** 2026-12-18
-**Branch:** `main` (everything merged)
-**Current PR:** none open after the CR-3 integration PR
+**Branch:** `claude/plug-m13-curated-import`
+**Current PR:** M13 curated import (PR on `claude/plug-m13-curated-import`, not merged)
 
 **Next session — start here:**
-Branch `claude/magical-bohr-kohc5z` (2026-12-18): first biped skill `skills/locomotion/walk-around-obstacles` (Microduck values as examples) + `docs/research/microduck-bridge.md` (Microduck JSON-RPC API, proposed external MCP bridge). Pipeline fails only on `reviewedBy`: owner reviews `references/embodied.md`, then adds `"reviewedBy"` to PROVENANCE.json. Bridge = separate repo (skills are knowledge, not control); embodied sim tests (duck-sim/MuJoCo) need a CR.
+M13 implemented (PR open, do not merge without review). Owner: create and install the GitHub App `pluganything-importer` (Contents + Pull requests RW, webhook off), set Actions secrets `IMPORTER_APP_ID` + `IMPORTER_APP_PRIVATE_KEY`, turn on "Allow auto-merge" (steps in `docs/deploy-setup.md` → "Curated import"). Then add sources to `pipeline/import/sources.json` by PR (empty today) and run Actions → Curated import. Mark M13 `[x]` after the first real run opens PRs that pass `skills` + `PR scan`. `actionlint` was not run in the M13 session (binary download not allowed there): run it once on `.github/workflows/import.yml`.
+Branch `claude/magical-bohr-kohc5z` (2026-12-18): first biped skill `skills/locomotion/walk-around-obstacles` (Microduck values as examples) + `docs/research/microduck-bridge.md` (Microduck JSON-RPC API, proposed external MCP bridge). Owner reviewed it (`reviewedBy` added). Bridge = separate repo (skills are knowledge, not control); embodied sim tests (duck-sim/MuJoCo) need a CR.
 Same branch, PR #40: skill `skills/robotics/train-a-microduck-move` (not embodied: guides a coding agent to turn an `embodied.md` into a `microduck_rl` task, train in MuJoCo, publish ONNX, owner installs with `robotctl policy add`). Facts checked against microduck_rl `develop` (standup cfg, MJCF ranges: hip_roll ±22°) and microduck docs; `uv run list-envs` not in its pyproject (maybe from mjlab).
 CR-4 (curated import) written back to the spec via /cdp:integrate: `project-spec.md` v2.5, re-frozen 2026-12-18. Next: implement M13 (`prompts/M13_curated_import.md`) on `claude/plug-m13-curated-import`; PRs opened by a dedicated GitHub App (owner creates and installs it; App id + private key as Actions secrets).
 Branch `claude/blissful-bardeen-14l8hu`: favicon (`site/assets/favicon.{svg,ico}`, `apple-touch-icon.png`) and the private admin dashboard `/admin/stats` (Basic auth, ported from claudeghostwriter.com; `worker/src/admin/`, request log in Analytics Engine `plug_anything_activity`). Owner to set the secrets in `docs/deploy-setup.md` → "Admin dashboard", enable Web Analytics and Search Console. Owner first asked for a public dashboard, then chose Basic auth; going public needs cached data, no raw user agents/error paths, rare queries hidden.
@@ -126,6 +127,7 @@ M6 decisions (to fold into "Decisions made" on merge):
 - `main` requires the `skills` check run (PR checks) and the `PR scan` status; PR checks runs on every PR (no path filter) so code-only PRs pass fast; admins not enforced
 - CR-3: contributor keys keyed by GitHub numeric id (PK `github_id, provider`, login display-only, refreshed at sign-in); AAD `id:provider`; session `{id, login, exp}`; `/admin/ingest` takes top-level `onBehalfOfId` from CI only (stored in `skills.on_behalf_of_id`, backfilled 1937788 for the owner); consumer uses BYOK only when the id is set, else the project key within the cap
 - Ingest attribution is per skill: `pipeline/skill-author.sh` → author (login + id) of the merged PR that last touched the folder; no PR → actor login, no id (project key). Fixes the `ingest_all` / multi-merge misattribution found in the CR-3 review
+- M13: curated import = `pipeline/import/` (sources.json → plan → `skills/imported/<owner>/<name>/`), weekly `import.yml`; PRs by the GitHub App `pluganything-importer` (`IMPORTER_LOGIN`, the only `[bot]` login `parseProvenance` accepts); license via M5's `originLicense`/`detectLicense` (missing SKILL.md license → origin SPDX injected, a different one → discarded; origin LICENSE copied into the folder); bytes checked against tree blob sha1; discard order invalid → license → embodied → duplicate_content → name_taken; imported folders ingested without a GitHub id (`skill-author.sh` prints the login only)
 - Ticket prefix `PLUG`, branches `claude/plug-m<N>-<slug>`; memory committed; no git hooks
 
 ---

@@ -13,7 +13,11 @@ export type Provenance = {
 export const LICENSE_ALLOWLIST = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "CC-BY-4.0", "CC0-1.0"];
 
 export const GITHUB_LOGIN_RE = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
-const REPO_RE = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}\/[A-Za-z0-9._-]{1,100}$/;
+// The curated importer's GitHub App (M13, CR-4): its PRs are authored by this exact bot login. Accepted
+// wherever a GitHub login is, and no other `[bot]` login is. The App's slug must match (docs/deploy-setup.md).
+export const IMPORTER_LOGIN = "pluganything-importer[bot]";
+export const isLogin = (v: unknown): v is string => typeof v === "string" && (GITHUB_LOGIN_RE.test(v) || v === IMPORTER_LOGIN);
+export const REPO_RE = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}\/[A-Za-z0-9._-]{1,100}$/;
 const COMMIT_RE = /^[0-9a-f]{40}$/;
 const KEYS = new Set(["onBehalfOf", "createdByAgent", "sources", "origin", "reviewedBy"]);
 
@@ -39,7 +43,7 @@ export function parseProvenance(value: unknown): Provenance {
   const unknown = Object.keys(value).filter((k) => !KEYS.has(k));
   if (unknown.length) throw invalid(`unknown field(s): ${unknown.join(", ")}`);
   const { onBehalfOf, createdByAgent, sources, origin, reviewedBy } = value;
-  if (typeof onBehalfOf !== "string" || !GITHUB_LOGIN_RE.test(onBehalfOf)) throw invalid("onBehalfOf must be a GitHub login");
+  if (!isLogin(onBehalfOf)) throw invalid("onBehalfOf must be a GitHub login");
   if (createdByAgent !== undefined && (typeof createdByAgent !== "string" || createdByAgent.length > 100)) {
     throw invalid("createdByAgent must be a string of at most 100 characters");
   }

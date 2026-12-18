@@ -48,6 +48,23 @@
 - SARIF goes to Code Scanning (free on public repos; private repos need GitHub Advanced Security). The upload never blocks the status.
 - Scanner pin: `cisco-ai-skill-scanner==2.3.3` in both workflows; a bump re-runs `npm run redteam` (with `SKILL_SCANNER_LLM_API_KEY` and `SKILL_SCANNER_LLM_MODEL=claude-haiku-5-5` set) in the same PR.
 
+## Curated import (M13)
+
+`.github/workflows/import.yml` runs weekly (Mondays 04:23 UTC) and on manual dispatch. It imports skills from the repositories in `pipeline/import/sources.json` (empty at first: adding a source is a PR to that file) and opens PRs of 10–20 skills, at most 100 per run, auto-merged only when `skills` and `PR scan` are green. PRs are opened by a dedicated GitHub App: PRs opened with `GITHUB_TOKEN` would not trigger the required checks. Until both secrets exist the job skips with a notice.
+
+1. GitHub → Settings → Developer settings → GitHub Apps → **New GitHub App** (on the account that owns the repo).
+   - Name: **`pluganything-importer`**. The slug must be exactly this: PRs are authored by `pluganything-importer[bot]`, the only bot login `PROVENANCE.json` accepts (`IMPORTER_LOGIN` in `worker/src/catalog/provenance.ts`; the workflow fails if the slug differs). If the name is taken, pick another and change `IMPORTER_LOGIN` and the slug check in `import.yml` in one PR.
+   - Homepage URL: `https://pluganything.com`. Webhook: **inactive** (uncheck "Active").
+   - Repository permissions: **Contents: Read and write**, **Pull requests: Read and write** (Metadata: Read is added automatically). Nothing else; no account permissions, no events.
+   - Where can this app be installed: **Only on this account**.
+2. Create the App → **Generate a private key** (downloads a `.pem`). Note the **App ID**.
+3. App page → **Install App** → only `simonediroma/plug-anything`.
+4. Repo → Settings → Secrets and variables → Actions → secrets **`IMPORTER_APP_ID`** (the App ID) and **`IMPORTER_APP_PRIVATE_KEY`** (the whole `.pem`, including the BEGIN/END lines). Delete the local `.pem` afterwards. The workflow exchanges them for a 1-hour installation token (`actions/create-github-app-token`) only in the push/PR step; planning runs with the read-only `GITHUB_TOKEN`.
+5. Repo → Settings → General → Pull Requests → **Allow auto-merge** on. Keep the `main` rules as they are (`skills` + `PR scan` required) and do **not** add the App to any bypass list: auto-merge must wait for both.
+6. Add sources to `pipeline/import/sources.json` by PR (`{ "repo": "owner/name", "path": "optional/subdir" }`), then Actions → Curated import → Run workflow for a first run. The job summary lists candidates, discards by reason (`license`, `duplicate_content`, `name_taken`, `embodied`, `invalid`), the PRs and an upper-bound scan + test cost against the $20 cap.
+
+Imported skills are ingested without a GitHub id (`pipeline/skill-author.sh`): their measured tests always run on the project key within the cap, never on a contributor's BYOK key. Branches are `import/<run id>-<n>`; delete them after merge (or enable "Automatically delete head branches").
+
 ## Admin dashboard (`/admin/stats`)
 
 Private traffic dashboard behind HTTP Basic auth (any username), ported from claudeghostwriter.com. Code in `worker/src/admin/`. Tabs: Agents & MCP (request log in Analytics Engine, dataset `plug_anything_activity`, written on every request except static files, `/health` and `/admin/*`; no IPs, no search text), Web visitors, Cloudflare traffic, Search Console. Each tab says what is missing; nothing here blocks a deploy.

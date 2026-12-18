@@ -1,3 +1,4 @@
+import { IMPORTER_LOGIN } from "../catalog/provenance";
 import { getSkill, type SkillRow } from "../catalog/store";
 import { skillUri } from "../hub/search";
 import { AppError } from "../lib/errors";
@@ -13,12 +14,17 @@ function score(row: SkillRow): SafeHtml | null {
 (model <code>${row.score_model}</code>, ${row.score_tasks} tasks)</p>`;
 }
 
+// A GitHub App's bot account (the M13 importer) has its page under /apps/<slug>.
+function accountUrl(login: string): string {
+  return login === IMPORTER_LOGIN ? `https://github.com/apps/${login.slice(0, -"[bot]".length)}` : `https://github.com/${login}`;
+}
+
 function provenance(row: SkillRow): SafeHtml {
   // Validated at ingest (parseProvenance); links still only for http(s).
   const sources = (JSON.parse(row.source_urls) as string[]).filter((u) => /^https?:\/\//.test(u));
   return html`<dl class="provenance">
 <dt>License</dt><dd>${row.license ?? "none"}</dd>
-<dt>Submitted on behalf of</dt><dd><a href="https://github.com/${row.on_behalf_of}">@${row.on_behalf_of}</a></dd>
+<dt>Submitted on behalf of</dt><dd><a href="${accountUrl(row.on_behalf_of)}">@${row.on_behalf_of}</a></dd>
 ${row.created_by_agent && html`<dt>Written by agent</dt><dd>${row.created_by_agent}</dd>`}
 ${
   row.origin_repo &&
