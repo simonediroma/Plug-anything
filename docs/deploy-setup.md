@@ -48,6 +48,18 @@
 - SARIF goes to Code Scanning (free on public repos; private repos need GitHub Advanced Security). The upload never blocks the status.
 - Scanner pin: `cisco-ai-skill-scanner==2.3.3` in both workflows; a bump re-runs `npm run redteam` (with `SKILL_SCANNER_LLM_API_KEY` and `SKILL_SCANNER_LLM_MODEL=claude-haiku-5-5` set) in the same PR.
 
+## Admin dashboard (`/admin/stats`)
+
+Private traffic dashboard behind HTTP Basic auth (any username), ported from claudeghostwriter.com. Code in `worker/src/admin/`. Tabs: Agents & MCP (request log in Analytics Engine, dataset `plug_anything_activity`, written on every request except static files, `/health` and `/admin/*`; no IPs, no search text), Web visitors, Cloudflare traffic, Search Console. Each tab says what is missing; nothing here blocks a deploy.
+
+Set directly on the Worker (`npx wrangler secret put <NAME>` or Cloudflare → Workers & Pages → plug-anything → Settings → Variables and Secrets):
+
+1. `ADMIN_PASSWORD` — the dashboard password. Without it `/admin/stats` answers 503. 10 failed logins per minute per IP lock that IP out for the minute.
+2. `CF_ACCOUNT_ID` — `12457fe71648ba37ff6125b06483225b`.
+3. `CF_ANALYTICS_TOKEN` — My Profile → API Tokens → Custom token with Account → Account Analytics: Read, and Zone → Analytics: Read on `pluganything.com`.
+4. Web visitors tab: Cloudflare → Web Analytics → Add site `pluganything.com` (manual JS snippet, not automatic setup). Put the site tag in `CF_WEB_ANALYTICS_SITE_TAG` and the snippet's token in `CF_WEB_ANALYTICS_TOKEN` (`wrangler.toml` `[vars]`): the site then serves the beacon and widens its CSP for it.
+5. Search Console tab: add the domain property `pluganything.com` in Search Console (DNS verification on Cloudflare) and submit `https://pluganything.com/sitemap.xml`. Then a Google Cloud OAuth client (type "Web application", redirect URI `https://pluganything.com/admin/google/callback`, Search Console API enabled) → secrets `GSC_OAUTH_CLIENT_ID`, `GSC_OAUTH_CLIENT_SECRET`; open `/admin/google/connect` and save the token it shows as `GSC_REFRESH_TOKEN`. The claudeghostwriter.com OAuth client can be reused by adding this redirect URI to it.
+
 ## Cost check
 
 - Estimated cost at current scale: Workers Paid base ($5/mo) + LLM test spend up to `TEST_MONTHLY_CAP_USD`.

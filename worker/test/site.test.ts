@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { ingestSkill } from "../src/catalog/store";
 import type { Provenance } from "../src/catalog/provenance";
 import { html, raw } from "../src/site/html";
+import { htmlPage } from "../src/site/layout";
 import { fakeAiAndVectorize } from "./fakes";
 
 let fakes: ReturnType<typeof fakeAiAndVectorize>;
@@ -182,6 +183,8 @@ describe("SEO", () => {
       expect(body).toContain(`<link rel="canonical" href="${canonical}">`);
       for (const p of ["og:title", "og:description", "og:type", "og:site_name"]) expect(body).toMatch(new RegExp(`<meta property="${p}" content="[^"]+">`));
       expect(body).toContain(`<meta property="og:url" content="${canonical}">`);
+      expect(body).toContain('<link rel="icon" href="/favicon.svg" type="image/svg+xml">');
+      expect(body).toContain('<link rel="apple-touch-icon" href="/apple-touch-icon.png">');
       expect(JSON.stringify(jsonLd(body))).toContain('"@type":"SoftwareSourceCode"');
     }
   });
@@ -223,5 +226,16 @@ describe("SEO", () => {
     const res = await get("/");
     expect(res.headers.get("content-security-policy")).toContain("default-src 'none'");
     expect(res.headers.get("content-security-policy")).toContain("script-src 'self'");
+    expect(res.headers.get("content-security-policy")).not.toContain("cloudflareinsights");
+    expect(await res.text()).not.toContain("beacon.min.js");
+  });
+
+  it("adds the Web Analytics beacon and its origins only when the token is set", async () => {
+    const res = htmlPage({ ...env, CF_WEB_ANALYTICS_TOKEN: "abc123" } as unknown as Env,
+      { title: "t", description: "d", path: "/", jsonLd: {} }, html`<p>x</p>`);
+    const csp = res.headers.get("content-security-policy")!;
+    expect(csp).toContain("script-src 'self' https://static.cloudflareinsights.com;");
+    expect(csp).toContain("connect-src https://cloudflareinsights.com;");
+    expect(await res.text()).toContain('data-cf-beacon="{&quot;token&quot;:&quot;abc123&quot;}"');
   });
 });
