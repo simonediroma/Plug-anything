@@ -58,7 +58,9 @@ The embodied layer is a dynamic physical model, not fixed values: the body trans
 
 Never write prescriptive values ("grip at 5 N"). A real value appears only as an example, with its conditions (body, object, environment) and its source. Robotics formats that already exist (for example ROS 2 actions, BehaviorTree.CPP XML) can be added as files; no new format is defined.
 
-Examples: `cooking/fry-an-egg` and `martial-arts/kung-fu`. They describe tasks; they are not tested on robots or in simulators.
+Examples: `cooking/fry-an-egg`, `martial-arts/kung-fu` and `locomotion/walk-around-obstacles`. They describe tasks; they are not tested on robots or in simulators.
+
+The measured score of an embodied skill comes from the same text test as every other skill (see [Contribute](/docs/contribute)): it measures what an agent knows and plans with the skill, not how a body performs, and `references/embodied.md` is not part of it.
 
 ## `io.pluganything/origin`
 

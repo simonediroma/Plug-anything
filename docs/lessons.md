@@ -79,3 +79,10 @@ Consolidated patterns and errors to avoid. Seeded from the translator prototype 
 - **Verify fetched bytes against the tree:** raw files are read at a pinned commit and must match the tree's git blob sha1 and size; symlinks, submodules and the SEP-2640 limits are checked on the tree before any download.
 - **Check digest before name:** identical content always shares its name, so a name check first would hide every `duplicate_content`.
 - **Source text in logs and summaries is one inline code span:** a tree path can hold a newline and start a workflow command (`::…`).
+
+## From the Microduck skills (2026-12-18)
+
+- **Evals written with the skill flatter it:** `train-a-microduck-move` scored 92/17 on assertions written in the same session as the skill. Prefer evals from someone else or from real requests, and read a high score with that in mind.
+- **The measured test sees only `SKILL.md`:** put what the test should credit in `SKILL.md`; `references/` (including `embodied.md`) is not measured today (CR-5 proposes it).
+- **Check third-party docs against their sources:** Microduck's docs disagreed with its code (fall response, e-stop) and omitted limits (MJCF `hip_roll` ±22°); the training repo's current branch was `develop`, not `main`.
+- **A conflicting PR runs no checks:** `pull_request` workflows need a mergeable PR; merge `main` first when nothing starts.
