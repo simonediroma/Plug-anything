@@ -21,18 +21,19 @@
 - [x] M11 — Embodied layer: conventions + 2 demo skills (needs M2) — `prompts/M11_embodied.md`
 - [x] UI-1 — SSR site: catalog and skill pages — `prompts/UI-1_site_catalog.md`
 - [x] UI-2 — Docs pages, `llms.txt`, Markdown versions — `prompts/UI-2_site_docs_agent_ready.md`
-- [ ] M12 — Deploy — `prompts/M12_deploy.md` — infra + workflow merged; first deploy waits for GitHub secrets
+- [x] M12 — Deploy — `prompts/M12_deploy.md`
 
 ---
 
 ## Current Session
 
-**Last session:** 2026-12-17
-**Branch:** `claude/plug-m12-deploy` (M12)
-**Current PR:** M12 deploy (see PR list)
+**Last session:** 2026-12-18
+**Branch:** `main` (all macros merged; M12 live)
+**Current PR:** none open
 
 **Next session — start here:**
-M12: Cloudflare resources created (D1 `plug-anything` 8ab26cf4…, KV 7a87d6e5…, R2, queue `test-jobs`, Vectorize `skills-index` + metadata indexes), migrations 0001–0004 applied remotely, Worker-only secrets `KEY_ENCRYPTION_KEY`/`SESSION_SECRET` set. Deploy runs from `.github/workflows/deploy.yml` (proxied sessions can't upload assets). Owner: add GitHub secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `INGEST_TOKEN`, `OAUTH_GITHUB_CLIENT_ID`/`SECRET` (OAuth App callback `https://pluganything.com/auth/github/callback`), `APP_URL`; then Actions → Deploy → Run workflow with `ingest_all`. Then verify `/health` + `/mcp initialize`, mark M12 `[x]`.
+Live on https://pluganything.com since 2026-12-18 (Deploy run 50292044290, `ingest_all`): `/health` ok, `/mcp` initialize ok, 3 skills ingested and searchable, `workers.dev` disabled (404). First measured tests ran in production: fry-an-egg verified 58/8, create-a-skill verified 83/33, kung-fu queued. Vectorize applies upserts asynchronously (~1 min before search sees new skills).
+Open: M2 conformance run; M6 LLM red-team (≥ 18/20); make `PR checks / skills` and `PR scan` required checks on `main`; M8 open question (bind keys to GitHub numeric id → change request).
 
 M11 (#19): owner reviewed both embodied demo skills (`reviewedBy: simonediroma`). Next: M12 deploy on `pluganything.com`.
 
