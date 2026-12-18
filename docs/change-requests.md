@@ -129,7 +129,7 @@ The catalog has 3 skills; manual curation does not scale. The existing pipeline 
 ## CR-5 — M7 — Measured tests — full skill context and a behaviour test for embodied skills
 
 **Date:** 2026-12-18
-**Status:** PROPOSED (draft, not integrated)
+**Status:** PROPOSED — owner decisions recorded 2026-12-18, ready for /cdp:integrate
 
 **Original requirement (from PRD)**
 M7: the measured test runs three tasks with and without the skill on a declared model and judges the answers against assertions; the score is shown with model and tasks. Only `SKILL.md` is in the context. Embodied skills (M11) are "knowledge, not robot control" and "not tested on robots or in simulators".
@@ -152,13 +152,13 @@ M7: the measured test runs three tasks with and without the skill on a declared 
 - Behaviour score = share of checks passed, shown separately from the text score, always with model, tool set and scenarios declared, and labelled "simulated tools, no physics". It never replaces or merges with the text score and never implies a robot was tested.
 - Still no robot control: the tools act on a scripted world inside the test, never on a device; no new protocol (tool definitions are plain MCP/Messages tool schemas).
 
-*Out of this CR (later CRs):* physics simulation (e.g. Microduck `duck-sim`/MuJoCo through an external bridge), trained-policy evaluation, and trials on real robots.
+*Out of scope:* physics simulation, trained-policy evaluation and trials on real robots. Owner decision 2026-12-18: Plug-Anything stays knowledge only and builds no robot bridge, so these are not planned.
 
-**Decisions needed (owner)**
-- DECISION: where scenarios live — entries in `evals/evals.json` with a declared extension field `io.pluganything/scenario`, or a separate file `evals/embodied.json` (would need a documented, declared format).
-- DECISION: whether a skill without scenarios gets generated ones (as tasks are today) or no behaviour score.
-- DECISION: byte cap for Level 1 and whether it applies to all skills or only embodied ones.
-- DECISION: whether "verified" for an embodied skill requires the behaviour score, or stays tied to the text score only.
+**Decisions (owner, 2026-12-18)**
+- DECIDED: scenarios live in `evals/evals.json`, as entries carrying a declared extension field `io.pluganything/scenario` (documented in `docs/site/extensions.md`). There is no new file format.
+- DECIDED: a skill with no author-written scenarios gets three scenarios generated from `references/embodied.md` by the test model, as tasks are today. The behaviour score then says "generated scenarios".
+- DECIDED: Level 1 applies to **all** skills, with a 64 KiB cap on `SKILL.md` plus the linked `references/` files. Every current version is re-tested once, within the monthly cap.
+- DECIDED: "verified" stays tied to the text score. The behaviour score is shown separately and never changes a skill's status.
 
 **Impact**
 - Macro affected: M7 (test runner, plan, judge, consumer; test record gains `context_files` and, for embodied skills, a behaviour score)
@@ -169,7 +169,7 @@ M7: the measured test runs three tasks with and without the skill on a declared 
 - Risks: a behaviour score read as a robot test (mitigated by the label and separate display); scripted worlds too easy (scenarios reviewed like `reviewedBy`)
 
 **Action taken**
-- [ ] Owner decisions above
+- [x] Owner decisions above (2026-12-18)
 - [ ] PRD sections updated (via /cdp:integrate)
 - [ ] Macro prompt generated (M7 follow-up or new macro)
 - [ ] Implement in a dedicated PR
