@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { IMPORTER_LOGIN, parseProvenance } from "../../worker/src/catalog/provenance";
 import { checkSkill } from "../checks";
 import { github } from "../import/github";
-import { batchSizes, planImport, rankSources, readCatalog, summary, writePlan, type Plan } from "../import/importer";
+import { batchSizes, planImport, prBody, rankSources, readCatalog, summary, writePlan, type Plan } from "../import/importer";
 import { parseSources } from "../import/sources";
 
 const MIT = "MIT License\n\nCopyright (c) 2026 Acme\n\nPermission is hereby granted, free of charge, to any person obtaining a copy";
@@ -289,6 +289,15 @@ describe("planImport", () => {
     expect(text).toMatch(/PR 1: 1 skill/);
     expect(text).toMatch(/Estimated scan \+ test cost: \$\d+\.\d{2} .*\$20/);
   });
+
+  it("summary and PR body keep source-derived text on one line, inside a code span", async () => {
+    const evil = "skills/x\n::warning::pwn `rm`";
+    const { result } = await plan({ "acme/skills": { files: { [`${evil}/SKILL.md`]: "no frontmatter", "skills/brew-tea/SKILL.md": skillMd("brew-tea"), LICENSE: MIT } } });
+    expect(result.discards).toHaveLength(1);
+    const lines = `${summary(result)}${prBody(result, 0)}`.split("\n");
+    expect(lines.some((l) => l.startsWith("::"))).toBe(false);
+    expect(summary(result)).toContain("`acme/skills/skills/x ::warning::pwn 'rm'`");
+  });
 });
 
 describe("writePlan", () => {
@@ -297,5 +306,19 @@ describe("writePlan", () => {
     const { root, result } = await plan({ "acme/skills": { files: tea } });
     cpSync(join(root, "skills/cooking/fry-an-egg"), join(root, "skills/imported/acme/brew-tea"), { recursive: true });
     expect(() => writePlan(root, result)).toThrow(/already exists/);
+  });
+});
+
+describe("import.yml", () => {
+  const yml = readFileSync(join(import.meta.dirname, "../../.github/workflows/import.yml"), "utf8");
+
+  it("checks the App slug against IMPORTER_LOGIN, the only bot login PROVENANCE.json accepts", () => {
+    expect(`${/APP_SLUG" != "([a-z0-9-]+)"/.exec(yml)![1]}[bot]`).toBe(IMPORTER_LOGIN);
+  });
+
+  it("never uses pull_request_target and never pushes to main", () => {
+    expect(yml).not.toMatch(/pull_request_target/);
+    expect(yml).not.toMatch(/git [^\n]*push[^\n]*\bmain\b/);
+    expect(yml).toMatch(/push -q origin "\$branch"/);
   });
 });

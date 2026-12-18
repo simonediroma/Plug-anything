@@ -13,6 +13,7 @@ import { ID_RE, MAX_BYTES, MAX_FILES, validateBundle } from "../../worker/src/ca
 import { price } from "../../worker/src/lib/llm";
 import { estimateCost } from "../../worker/src/tests/budget";
 import { detectLicense, LICENSE_FILES, originLicense, readFolder } from "../checks";
+import { oneLine } from "../plagiarism";
 import type { Github, TreeEntry } from "./github";
 import type { Source } from "./sources";
 
@@ -260,6 +261,9 @@ export function writePlan(root: string, plan: Plan): void {
 }
 
 const usd = (n: number) => `$${n.toFixed(2)}`;
+// Source-derived text (tree paths, frontmatter values) as one inline code span: no new lines, so it never starts
+// a workflow command in the log, and no markup in the job summary or PR body.
+const code = (s: string) => `\`${oneLine(s, 300).replace(/`/g, "'")}\``;
 
 export function summary(plan: Plan): string {
   if (plan.sources === 0) return "## Curated import\n\nNo sources in pipeline/import/sources.json: nothing to import.\n";
@@ -279,8 +283,8 @@ export function summary(plan: Plan): string {
     "",
     ...plan.batches.map((b, i) => `- PR ${i + 1}: ${b.length} skill${b.length === 1 ? "" : "s"}`),
   ];
-  if (plan.discards.length) lines.push("", "### Discarded", "", ...plan.discards.map((d) => `- \`${d.repo}/${d.path}\`: ${d.reason} — ${d.detail}`));
-  if (plan.errors.length) lines.push("", "### Sources not read", "", ...plan.errors.map((e) => `- ${e}`));
+  if (plan.discards.length) lines.push("", "### Discarded", "", ...plan.discards.map((d) => `- ${code(`${d.repo}/${d.path}`)}: ${d.reason} — ${code(d.detail)}`));
+  if (plan.errors.length) lines.push("", "### Sources not read", "", ...plan.errors.map((e) => `- ${code(e)}`));
   return `${lines.join("\n")}\n`;
 }
 
@@ -290,7 +294,7 @@ export function prBody(plan: Plan, batch: number): string {
   return [
     `Curated import (M13), batch ${batch + 1} of ${plan.batches.length}: ${skills.length} skill(s) from pipeline/import/sources.json.`,
     "",
-    ...skills.map((s) => `- \`${s.dir}\` ← https://github.com/${s.repo}/tree/${s.commit}${s.path ? `/${s.path}` : ""}`),
+    ...skills.map((s) => `- \`${s.dir}\` ← ${code(`https://github.com/${s.repo}/tree/${s.commit}${s.path ? `/${s.path}` : ""}`)}`),
     "",
     "Auto-merged only when `skills` and `PR scan` are green. Imported skills are tested on the project key within the monthly cap.",
     "",
