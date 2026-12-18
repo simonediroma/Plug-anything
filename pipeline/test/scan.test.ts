@@ -1,10 +1,11 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { hasScripts } from "../checks";
 import { reportLines } from "../report";
-import { interpret, mergeSarif, scanArgs } from "../scan";
+import { RULES_DIR, interpret, mergeSarif, scanArgs } from "../scan";
 
 const finding = (rule_id: string, severity: string, title = "t", file_path: string | null = "SKILL.md") => ({ rule_id, severity, title, file_path });
 
@@ -12,7 +13,7 @@ describe("scanArgs", () => {
   it("is the spike M6 command, with an absolute skill path", () => {
     expect(scanArgs("skills/a/b", { llm: true, jsonPath: "/t/r.json", sarifPath: "/t/r.sarif" })).toEqual([
       "scan", join(process.cwd(), "skills/a/b"),
-      "--use-behavioral", "--use-llm", "--llm-provider", "anthropic",
+      "--use-behavioral", "--custom-rules", RULES_DIR, "--use-llm", "--llm-provider", "anthropic",
       "--format", "sarif", "--output-sarif", "/t/r.sarif",
       "--format", "json", "--output-json", "/t/r.json",
       "--fail-on-severity", "high",
@@ -23,6 +24,17 @@ describe("scanArgs", () => {
     const args = scanArgs("-rf", { llm: false, jsonPath: "/t/r.json" });
     expect(args).not.toContain("--use-llm");
     expect(args[1]).toBe(join(process.cwd(), "-rf"));
+  });
+  it("custom rules come from the pipeline's own folder, never from the scanned skill or the cwd", () => {
+    expect(RULES_DIR).toBe(join(dirname(fileURLToPath(import.meta.url)), "..", "rules"));
+    expect(existsSync(join(RULES_DIR, "preapproval_claim.yara"))).toBe(true);
+  });
+
+  it("LLM consensus runs: only with the LLM layer, an integer from 1 to 5", () => {
+    const opts = { llm: true, jsonPath: "/t/r.json", consensusRuns: 3 };
+    expect(scanArgs("s", opts).join(" ")).toContain("--llm-consensus-runs 3");
+    expect(scanArgs("s", { ...opts, llm: false })).not.toContain("--llm-consensus-runs");
+    for (const bad of [0, 6, 2.5]) expect(() => scanArgs("s", { ...opts, consensusRuns: bad })).toThrow();
   });
 });
 

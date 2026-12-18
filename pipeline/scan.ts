@@ -4,20 +4,32 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { oneLine } from "./plagiarism";
 
 type Finding = { rule_id?: string; severity?: string; title?: string; file_path?: string | null };
 export type ScanJson = { findings?: Finding[]; llm_usage?: { total_tokens?: number } };
 export type ScanResult = { status: "pass" | "flagged" | "error"; lines: string[]; tokens: number };
-export type ScanOptions = { llm: boolean; jsonPath: string; sarifPath?: string };
+export type ScanOptions = { llm: boolean; jsonPath: string; sarifPath?: string; consensusRuns?: number };
+
+// Our YARA rules (pipeline/rules), resolved from this file: in pr-scan that is base-branch code, so a PR cannot
+// edit or drop the rules it is scanned with.
+export const RULES_DIR = fileURLToPath(new URL("./rules", import.meta.url));
 
 const BLOCKING = new Set(["HIGH", "CRITICAL"]);
+
+function consensusRuns(n: number): number {
+  if (!Number.isInteger(n) || n < 1 || n > 5) throw new Error(`LLM consensus runs must be an integer from 1 to 5 (got ${n})`);
+  return n;
+}
 
 export function scanArgs(dir: string, opts: ScanOptions): string[] {
   return [
     "scan", resolve(dir),
     "--use-behavioral",
+    "--custom-rules", RULES_DIR,
     ...(opts.llm ? ["--use-llm", "--llm-provider", "anthropic"] : []),
+    ...(opts.llm && opts.consensusRuns !== undefined ? ["--llm-consensus-runs", String(consensusRuns(opts.consensusRuns))] : []),
     ...(opts.sarifPath ? ["--format", "sarif", "--output-sarif", opts.sarifPath] : []),
     "--format", "json", "--output-json", opts.jsonPath,
     "--fail-on-severity", "high",
