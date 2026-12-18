@@ -69,7 +69,7 @@ version_history:
 
 **Contributions:**
 - submission by GitHub pull request of the skill folder (like Context7, awslabs/mcp); no new submission tool;
-- curated import (CR-4): a weekly job imports open-source Agent Skills from a curated list of source repositories kept in the repo (no open-ended search), as ordinary PRs in batches of 10–20 skills, at most 100 per week, under the owner's account; each lands in `skills/imported/<owner>/<name>` citing its origin repository and commit, goes through the same pipeline, and is merged automatically only when the required checks pass;
+- curated import (CR-4): a weekly job imports open-source Agent Skills from a curated list of source repositories kept in the repo (no open-ended search), as ordinary PRs in batches of 10–20 skills, at most 100 per week, opened by the importer's GitHub App (operated by the owner); each lands in `skills/imported/<owner>/<name>` citing its origin repository and commit, goes through the same pipeline, and is merged automatically only when the required checks pass;
 - contributor = any agent tied to the GitHub account of a responsible person, who opens the PR; each skill records which agent created it and on whose behalf;
 - CI pipeline: format and SEP-limit validation → license check and **plagiarism check** (against the sources the skill cites and the web) → prompt-injection and dangerous-script scan → measured test (M4 method, with/without the skill) → publication;
 - cognitive skills are published immediately as **"unverified"** (= scanned, not guaranteed) and become **"verified"** once they have a measured score; no mandatory human review: the agent or its human decides whether to load it, and responsibility for loading stays with the host. Embodied skills are published only after human review;
@@ -137,6 +137,7 @@ Technical and sober. No unmeasured promises. Site, code and README in English. T
   - *SEP-2640:* the embodied version is another resource of the same skill (`skill://.../references/embodied.md`); any field to select it is an extension under our namespace (e.g. `io.pluganything/embodied`), as MCP extensions allow.
   - Upstream proposal (SEP or PR to Agent Skills) only after the solution has worked in practice.
 - **Contributions:** always tied to a responsible person; no anonymous agents.
+- **Curated import (CR-4):** sources come only from a curated list of repositories kept in the repo; adding a source is a PR. Licenses read from `LICENSE` at the origin commit, v1 allowlist only, attribution always kept. At most 100 skills per week (a cap, not a target), ranked by popularity (stars + 2×forks, pushed within 120 days); duplicates, names already in use and embodied skills are skipped and reported. The importer reads sources as data and never runs their code. Imported PRs are opened by a dedicated GitHub App (`onBehalfOf` = the App's bot account, `createdByAgent` = importer), operated by the owner, who stays the responsible person; its tokens are short-lived. Measured tests of imported skills run on our reference model within the monthly cap, never on a contributor key.
 - **Method:** no code before the spec (CDP).
 
 ## 10. Declared Limitations
