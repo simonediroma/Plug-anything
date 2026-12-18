@@ -67,3 +67,4 @@ belong in `project-spec.md` alone.
 | 2026-12-17 | Integrate (CR-1, CR-2 written back to §9, §10): spec v2.3, re-frozen (author asked to integrate and merge) | Start M0 |
 | 2026-12-18 | /cdp:integrate CR-3: spec v2.4 — §9 contributor keys bound to the GitHub account id, §10 Scan recall measured (20/20, 0 false positives). Re-frozen | Monitor R2–R4; next CR via /cdp:integrate |
 | 2026-12-18 | /cdp:integrate CR-4: spec v2.5 — §3 curated import (GitHub App), §9 import constraints, §10 initial catalog + upstream sync out of v1. Re-frozen | Implement M13 (`prompts/M13_curated_import.md`) |
+| 2026-12-18 | /cdp:integrate CR-5: spec v2.6 — §3 measured test sees SKILL.md + linked references/ (≤ 64 KiB) and a separate behaviour score for embodied skills (simulated tools, scripted world), §9 scenarios via `io.pluganything/scenario`, §10 Embodied testing (no physics/robots, no bridge). Re-frozen | Generate the macro prompt for CR-5 (M7 follow-up), then implement |

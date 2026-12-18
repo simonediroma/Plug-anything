@@ -129,7 +129,7 @@ The catalog has 3 skills; manual curation does not scale. The existing pipeline 
 ## CR-5 — M7 — Measured tests — full skill context and a behaviour test for embodied skills
 
 **Date:** 2026-12-18
-**Status:** PROPOSED — owner decisions recorded 2026-12-18, ready for /cdp:integrate
+**Status:** APPLIED (spec v2.6, 2026-12-18) — implementation pending
 
 **Original requirement (from PRD)**
 M7: the measured test runs three tasks with and without the skill on a declared model and judges the answers against assertions; the score is shown with model and tasks. Only `SKILL.md` is in the context. Embodied skills (M11) are "knowledge, not robot control" and "not tested on robots or in simulators".
@@ -170,7 +170,7 @@ M7: the measured test runs three tasks with and without the skill on a declared 
 
 **Action taken**
 - [x] Owner decisions above (2026-12-18)
-- [ ] PRD sections updated (via /cdp:integrate)
+- [x] PRD sections updated (via /cdp:integrate; spec v2.6, re-frozen 2026-12-18)
 - [ ] Macro prompt generated (M7 follow-up or new macro)
 - [ ] Implement in a dedicated PR
 
