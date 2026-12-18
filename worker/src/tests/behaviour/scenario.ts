@@ -1,7 +1,10 @@
 // CR-5 Level 2: a behaviour-test scenario, read from an evals/evals.json entry that carries SCENARIO_KEY.
 // Shared by the PR pipeline and the test consumer (one rule set). Skill files are untrusted: every field is checked.
 
-export const SCENARIO_KEY = "io.pluganything/scenario";
+import { EXTENSIONS } from "../../site/extensions";
+
+// Typed literal: reordering EXTENSIONS fails the build instead of reading the wrong key.
+export const SCENARIO_KEY: "io.pluganything/scenario" = EXTENSIONS[2].id;
 export const SCENARIOS = 3;
 const MAX_TEXT = 4000;
 
