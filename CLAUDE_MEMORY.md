@@ -33,7 +33,7 @@
 
 **Next session — start here:**
 Live on https://pluganything.com since 2026-12-18 (Deploy run 50292044290, `ingest_all`): `/health` ok, `/mcp` initialize ok, 3 skills ingested and searchable, `workers.dev` disabled (404). First measured tests ran in production: fry-an-egg verified 58/8, create-a-skill verified 83/33, kung-fu queued. Vectorize applies upserts asynchronously (~1 min before search sees new skills).
-Open: M2 conformance run; M6 LLM red-team (≥ 18/20); make `PR checks / skills` and `PR scan` required checks on `main`; M8 open question (bind keys to GitHub numeric id → change request).
+Open: M2 conformance run; M6 LLM red-team (≥ 18/20); M8 open question (bind keys to GitHub numeric id → change request).
 
 M11 (#19): owner reviewed both embodied demo skills (`reviewedBy: simonediroma`). Next: M12 deploy on `pluganything.com`.
 
@@ -117,6 +117,7 @@ M6 decisions (to fold into "Decisions made" on merge):
 - UI-2: declared extensions live in `EXTENSIONS` (`worker/src/site/extensions.ts`, today `io.pluganything/embodied` and `io.pluganything/origin` from M4 #13); a test keeps `docs/site/extensions.md` in sync — M11 must take its ids from there
 - UI-2: `/llms.txt` links hub endpoint, docs twins and catalog twins (≤200 skills, verified first); cached like pages
 - M12: production on `pluganything.com` (custom domain, `workers_dev = false`); `APP_URL` passed with `--var` at deploy, localhost kept in `[vars]` for dev/tests; GitHub secrets are the source for `INGEST_TOKEN`, `ANTHROPIC_API_KEY`, `GITHUB_CLIENT_*` (synced each deploy); `KEY_ENCRYPTION_KEY`/`SESSION_SECRET` live only on the Worker; ingest runs as a reusable workflow after deploy (`needs: deploy`), `ingest_all` on manual runs
+- `main` requires the `skills` check run (PR checks) and the `PR scan` status; PR checks runs on every PR (no path filter) so code-only PRs pass fast; admins not enforced
 - Ticket prefix `PLUG`, branches `claude/plug-m<N>-<slug>`; memory committed; no git hooks
 
 ---
