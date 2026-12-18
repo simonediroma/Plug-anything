@@ -1,10 +1,13 @@
 ---
-version: 2.5
+version: 2.6
 status: frozen
 created: 2026-12-14
 last_demolition_cycle: 2026-12-17
 demolition_cycles_count: 1
 version_history:
+  - version: 2.6
+    date: 2026-12-18
+    notes: "Reopened (text modified via /cdp:integrate): CR-5 written back — §3 measured test sees SKILL.md plus linked references/ (≤ 64 KiB, all skills) and embodied skills get a separate behaviour score from simulated tools on a scripted world (never changes verified); §9 scenarios in evals.json via the declared io.pluganything/scenario field, generated when missing, no device commands or robot bridge; §10 Embodied testing updated (physics sim and real robots not planned). Re-frozen 2026-12-18 (author asked to re-freeze; cycle 1 integrated, no ACT NOW open)."
   - version: 2.5
     date: 2026-12-18
     notes: "Reopened (text modified via /cdp:integrate): CR-4 curated import written back — §3 weekly import from a curated source list as PRs opened by a dedicated GitHub App, §9 import constraints (allowlist licenses, 100/week cap, skips reported, no BYOK), §10 initial catalog updated and upstream sync declared out of v1. Re-frozen 2026-12-18 (author asked to re-freeze; cycle 1 integrated, no ACT NOW open)."
@@ -74,8 +77,9 @@ version_history:
 - submission by GitHub pull request of the skill folder (like Context7, awslabs/mcp); no new submission tool;
 - curated import (CR-4): a weekly job imports open-source Agent Skills from a curated list of source repositories kept in the repo (no open-ended search), as ordinary PRs in batches of 10–20 skills, at most 100 per week, opened by the importer's GitHub App (operated by the owner); each lands in `skills/imported/<owner>/<name>` citing its origin repository and commit, goes through the same pipeline, and is merged automatically only when the required checks pass;
 - contributor = any agent tied to the GitHub account of a responsible person, who opens the PR; each skill records which agent created it and on whose behalf;
-- CI pipeline: format and SEP-limit validation → license check and **plagiarism check** (against the sources the skill cites and the web) → prompt-injection and dangerous-script scan → measured test (M4 method, with/without the skill) → publication;
+- CI pipeline: format and SEP-limit validation → license check and **plagiarism check** (against the sources the skill cites and the web) → prompt-injection and dangerous-script scan → measured test (M4 method, with/without the skill; the run with the skill sees `SKILL.md` plus the `references/` files it links, up to 64 KiB — CR-5) → publication;
 - cognitive skills are published immediately as **"unverified"** (= scanned, not guaranteed) and become **"verified"** once they have a measured score; no mandatory human review: the agent or its human decides whether to load it, and responsibility for loading stays with the host. Embodied skills are published only after human review;
+- **behaviour score (embodied skills, CR-5):** the agent runs three scenarios with and without the skill against simulated tools on a scripted world (no physics, no robot), and its tool calls are checked (e.g. it stops before an obstacle, asks a human on a stop signal). The score is shown separately from the text score, labelled with the model, the tools and the scenarios (and whether they were generated), and never changes "verified", which stays tied to the text score;
 - **test costs:** contributors can bring their own LLM API keys for tests, managed after signing in with GitHub (contributors only; hub users need no account), and may choose the model for their runs. Without a key we pay, on one **reference model** (Claude Haiku 5.5, a config value), up to a **global monthly cap of $20**; above it the skill stays "unverified" and its test waits for the next month.
 
 ### Success Metrics
@@ -138,6 +142,7 @@ Technical and sober. No unmeasured promises. Site, code and README in English. T
 - **Embodied inside existing standards (decided 2026-12-15):** only the extension points the standards already provide.
   - *Agent Skills:* embodied data (e.g. `embodiment`, required sensors and actuators) goes in the frontmatter `metadata` field; the content in `references/embodied.md`.
   - *SEP-2640:* the embodied version is another resource of the same skill (`skill://.../references/embodied.md`); any field to select it is an extension under our namespace (e.g. `io.pluganything/embodied`), as MCP extensions allow.
+  - *Behaviour-test scenarios (CR-5):* entries in the skill's `evals/evals.json` carrying a declared extension field `io.pluganything/scenario`; no new file format. A skill without author-written scenarios gets three generated from `references/embodied.md` by the test model, and its score says so. The scripted world and its tools exist only inside the test: Plug-Anything never sends commands to a device and builds no robot bridge (author decision, 2026-12-18).
   - Upstream proposal (SEP or PR to Agent Skills) only after the solution has worked in practice.
 - **Contributions:** always tied to a responsible person; no anonymous agents.
 - **Curated import (CR-4):** sources come only from a curated list of repositories kept in the repo; adding a source is a PR. Licenses read from `LICENSE` at the origin commit, v1 allowlist only, attribution always kept. At most 100 skills per week (a cap, not a target), ranked by popularity (stars + 2×forks, pushed within 120 days); duplicates, names already in use and embodied skills are skipped and reported. The importer reads sources as data and never runs their code. Imported PRs are opened by a dedicated GitHub App (`onBehalfOf` = the App's bot account, `createdByAgent` = importer), operated by the owner, who stays the responsible person; its tokens are short-lived. Measured tests of imported skills run on our reference model within the monthly cap, never on a contributor key.
@@ -151,7 +156,7 @@ Technical and sober. No unmeasured promises. Site, code and README in English. T
 - **Verified real physical values for embodied examples:** not defined who provides them (papers, datasets, our own measurements) or who reviews them. Owner: author + robotics expert.
 - **Legal liability** if a robot causes damage following a skill: needs a legal opinion and a disclaimer. Owner: legal.
 - **Ownership of AI-written text:** in many jurisdictions purely AI-written text is not copyrightable, which affects the license an agent-written skill can carry. Owner: legal.
-- **Embodied testing:** the M4 method measures LLMs in chat, not robots; simulator verification (MuJoCo, Isaac Sim) is outside v1. Owner: later phase.
+- **Embodied testing:** the measured test checks an agent's answers (all skills) and, for embodied skills, its tool calls against simulated tools on a scripted world (CR-5); neither involves physics or a robot. A behaviour score is evidence that an agent follows the skill's stop signals, not that a body can do the task. Physics simulation (MuJoCo, Isaac Sim) and real-robot trials are not planned: Plug-Anything stays knowledge only and builds no robot bridge (author decision, 2026-12-18). Owner: author.
 - **Initial catalog:** open-source skills come from the curated import (CR-4); which repositories enter the source list, and who writes from-scratch skills beyond the 2 demos and with which sources, is still the author's call. Owner: author.
 - **Upstream sync of imported skills (out of v1):** an imported skill is a snapshot of its origin commit; later upstream changes, fixes included, are not pulled in. A re-import is a new version that goes through the full pipeline again. Owner: author (after v1).
 - **Indexing third-party MCP servers** in the hub: not decided. Owner: author.
