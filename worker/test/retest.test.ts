@@ -46,7 +46,8 @@ describe("POST /admin/retest (CR-5 one-off re-test)", () => {
     expect(((await res.json()) as { enqueued: unknown[] }).enqueued).toHaveLength(2);
   });
 
-  it("rejects a malformed body", async () => {
+  it("rejects a malformed or oversized body", async () => {
     expect((await retest({ ids: "a/one" })).status).toBe(400);
+    expect((await retest({ ids: ["x".repeat(70 * 1024)] })).status).toBe(413);
   });
 });

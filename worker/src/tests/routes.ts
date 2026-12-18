@@ -4,14 +4,17 @@ import type { Route } from "../lib/router";
 import { enqueueTest } from "./consumer";
 
 const MAX_IDS = 500;
+const MAX_BODY_BYTES = 64 * 1024;
 
 // CR-5: one-off re-test of current versions (e.g. after the test method changes). Admin only, never automatic.
 // Each job is a normal text run: cap, deferral and BYOK rules apply, and embodied skills then get their behaviour job.
 async function retestHandler(request: Request, env: Env): Promise<Response> {
   await requireIngestToken(request, env);
+  const raw = await request.arrayBuffer();
+  if (raw.byteLength > MAX_BODY_BYTES) throw new AppError("payload_too_large", "Request body too large", 413);
   let body: unknown;
   try {
-    body = await request.json();
+    body = JSON.parse(new TextDecoder().decode(raw));
   } catch {
     throw new AppError("invalid_request", "Body must be JSON", 400);
   }
