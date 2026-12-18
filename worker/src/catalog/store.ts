@@ -26,6 +26,7 @@ export type SkillRow = {
   score_model: string | null;
   score_tasks: number | null;
   on_behalf_of: string;
+  on_behalf_of_id: number | null;
   created_by_agent: string | null;
   origin_repo: string | null;
   origin_commit: string | null;
@@ -63,7 +64,8 @@ export function validateBundle(bundle: Bundle) {
 }
 
 // The single write path for skills. Validates everything before writing anything.
-export async function ingestSkill(env: Env, bundle: Bundle, provenance: Provenance): Promise<IngestResult> {
+// onBehalfOfId: GitHub id of the PR author, from CI only (CR-3); it keys BYOK lookups, the login is display only.
+export async function ingestSkill(env: Env, bundle: Bundle, provenance: Provenance, onBehalfOfId: number | null = null): Promise<IngestResult> {
   const meta = validateBundle(bundle);
   const { manifest, json, digest } = await buildManifest(bundle.files);
   const { id } = bundle;
@@ -87,14 +89,14 @@ export async function ingestSkill(env: Env, bundle: Bundle, provenance: Provenan
   // A new current version invalidates any measured result: back to unverified, scores cleared.
   const upsertSkill = env.DB.prepare(
     `INSERT INTO skills (id, name, description, license, status, has_embodied, current_version, created_at, updated_at,
-                         on_behalf_of, created_by_agent, origin_repo, origin_commit, source_urls)
-     VALUES (?1, ?2, ?3, ?4, 'unverified', ?5, ?6, ?7, ?7, ?8, ?9, ?10, ?11, ?12)
+                         on_behalf_of, created_by_agent, origin_repo, origin_commit, source_urls, on_behalf_of_id)
+     VALUES (?1, ?2, ?3, ?4, 'unverified', ?5, ?6, ?7, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
      ON CONFLICT (id) DO UPDATE SET
        name = excluded.name, description = excluded.description, license = excluded.license,
        has_embodied = excluded.has_embodied, current_version = excluded.current_version, updated_at = excluded.updated_at,
        status = 'unverified', score_with = NULL, score_without = NULL, score_model = NULL, score_tasks = NULL,
        on_behalf_of = excluded.on_behalf_of, created_by_agent = excluded.created_by_agent, origin_repo = excluded.origin_repo,
-       origin_commit = excluded.origin_commit, source_urls = excluded.source_urls`,
+       origin_commit = excluded.origin_commit, source_urls = excluded.source_urls, on_behalf_of_id = excluded.on_behalf_of_id`,
   ).bind(
     id,
     meta.name,
@@ -108,6 +110,7 @@ export async function ingestSkill(env: Env, bundle: Bundle, provenance: Provenan
     provenance.origin?.repo ?? null,
     provenance.origin?.commit ?? null,
     JSON.stringify(provenance.sources),
+    onBehalfOfId,
   );
 
   if (owner === id) {
