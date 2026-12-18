@@ -19,10 +19,16 @@ function b64(content: string | Uint8Array): string {
 
 const PROV = { onBehalfOf: "simonediroma", sources: [] };
 
-function ingest(id: string, files: File[], token: string | null = "test-token", provenance: unknown = PROV): Promise<Response> {
+function ingest(
+  id: string,
+  files: File[],
+  token: string | null = "test-token",
+  provenance: unknown = PROV,
+  extra: Record<string, unknown> = {},
+): Promise<Response> {
   const headers: Record<string, string> = { "content-type": "application/json" };
   if (token !== null) headers.authorization = `Bearer ${token}`;
-  const body = JSON.stringify({ id, files: files.map((f) => ({ path: f.path, contentBase64: b64(f.content) })), provenance });
+  const body = JSON.stringify({ id, files: files.map((f) => ({ path: f.path, contentBase64: b64(f.content) })), provenance, ...extra });
   return exports.default.fetch("http://x/admin/ingest", { method: "POST", headers, body });
 }
 
@@ -230,6 +236,33 @@ describe("POST /admin/ingest", () => {
     changed[0]!.content += "x";
     await ingest("cooking/fry-an-egg", changed, "test-token", { onBehalfOf: "octocat", sources: [] });
     expect((await getSkill(env, "cooking/fry-an-egg"))?.on_behalf_of).toBe("octocat");
+  });
+
+  it("stores the PR author's GitHub id sent by CI next to the provenance (CR-3)", async () => {
+    expect((await ingest("cooking/fry-an-egg", egg(), "test-token", PROV, { onBehalfOfId: 1937788 })).status).toBe(200);
+    expect(await getSkill(env, "cooking/fry-an-egg")).toMatchObject({ on_behalf_of: "simonediroma", on_behalf_of_id: 1937788 });
+    // Re-ingesting identical content stays a no-op, whatever id comes with it.
+    const again = await ingest("cooking/fry-an-egg", egg(), "test-token", PROV, { onBehalfOfId: 42 });
+    expect(await again.json()).toMatchObject({ created: false });
+    expect((await getSkill(env, "cooking/fry-an-egg"))?.on_behalf_of_id).toBe(1937788);
+    // A new version without an id is not attributed to any account.
+    const changed = egg();
+    changed[0]!.content += "x";
+    expect((await ingest("cooking/fry-an-egg", changed)).status).toBe(200);
+    expect((await getSkill(env, "cooking/fry-an-egg"))?.on_behalf_of_id).toBeNull();
+  });
+
+  it.each([[0], [-1], [1.5], ["1937788"], [null], [2 ** 53]])("400 on an invalid onBehalfOfId: %s", async (onBehalfOfId) => {
+    const res = await ingest("cooking/fry-an-egg", egg(), "test-token", PROV, { onBehalfOfId });
+    expect(res.status).toBe(400);
+    expect(await errorCode(res)).toBe("invalid_request");
+    expect(await getSkill(env, "cooking/fry-an-egg")).toBeNull();
+  });
+
+  it("never takes the GitHub id from PROVENANCE.json", async () => {
+    const res = await ingest("cooking/fry-an-egg", egg(), "test-token", { ...PROV, onBehalfOfId: 1 });
+    expect(res.status).toBe(400);
+    expect(await errorCode(res)).toBe("invalid_provenance");
   });
 
   it.each([

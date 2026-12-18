@@ -1,7 +1,8 @@
 import { env, exports } from "cloudflare:workers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { routes } from "../src/keys/routes";
-import { decryptSecret, encryptSecret } from "../src/lib/crypto";
+import { contributorCredential } from "../src/keys/store";
+import { bytesToBase64Url, decryptSecret, encryptSecret, hmacSign } from "../src/lib/crypto";
 import { handle } from "../src/lib/router";
 import { spentThisMonth } from "../src/tests/budget";
 import { handleTestJob, type TestJob } from "../src/tests/consumer";
@@ -25,13 +26,13 @@ const call = (path: string, init: RequestInit = {}, e: Env = testEnv) => handle(
 type Fetched = { url: string; init: RequestInit | undefined };
 
 // Fake GitHub OAuth + provider key checks; anything else fails the test.
-function fakeFetch(opts: { login?: string; keyStatus?: number } = {}) {
+function fakeFetch(opts: { login?: string; id?: unknown; keyStatus?: number } = {}) {
   const seen: Fetched[] = [];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const url = String(input);
     seen.push({ url, init });
     if (url === "https://github.com/login/oauth/access_token") return Response.json({ access_token: "gho_test", token_type: "bearer" });
-    if (url === "https://api.github.com/user") return Response.json({ login: opts.login ?? "Octo-Cat", id: 1 });
+    if (url === "https://api.github.com/user") return Response.json({ login: opts.login ?? "Octo-Cat", id: "id" in opts ? opts.id : 1 });
     if (/^https:\/\/(api\.anthropic\.com\/v1\/models|api\.openai\.com\/v1\/models|openrouter\.ai\/api\/v1\/key)$/.test(url)) {
       return new Response(opts.keyStatus ? `{"error":"bad key ${USER_KEY}"}` : "{}", { status: opts.keyStatus ?? 200 });
     }
@@ -44,8 +45,8 @@ function cookieOf(res: Response, name: string): string | undefined {
   return res.headers.getSetCookie().find((c) => c.startsWith(`${name}=`));
 }
 
-async function signIn(login = "Octo-Cat"): Promise<string> {
-  fakeFetch({ login });
+async function signIn(login = "Octo-Cat", id = 1): Promise<string> {
+  fakeFetch({ login, id });
   const start = await call("/auth/github");
   const state = new URL(start.headers.get("location")!).searchParams.get("state")!;
   const stateCookie = cookieOf(start, "__Host-pa_oauth_state")!.split(";")[0]!;
@@ -60,18 +61,24 @@ const json = (body: unknown, cookie: string, extra: Record<string, string> = {})
   body: JSON.stringify(body),
 });
 
-const resetKeys = () => env.DB.prepare("DELETE FROM contributor_keys").run();
+// Also clears the per-account key-check rate limit (10/min), which every save in this file counts against.
+async function resetKeys() {
+  await env.DB.prepare("DELETE FROM contributor_keys").run();
+  const { keys } = await env.CACHE.list({ prefix: "rl:keys:" });
+  await Promise.all(keys.map((k) => env.CACHE.delete(k.name)));
+}
 
 describe("crypto", () => {
   it("AES-GCM round-trips with a random IV per key, bound to its row", async () => {
-    const a = await encryptSecret(KEK, USER_KEY, "octo-cat:anthropic");
-    const b = await encryptSecret(KEK, USER_KEY, "octo-cat:anthropic");
+    const a = await encryptSecret(KEK, USER_KEY, "1:anthropic");
+    const b = await encryptSecret(KEK, USER_KEY, "1:anthropic");
     expect(a.iv.byteLength).toBe(12);
     expect(a.iv).not.toEqual(b.iv);
     expect(a.ciphertext).not.toEqual(b.ciphertext);
     expect(new TextDecoder().decode(a.ciphertext)).not.toContain(USER_KEY);
-    expect(await decryptSecret(KEK, a.ciphertext, a.iv, "octo-cat:anthropic")).toBe(USER_KEY);
-    await expect(decryptSecret(KEK, a.ciphertext, a.iv, "mallory:anthropic")).rejects.toThrow();
+    expect(await decryptSecret(KEK, a.ciphertext, a.iv, "1:anthropic")).toBe(USER_KEY);
+    await expect(decryptSecret(KEK, a.ciphertext, a.iv, "2:anthropic")).rejects.toThrow();
+    await expect(decryptSecret(KEK, a.ciphertext, a.iv, "1:openai")).rejects.toThrow();
   });
 
   it("rejects a key-encryption key that is not 32 bytes", async () => {
@@ -129,6 +136,15 @@ describe("Sign in with GitHub", () => {
     expect(me.status).toBe(200);
   });
 
+  it.each([[undefined], [0], [-5], [1.5], ["1"], [null]])("refuses a GitHub user without a valid numeric id: %s", async (id) => {
+    fakeFetch({ id });
+    const start = await call("/auth/github");
+    const state = new URL(start.headers.get("location")!).searchParams.get("state")!;
+    const res = await call(`/auth/github/callback?code=c&state=${state}`, { headers: { cookie: cookieOf(start, "__Host-pa_oauth_state")!.split(";")[0]! } });
+    expect(res.status).toBe(502);
+    expect(cookieOf(res, "__Host-pa_session")).toBeUndefined();
+  });
+
   it("refuses a GitHub login that is not a valid login", async () => {
     fakeFetch({ login: "<b>x</b>" });
     const start = await call("/auth/github");
@@ -158,6 +174,12 @@ describe("/api/keys", () => {
     const forged = btoa(JSON.stringify({ login: "mallory", exp: Date.now() + 1e6 })).replace(/=+$/, "");
     expect((await call("/api/keys", { headers: { cookie: `__Host-pa_session=${forged}.${sig}` } })).status).toBe(401);
     expect((await call("/api/keys", { headers: { cookie: `__Host-pa_session=${payload}.AAAA` } })).status).toBe(401);
+    // Correctly signed but without a valid id (e.g. a pre-CR-3 login-only cookie): signed out.
+    for (const claims of [{ login: "Octo-Cat" }, { login: "Octo-Cat", id: "1" }, { login: "Octo-Cat", id: 0 }]) {
+      const p = bytesToBase64Url(new TextEncoder().encode(JSON.stringify({ ...claims, exp: Date.now() + 1e6 })));
+      const signed = `__Host-pa_session=${p}.${await hmacSign(testEnv.SESSION_SECRET, p)}`;
+      expect((await call("/api/keys", { headers: { cookie: signed } })).status).toBe(401);
+    }
     const other = { ...testEnv, SESSION_SECRET: hex(32) } as Env;
     expect((await call("/api/keys", { headers: { cookie } }, other)).status).toBe(401);
     expect((await call("/api/keys", json({ provider: "anthropic", key: USER_KEY }, ""))).status).toBe(401);
@@ -173,12 +195,12 @@ describe("/api/keys", () => {
     expect(JSON.parse(text)).toEqual({ provider: "anthropic", last4: USER_KEY.slice(-4), createdAt: expect.any(String) });
 
     const row = (await env.DB.prepare("SELECT * FROM contributor_keys").first<Record<string, unknown>>())!;
-    expect(row).toMatchObject({ github_login: "Octo-Cat", provider: "anthropic", last4: USER_KEY.slice(-4), model: null });
+    expect(row).toMatchObject({ github_id: 1, github_login: "Octo-Cat", provider: "anthropic", last4: USER_KEY.slice(-4), model: null });
     const ciphertext = new Uint8Array(row.ciphertext as ArrayBuffer);
     const iv = new Uint8Array(row.iv as ArrayBuffer);
     expect(iv.byteLength).toBe(12);
     expect(new TextDecoder().decode(ciphertext)).not.toContain(USER_KEY);
-    expect(await decryptSecret(KEK, ciphertext, iv, "octo-cat:anthropic")).toBe(USER_KEY);
+    expect(await decryptSecret(KEK, ciphertext, iv, "1:anthropic")).toBe(USER_KEY);
 
     const list = await call("/api/keys", { headers: { cookie } });
     const listText = await list.text();
@@ -186,8 +208,39 @@ describe("/api/keys", () => {
     expect(JSON.parse(listText)).toEqual({ keys: [{ provider: "anthropic", last4: USER_KEY.slice(-4), createdAt: expect.any(String) }] });
 
     // Another contributor sees only their own keys.
-    const other = await signIn("someone-else");
+    const other = await signIn("someone-else", 2);
     expect(await (await call("/api/keys", { headers: { cookie: other } })).json()).toEqual({ keys: [] });
+  });
+
+  it("keys follow the GitHub id across a rename, not the login (CR-3)", async () => {
+    const cookie = await signIn("Octo-Cat", 1);
+    expect((await call("/api/keys", json({ provider: "anthropic", key: USER_KEY }, cookie))).status).toBe(201);
+
+    // The owner renames their account: same id, new login. Signing in refreshes the display login.
+    const renamed = await signIn("octo-renamed", 1);
+    expect((await (await call("/api/keys", { headers: { cookie: renamed } })).json()) as unknown).toMatchObject({ keys: [{ provider: "anthropic" }] });
+    expect(await env.DB.prepare("SELECT github_login FROM contributor_keys WHERE github_id = 1").first("github_login")).toBe("octo-renamed");
+
+    // Someone else registers the freed login: different id, sees and deletes nothing.
+    const squatter = await signIn("Octo-Cat", 2);
+    expect(await (await call("/api/keys", { headers: { cookie: squatter } })).json()).toEqual({ keys: [] });
+    expect((await call("/api/keys/anthropic", { method: "DELETE", headers: { cookie: squatter, origin: APP } })).status).toBe(404);
+    expect(await env.DB.prepare("SELECT count(*) AS n FROM contributor_keys").first("n")).toBe(1);
+  });
+
+  it("a ciphertext stored under one id does not decrypt under another id (AAD)", async () => {
+    const cookie = await signIn("Octo-Cat", 1);
+    expect((await call("/api/keys", json({ provider: "anthropic", key: USER_KEY }, cookie))).status).toBe(201);
+    expect(await contributorCredential(testEnv, 1)).toMatchObject({ provider: "anthropic", apiKey: USER_KEY });
+    // Copy the encrypted row to account 2 (e.g. a tampered DB): it must not decrypt there.
+    await env.DB.prepare(
+      `INSERT INTO contributor_keys (github_id, github_login, provider, ciphertext, iv, model, last4, created_at)
+       SELECT 2, 'mallory', provider, ciphertext, iv, model, last4, created_at FROM contributor_keys WHERE github_id = 1`,
+    ).run();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await contributorCredential(testEnv, 2)).toBeNull();
+    expect(logged).toHaveBeenCalledOnce();
+    expect(JSON.stringify(logged.mock.calls)).not.toContain(USER_KEY);
   });
 
   it("validates the key with one provider call before saving", async () => {
@@ -277,7 +330,7 @@ function b64(s: string): string {
   return btoa(String.fromCharCode(...new TextEncoder().encode(s)));
 }
 
-async function ingest(onBehalfOf: string): Promise<TestJob> {
+async function ingest(onBehalfOf: string, onBehalfOfId?: number): Promise<TestJob> {
   const res = await exports.default.fetch("http://x/admin/ingest", {
     method: "POST",
     headers: { "content-type": "application/json", authorization: "Bearer test-token" },
@@ -285,6 +338,7 @@ async function ingest(onBehalfOf: string): Promise<TestJob> {
       id: SKILL_ID,
       files: [{ path: "SKILL.md", contentBase64: b64(SKILL_MD) }],
       provenance: { onBehalfOf, sources: [] },
+      ...(onBehalfOfId === undefined ? {} : { onBehalfOfId }),
     }),
   });
   expect(res.status).toBe(200);
@@ -323,20 +377,21 @@ describe("measured tests on a contributor key", () => {
   beforeEach(async () => {
     fakeAiAndVectorize();
     vi.spyOn(env.VECTORIZE, "getByIds").mockResolvedValue([] as never);
+    await resetKeys();
     await env.DB.batch(
-      ["contributor_keys", "test_runs", "skill_files", "skill_versions", "skills"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)),
+      ["test_runs", "skill_files", "skill_versions", "skills"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)),
     );
   });
 
-  async function saveKey(login: string, provider: string, model?: string) {
-    const cookie = await signIn(login);
+  async function saveKey(login: string, provider: string, model?: string, id = 1) {
+    const cookie = await signIn(login, id);
     expect((await call("/api/keys", json({ provider, key: USER_KEY, ...(model ? { model } : {}) }, cookie))).status).toBe(201);
     return cookie;
   }
 
-  it("uses the on_behalf_of contributor's key with key_mode='byok', outside the monthly cap", async () => {
+  it("uses the key of the on_behalf_of_id account with key_mode='byok', outside the monthly cap", async () => {
     await saveKey("Octo-Cat", "anthropic");
-    const job = await ingest("octo-cat"); // logins are case-insensitive
+    const job = await ingest("octo-renamed", 1); // looked up by id: the login on the skill does not matter
     expect(JSON.stringify(job)).not.toContain(USER_KEY); // the queue never carries the key
     const calls = fakeLlm();
     const noBudget = { ...testEnv, TEST_MONTHLY_CAP_USD: "0" } as unknown as Env;
@@ -354,7 +409,7 @@ describe("measured tests on a contributor key", () => {
 
   it("runs on the contributor's provider and model (OpenAI)", async () => {
     await saveKey("octo-cat", "openai", "gpt-5-mini");
-    const job = await ingest("octo-cat");
+    const job = await ingest("octo-cat", 1);
     const calls = fakeLlm();
     await handleTestJob(testEnv, msgFor(job));
     expect(new Set(calls.map((c) => c.url))).toEqual(new Set(["https://api.openai.com/v1/chat/completions"]));
@@ -365,7 +420,7 @@ describe("measured tests on a contributor key", () => {
   });
 
   it("a retried run keeps the key mode it started with, so project spend stays under the cap", async () => {
-    const job = await ingest("octo-cat");
+    const job = await ingest("octo-cat", 1);
     // First attempt on the project key spent money, then failed with a retryable error.
     await env.DB.prepare("UPDATE test_runs SET key_mode = 'project', cost_usd = 0.01, status = 'queued' WHERE id = ?").bind(job.runId).run();
     await saveKey("octo-cat", "anthropic"); // key added before the retry
@@ -375,10 +430,20 @@ describe("measured tests on a contributor key", () => {
     expect(await runRow(job.runId)).toMatchObject({ status: "done", key_mode: "project" });
   });
 
+  it("a skill without an account id runs on the project key, even if its login has a key", async () => {
+    await saveKey("octo-cat", "anthropic");
+    await saveKey("octo-cat", "anthropic", undefined, 2); // the login's new holder: must not pay for, or be paid by, old skills
+    const job = await ingest("octo-cat"); // ingested without an id (pre-CR-3)
+    const calls = fakeLlm();
+    await handleTestJob(testEnv, msgFor(job));
+    for (const c of calls) expect(c.headers.get("x-api-key")).toBe("sk-test-not-a-real-key");
+    expect(await runRow(job.runId)).toMatchObject({ status: "done", key_mode: "project" });
+  });
+
   it("after the key is deleted, runs fall back to the project key within the cap", async () => {
     const cookie = await saveKey("octo-cat", "anthropic");
     expect((await call("/api/keys/anthropic", { method: "DELETE", headers: { cookie, origin: APP } })).status).toBe(204);
-    const job = await ingest("octo-cat");
+    const job = await ingest("octo-cat", 1);
     const calls = fakeLlm();
     await handleTestJob(testEnv, msgFor(job));
     for (const c of calls) expect(c.headers.get("x-api-key")).toBe("sk-test-not-a-real-key");

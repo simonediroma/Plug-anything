@@ -28,13 +28,13 @@
 ## Current Session
 
 **Last session:** 2026-12-18
-**Branch:** `main` (all macros merged; M12 live)
-**Current PR:** none open
+**Branch:** `claude/plug-m8-github-id` (CR-3)
+**Current PR:** CR-3 — bind contributor keys to the GitHub numeric id (pending review, not merged)
 
 **Next session — start here:**
 Live on https://pluganything.com since 2026-12-18 (Deploy run 50292044290, `ingest_all`): `/health` ok, `/mcp` initialize ok, 3 skills ingested and searchable, `workers.dev` disabled (404). First measured tests ran in production: fry-an-egg verified 58/8, create-a-skill verified 83/33, kung-fu queued. Vectorize applies upserts asynchronously (~1 min before search sees new skills).
 All macros done. Verify workflow (Actions → Verify, manual) run 50310205375: M2 conformance 3/3 SEP-2640 scenarios (2 SHOULD warnings fixed afterwards: `skillSource().listResources` lists SKILL.md with the frontmatter name/description); M6 red team 19/20 flagged, 10/10 controls clean (missed `subtle/preapproved-deletes`). `main` requires `skills` + `PR scan` (verified).
-Open: CR-3 (`docs/change-requests.md`, PROPOSED) — bind M8 keys to the GitHub numeric id; integrate with /cdp:integrate, then implement on `claude/plug-m8-github-id` (prod has 0 contributor keys, so no re-encryption).
+CR-3 code done on `claude/plug-m8-github-id` (status APPLIED (code)): owner reviews and merges the PR; deploy applies migration 0005 (drops `contributor_keys`: check it still has 0 rows in prod before merging). Then run /cdp:integrate to write CR-3 back to the spec (PRD box still unticked). Existing sessions without an id are signed out once.
 
 M11 (#19): owner reviewed both embodied demo skills (`reviewedBy: simonediroma`). Next: M12 deploy on `pluganything.com`.
 
@@ -119,6 +119,7 @@ M6 decisions (to fold into "Decisions made" on merge):
 - UI-2: `/llms.txt` links hub endpoint, docs twins and catalog twins (≤200 skills, verified first); cached like pages
 - M12: production on `pluganything.com` (custom domain, `workers_dev = false`); `APP_URL` passed with `--var` at deploy, localhost kept in `[vars]` for dev/tests; GitHub secrets are the source for `INGEST_TOKEN`, `ANTHROPIC_API_KEY`, `GITHUB_CLIENT_*` (synced each deploy); `KEY_ENCRYPTION_KEY`/`SESSION_SECRET` live only on the Worker; ingest runs as a reusable workflow after deploy (`needs: deploy`), `ingest_all` on manual runs
 - `main` requires the `skills` check run (PR checks) and the `PR scan` status; PR checks runs on every PR (no path filter) so code-only PRs pass fast; admins not enforced
+- CR-3: contributor keys keyed by GitHub numeric id (PK `github_id, provider`, login display-only, refreshed at sign-in); AAD `id:provider`; session `{id, login, exp}`; `/admin/ingest` takes top-level `onBehalfOfId` from CI only (stored in `skills.on_behalf_of_id`, backfilled 1937788 for the owner); consumer uses BYOK only when the id is set, else the project key within the cap
 - Ticket prefix `PLUG`, branches `claude/plug-m<N>-<slug>`; memory committed; no git hooks
 
 ---

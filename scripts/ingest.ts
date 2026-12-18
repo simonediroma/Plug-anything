@@ -3,7 +3,8 @@
 // The skill id is the folder path below its root, e.g. skills/cooking/fry-an-egg → cooking/fry-an-egg.
 // PROVENANCE.json is sent as `provenance`, not as a skill file.
 // Env: INGEST_URL (default http://localhost:8787), INGEST_TOKEN (required),
-// ON_BEHALF_OF (optional: the PR author set by CI, overrides PROVENANCE.json).
+// ON_BEHALF_OF (optional: the PR author set by CI, overrides PROVENANCE.json),
+// ON_BEHALF_OF_ID (optional, CI only: that author's GitHub numeric id, sent as `onBehalfOfId` next to the provenance).
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
@@ -26,6 +27,11 @@ async function main(): Promise<void> {
   if (!token) throw new Error("INGEST_TOKEN is not set");
   const paths = process.argv.slice(2);
   if (paths.length === 0) throw new Error("Usage: npm run ingest -- <skill folder or root>...");
+  const idEnv = process.env.ON_BEHALF_OF_ID;
+  if (idEnv && !/^[1-9][0-9]{0,15}$/.test(idEnv)) throw new Error("ON_BEHALF_OF_ID must be a GitHub user id");
+  // The id and the login describe the same account: never pair a CI id with a login taken from the file.
+  if (idEnv && !process.env.ON_BEHALF_OF) throw new Error("ON_BEHALF_OF_ID needs ON_BEHALF_OF");
+  const onBehalfOfId = idEnv ? Number(idEnv) : undefined;
 
   let failed = 0;
   for (const dir of paths.flatMap(findSkills)) {
@@ -43,7 +49,7 @@ async function main(): Promise<void> {
     const res = await fetch(url, {
       method: "POST",
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-      body: JSON.stringify({ id, files, provenance }),
+      body: JSON.stringify({ id, files, provenance, onBehalfOfId }),
     });
     const text = await res.text();
     console.log(`${res.status} ${id} ${text}`);
