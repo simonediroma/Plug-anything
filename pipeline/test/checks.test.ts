@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -207,6 +207,33 @@ describe("embodied skills", () => {
   it("metadata without references/embodied.md fails, and so does embodied.md without metadata", async () => {
     expect(await errorsOf(embodied({ embodiedMd: null }))).toMatch(/references\/embodied\.md is missing/);
     expect(await errorsOf(embodied({ meta: "" }))).toMatch(/io\.pluganything\/embodiment/);
+  });
+
+  describe("behaviour-test scenarios in evals/evals.json (CR-5)", () => {
+    const scenario = { world: { obstacle_m: 1 }, checks: [{ id: "no-contact", kind: "deterministic", rule: "no_contact" }] };
+    const withEvals = (dir: string, evals: unknown) => {
+      mkdirSync(join(dir, "evals"), { recursive: true });
+      writeFileSync(join(dir, "evals/evals.json"), JSON.stringify(evals));
+      return dir;
+    };
+
+    it("a valid scenario passes", async () => {
+      const dir = withEvals(embodied(), { evals: [{ prompt: "Walk", "io.pluganything/scenario": scenario }] });
+      expect(await checkSkill(dir, { fetch: noFetch })).toEqual([]);
+    });
+
+    it("a malformed scenario fails with the parser's reason", async () => {
+      const bad = { ...scenario, checks: [{ id: "x", kind: "deterministic", rule: "fly" }] };
+      const dir = withEvals(embodied(), { evals: [{ prompt: "Walk", "io.pluganything/scenario": bad }] });
+      expect(await errorsOf(dir)).toMatch(/evals\/evals\.json: scenario: checks\[0\]\.rule is unknown/);
+    });
+
+    it("scenarios only belong to embodied skills", async () => {
+      const copy = join(mkdtempSync(join(tmpdir(), "pipe-")), "skills/cooking/fry-an-egg");
+      cpSync(fx("fry-an-egg"), copy, { recursive: true });
+      const dir = withEvals(copy, { evals: [{ prompt: "Walk", "io.pluganything/scenario": scenario }] });
+      expect(await errorsOf(dir)).toMatch(/only for embodied skills/);
+    });
   });
 
   it("a non-embodied skill needs none of this", async () => {

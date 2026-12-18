@@ -4,6 +4,7 @@ import { join, relative, resolve, sep } from "node:path";
 import { parseFrontmatter } from "../worker/src/catalog/frontmatter";
 import { parseProvenance } from "../worker/src/catalog/provenance";
 import { validateBundle } from "../worker/src/catalog/store";
+import { scenariosFromEvals } from "../worker/src/tests/behaviour/scenario";
 
 const CATALOG_ROOTS = ["skills", "meta-skill"];
 
@@ -88,6 +89,19 @@ function duplicateNames(dir: string, name: string): string[] {
   return owners.map((o) => `name "${name}" is already used by ${o}: skill names must be unique`);
 }
 
+// CR-5: behaviour-test scenarios in evals/evals.json, checked with the parser the test consumer uses.
+function scenarioErrors(files: { path: string; bytes: Uint8Array }[], embodied: boolean): string[] {
+  const evals = files.find((f) => f.path === "evals/evals.json");
+  if (!evals) return [];
+  try {
+    const scenarios = scenariosFromEvals(new TextDecoder().decode(evals.bytes));
+    if (scenarios.length > 0 && !embodied) return ["evals/evals.json: io.pluganything/scenario entries are only for embodied skills"];
+    return [];
+  } catch (err) {
+    return [`evals/evals.json: ${err instanceof Error ? err.message : String(err)}`];
+  }
+}
+
 // Returns readable reasons; empty means the skill passes.
 export async function checkSkill(dir: string, opts: CheckOptions = {}): Promise<string[]> {
   const errors: string[] = [];
@@ -103,6 +117,7 @@ export async function checkSkill(dir: string, opts: CheckOptions = {}): Promise<
     embodied = meta.embodied !== null || md !== undefined;
     if (embodied) errors.push(...embodiedErrors(meta.embodied?.embodiment ?? [], md && new TextDecoder().decode(md.bytes)));
     errors.push(...duplicateNames(dir, meta.name));
+    errors.push(...scenarioErrors(files, embodied));
   } catch (err) {
     errors.push(err instanceof Error ? err.message : String(err));
   }
