@@ -67,10 +67,13 @@ jobs:
           if [ ${#dirs[@]} -eq 0 ]; then echo "No skill folder changed"; exit 0; fi
           # on_behalf_of and its GitHub id (CR-3) come from CI, per skill: the author of the merged PR that last
           # touched that folder. No PR (direct push): the actor is shown, but no id is sent, so no BYOK key is billed.
+          # skills/imported/ (M13): skill-author.sh prints the login only, so imported skills never bill a BYOK key.
           for dir in "${dirs[@]}"; do
             read -r login id <<< "$(pipeline/skill-author.sh "$dir" "$SHA")" || true
             if [ -n "${login:-}" ] && [ -n "${id:-}" ]; then
               ON_BEHALF_OF=$login ON_BEHALF_OF_ID=$id npm run -s ingest -- "$dir"
+            elif [ -n "${login:-}" ]; then
+              ON_BEHALF_OF=$login npm run -s ingest -- "$dir"
             else
               ON_BEHALF_OF=$ACTOR npm run -s ingest -- "$dir"
             fi
