@@ -1,3 +1,5 @@
+import { routes as adminRoutes } from "./admin/routes";
+import { logRequest, mcpCalls } from "./admin/log";
 import { ingestHandler } from "./catalog/admin";
 import { routes as registryRoutes } from "./hub/registry/routes";
 import { mcpHandler } from "./hub/mcp";
@@ -16,11 +18,17 @@ const routes: Route[] = [
   ...registryRoutes,
   ...keyRoutes,
   ...siteRoutes,
+  ...adminRoutes,
 ];
 
 export default {
-  fetch(request, env) {
-    return handle(request, env, routes);
+  async fetch(request, env, ctx) {
+    const start = Date.now();
+    const mcp = request.method === "POST" && /^\/(mcp|s\/.+\/mcp)$/.test(new URL(request.url).pathname) ? await mcpCalls(request) : null;
+    const res = await handle(request, env, routes);
+    // Admin dashboard log (admin/log.ts): after the response, never in its way.
+    ctx.waitUntil(logRequest(env, request, res, Date.now() - start, mcp));
+    return res;
   },
   // Measured tests (M7): max_batch_size = 1, one job per invocation.
   async queue(batch, env) {

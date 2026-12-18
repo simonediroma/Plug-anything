@@ -28,10 +28,11 @@
 ## Current Session
 
 **Last session:** 2026-12-18
-**Branch:** `main` (all macros merged; M12 live)
-**Current PR:** none open
+**Branch:** `claude/blissful-bardeen-14l8hu` (owner-requested, outside the macros: favicon + admin dashboard)
+**Current PR:** none yet
 
 **Next session — start here:**
+Branch `claude/blissful-bardeen-14l8hu`: favicon (`site/assets/favicon.{svg,ico}`, `apple-touch-icon.png`) and the private admin dashboard `/admin/stats` (Basic auth, ported from claudeghostwriter.com; `worker/src/admin/`, request log in Analytics Engine `plug_anything_activity`). Owner to set the secrets in `docs/deploy-setup.md` → "Admin dashboard", enable Web Analytics and Search Console. Owner first asked for a public dashboard, then chose Basic auth; going public needs cached data, no raw user agents/error paths, rare queries hidden.
 Live on https://pluganything.com since 2026-12-18 (Deploy run 50292044290, `ingest_all`): `/health` ok, `/mcp` initialize ok, 3 skills ingested and searchable, `workers.dev` disabled (404). First measured tests ran in production: fry-an-egg verified 58/8, create-a-skill verified 83/33, kung-fu queued. Vectorize applies upserts asynchronously (~1 min before search sees new skills).
 Open: M2 conformance run; M6 LLM red-team (≥ 18/20); make `PR checks / skills` and `PR scan` required checks on `main`; M8 open question (bind keys to GitHub numeric id → change request).
 
