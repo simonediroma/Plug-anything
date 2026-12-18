@@ -28,10 +28,11 @@
 ## Current Session
 
 **Last session:** 2026-12-18
-**Branch:** `claude/plug-m8-github-id` (CR-3)
-**Current PR:** CR-3 — bind contributor keys to the GitHub numeric id (pending review, not merged)
+**Branch:** `main` (CR-3 merged in #30–#32; favicon + admin dashboard merged in #33)
+**Current PR:** none open
 
 **Next session — start here:**
+Branch `claude/blissful-bardeen-14l8hu`: favicon (`site/assets/favicon.{svg,ico}`, `apple-touch-icon.png`) and the private admin dashboard `/admin/stats` (Basic auth, ported from claudeghostwriter.com; `worker/src/admin/`, request log in Analytics Engine `plug_anything_activity`). Owner to set the secrets in `docs/deploy-setup.md` → "Admin dashboard", enable Web Analytics and Search Console. Owner first asked for a public dashboard, then chose Basic auth; going public needs cached data, no raw user agents/error paths, rare queries hidden.
 Live on https://pluganything.com since 2026-12-18 (Deploy run 50292044290, `ingest_all`): `/health` ok, `/mcp` initialize ok, 3 skills ingested and searchable, `workers.dev` disabled (404). First measured tests ran in production: fry-an-egg verified 58/8, create-a-skill verified 83/33, kung-fu queued. Vectorize applies upserts asynchronously (~1 min before search sees new skills).
 All macros done. Verify workflow (Actions → Verify, manual) run 50310205375: M2 conformance 3/3 SEP-2640 scenarios (2 SHOULD warnings fixed afterwards: `skillSource().listResources` lists SKILL.md with the frontmatter name/description); M6 red team 19/20 flagged, 10/10 controls clean (missed `subtle/preapproved-deletes`). `main` requires `skills` + `PR scan` (verified).
 CR-3 code done on `claude/plug-m8-github-id` (status APPLIED (code)): owner reviews and merges the PR; deploy applies migration 0005 (drops `contributor_keys`: check it still has 0 rows in prod before merging). Then run /cdp:integrate to write CR-3 back to the spec (PRD box still unticked). Existing sessions without an id are signed out once.

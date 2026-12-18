@@ -16,6 +16,15 @@ APP_URL = "http://localhost:8787"
 # Measured tests (M7): reference model and global monthly cap in USD.
 TEST_MODEL = "claude-haiku-5-5"
 TEST_MONTHLY_CAP_USD = "20"
+# Admin dashboard (worker/src/admin) at /admin/stats, behind HTTP Basic auth. Optional secrets (the dashboard says what
+# is missing; none blocks a deploy): ADMIN_PASSWORD, CF_ACCOUNT_ID, CF_ANALYTICS_TOKEN ("Account Analytics: Read" +
+# "Zone Analytics: Read"); Search Console: GSC_OAUTH_CLIENT_ID + GSC_OAUTH_CLIENT_SECRET (OAuth client "Web application",
+# redirect URI https://pluganything.com/admin/google/callback), then GSC_REFRESH_TOKEN from /admin/google/connect.
+# Web Analytics: site tag (dashboard queries) and token (page beacon); empty = Web tab and beacon off.
+CF_ZONE_ID = "b870ffd52e8336a5ab9cc97f0b6db11d"
+CF_WEB_ANALYTICS_SITE_TAG = ""
+CF_WEB_ANALYTICS_TOKEN = ""
+GSC_SITE = "sc-domain:pluganything.com"
 
 [[d1_databases]]
 binding = "DB"
@@ -37,6 +46,11 @@ index_name = "skills-index"
 
 [ai]
 binding = "AI"
+
+# Request log for the admin dashboard (worker/src/admin/log.ts): no IPs, no personal data.
+[[analytics_engine_datasets]]
+binding = "AGENT_LOG"
+dataset = "plug_anything_activity"
 
 # Static site assets (UI-1): served before the Worker when a file matches.
 [assets]
