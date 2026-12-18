@@ -1,6 +1,6 @@
 # Microduck — API notes for an MCP bridge
 
-Research note (2026-12-18), not a spec. Read from `pollen-robotics/microduck` `main`: README, `docs/design/architecture.md`, `docs/design/robotd-design.md`, `docs/design/autonomous.md`, `docs/robot/{cheatsheet,duckctl,simulation,nfc-tags}.md`. Parts of `cheatsheet.md` and `robotd-design.md` were only summarised: verify before building.
+Research note (2026-12-18), not a spec. **Owner decision (2026-12-18): we do not build the bridge; Plug-Anything stays knowledge only.** The bridge sections below describe what a third party (or Pollen) would need, for reference. Read from `pollen-robotics/microduck` `main`: README, `docs/design/architecture.md`, `docs/design/robotd-design.md`, `docs/design/autonomous.md`, `docs/robot/{cheatsheet,duckctl,simulation,nfc-tags}.md`. Parts of `cheatsheet.md` and `robotd-design.md` were only summarised: verify before building.
 
 ## Why a bridge
 
