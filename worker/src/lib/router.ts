@@ -21,8 +21,15 @@ function match(pattern: string, pathname: string): Params | null {
   }
 }
 
-// The only place that turns failures into HTTP error bodies.
+// HEAD (uptime checks, crawlers) runs the GET route and drops the body: same status and headers (RFC 9110 §9.3.2).
 export async function handle(request: Request, env: Env, routes: Route[]): Promise<Response> {
+  if (request.method !== "HEAD") return dispatch(request, env, routes);
+  const res = await dispatch(new Request(request, { method: "GET" }), env, routes);
+  return new Response(null, { status: res.status, statusText: res.statusText, headers: res.headers });
+}
+
+// The only place that turns failures into HTTP error bodies.
+async function dispatch(request: Request, env: Env, routes: Route[]): Promise<Response> {
   const { pathname } = new URL(request.url);
   try {
     for (const route of routes) {

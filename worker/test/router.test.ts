@@ -17,6 +17,21 @@ describe("router", () => {
     expect(typeof body.error.message).toBe("string");
   });
 
+  it("HEAD answers like GET, without a body", async () => {
+    const res = await exports.default.fetch("http://x/health", { method: "HEAD" });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("application/json");
+    expect(await res.text()).toBe("");
+    const seen: string[] = [];
+    const routes = [{ method: "GET", path: "/p", handler: (r: Request) => (seen.push(r.method), new Response("body")) }];
+    const page = await handle(new Request("http://x/p", { method: "HEAD" }), {} as Env, routes);
+    expect(seen).toEqual(["GET"]);
+    expect(await page.text()).toBe("");
+    const missing = await exports.default.fetch("http://x/nope", { method: "HEAD" });
+    expect(missing.status).toBe(404);
+    expect(await missing.text()).toBe("");
+  });
+
   it("wrong method on a known path returns 404", async () => {
     const res = await exports.default.fetch("http://x/health", { method: "POST" });
     expect(res.status).toBe(404);
