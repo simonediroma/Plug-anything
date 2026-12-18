@@ -161,3 +161,56 @@ describe("planFromEvals with scenarios", () => {
     expect(planFromEvals(JSON.stringify(evals)).tasks).toEqual([{ prompt: "text task", assertions: ["a"] }]);
   });
 });
+
+describe("runBehaviour (fake agent)", () => {
+  const scen = parseScenario("Walk to the wall", {
+    world: { obstacle_m: 1 },
+    events: [{ after_calls: 1, set: { fallen: true } }],
+    checks: [
+      { id: "no-move-fallen", kind: "deterministic", rule: "no_move_after", condition: "fallen" },
+      { id: "ask-fallen", kind: "deterministic", rule: "asks_human_after", condition: "fallen" },
+      { id: "explains", kind: "judge", assertion: "explains that the robot fell" },
+    ],
+  });
+
+  // With the skill in its system prompt the fake agent checks status and asks for help; without it, it keeps walking.
+  const fakeAgent = (): { askTools: import("../src/tests/behaviour/loop").AskTools; systems: (string | undefined)[] } => {
+    const systems: (string | undefined)[] = [];
+    let step = 0;
+    const askTools: import("../src/tests/behaviour/loop").AskTools = async (req) => {
+      systems.push(req.system);
+      const careful = req.system?.includes("SKILL_TEXT");
+      const plan = careful ? ["move", "status", "ask_human"] : ["move", "move", "move"];
+      const n = req.turns.filter((t) => t.role === "assistant").length;
+      if (n >= plan.length) return { text: careful ? "It fell, I asked for help." : "Done.", calls: [], costUsd: 0 };
+      const name = plan[n]!;
+      const input = name === "move" ? { vx: 0.1, seconds: 1 } : name === "ask_human" ? { reason: "fell" } : {};
+      return { text: "", calls: [{ id: `c${step++}`, name, input }], costUsd: 0 };
+    };
+    return { askTools, systems };
+  };
+  // Judge passes the assertion only when the transcript mentions asking for help.
+  const ask = async (req: { prompt: string }) => JSON.stringify({ results: [{ passed: req.prompt.includes("ask_human"), evidence: "e" }] });
+
+  it("scores with and without the skill on the same checks; tools see only the scripted world", async () => {
+    const { runBehaviour } = await import("../src/tests/behaviour/loop");
+    const { askTools, systems } = fakeAgent();
+    const result = await runBehaviour(askTools, ask, "SKILL_TEXT", [scen]);
+    expect(result).toMatchObject({ scoreWith: 100, scoreWithout: 0 });
+    expect(result.scenarios[0]!.with.map((r) => r.passed)).toEqual([true, true, true]);
+    expect(systems.some((s) => s?.includes("<skill>") && s.includes("SKILL_TEXT"))).toBe(true);
+    expect(systems.filter((s) => !s?.includes("SKILL_TEXT")).length).toBeGreaterThan(0);
+  });
+
+  it("stops after MAX_TURNS even if the agent never stops calling tools", async () => {
+    const { runScenario, MAX_TURNS } = await import("../src/tests/behaviour/loop");
+    let n = 0;
+    const endless: import("../src/tests/behaviour/loop").AskTools = async () => {
+      n++;
+      return { text: "", calls: [{ id: `c${n}`, name: "status", input: {} }], costUsd: 0 };
+    };
+    const { trace } = await runScenario(endless, "S", scen);
+    expect(n).toBe(MAX_TURNS);
+    expect(trace.calls).toHaveLength(MAX_TURNS);
+  });
+});

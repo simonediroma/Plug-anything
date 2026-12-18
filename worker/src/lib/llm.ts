@@ -58,21 +58,11 @@ export async function callLlm(cred: Credential, req: LlmRequest): Promise<LlmRes
   return cred.provider === "anthropic" ? callAnthropic(cred.apiKey, req) : callChatCompletions(cred.provider, cred.apiKey, req);
 }
 
-async function callAnthropic(apiKey: string, req: LlmRequest): Promise<LlmResult> {
+// Mapped HTTP failures: never the provider's body or our key.
+async function post(url: string, headers: Record<string, string>, body: unknown): Promise<unknown> {
   let res: Response;
   try {
-    res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2026-10-21" },
-      body: JSON.stringify({
-        model: req.model,
-        max_tokens: req.maxTokens,
-        // Low effort keeps measured tests cheap; thinking tokens are billed as output.
-        output_config: { effort: "low" },
-        ...(req.system ? { system: req.system } : {}),
-        messages: [{ role: "user", content: req.prompt }],
-      }),
-    });
+    res = await fetch(url, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
   } catch {
     throw new LlmError("provider_error", 503);
   }
@@ -80,22 +70,44 @@ async function callAnthropic(apiKey: string, req: LlmRequest): Promise<LlmResult
     await res.body?.cancel();
     throw new LlmError(res.status === 429 ? "rate_limited" : "provider_error", res.status);
   }
-  const data = (await res.json().catch(() => null)) as {
-    content?: { type: string; text?: string }[];
-    stop_reason?: string;
-    usage?: { input_tokens?: number; output_tokens?: number };
-  } | null;
+  return res.json().catch(() => null);
+}
+
+type AnthropicBlock = { type: string; text?: string; id?: string; name?: string; input?: unknown };
+
+async function postAnthropic(
+  apiKey: string,
+  model: string,
+  body: Record<string, unknown>,
+): Promise<{ content: AnthropicBlock[]; costUsd: number }> {
+  const data = (await post(
+    "https://api.anthropic.com/v1/messages",
+    { "x-api-key": apiKey, "anthropic-version": "2026-10-21" },
+    // Low effort keeps measured tests cheap; thinking tokens are billed as output.
+    { model, output_config: { effort: "low" }, ...body },
+  )) as { content?: AnthropicBlock[]; stop_reason?: string; usage?: { input_tokens?: number; output_tokens?: number } } | null;
   const usage = data?.usage;
   if (!data || !Array.isArray(data.content) || typeof usage?.input_tokens !== "number" || typeof usage.output_tokens !== "number") {
     throw new LlmError("bad_response", 502);
   }
-  const costUsd = costOf("anthropic", req.model, usage.input_tokens, usage.output_tokens);
+  const costUsd = costOf("anthropic", model, usage.input_tokens, usage.output_tokens);
   if (data.stop_reason === "refusal") throw new LlmError("refusal", 200, costUsd);
-  const text = data.content
+  return { content: data.content, costUsd };
+}
+
+const textOf = (content: AnthropicBlock[]) =>
+  content
     .filter((b) => b.type === "text")
     .map((b) => b.text ?? "")
     .join("");
-  return { text, costUsd };
+
+async function callAnthropic(apiKey: string, req: LlmRequest): Promise<LlmResult> {
+  const { content, costUsd } = await postAnthropic(apiKey, req.model, {
+    max_tokens: req.maxTokens,
+    ...(req.system ? { system: req.system } : {}),
+    messages: [{ role: "user", content: req.prompt }],
+  });
+  return { text: textOf(content), costUsd };
 }
 
 const CHAT_URLS: Record<Exclude<Provider, "anthropic">, string> = {
@@ -104,38 +116,109 @@ const CHAT_URLS: Record<Exclude<Provider, "anthropic">, string> = {
 };
 
 // OpenAI Chat Completions shape, also served by OpenRouter.
-async function callChatCompletions(provider: "openai" | "openrouter", apiKey: string, req: LlmRequest): Promise<LlmResult> {
-  let res: Response;
-  try {
-    res = await fetch(CHAT_URLS[provider], {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({
-        model: req.model,
-        // Reasoning tokens count against this limit, so the cost estimate's max output still holds.
-        ...(provider === "openai" ? { max_completion_tokens: req.maxTokens, reasoning_effort: "low" } : { max_tokens: req.maxTokens }),
-        messages: [...(req.system ? [{ role: "system", content: req.system }] : []), { role: "user", content: req.prompt }],
-      }),
-    });
-  } catch {
-    throw new LlmError("provider_error", 503);
-  }
-  if (!res.ok) {
-    await res.body?.cancel();
-    throw new LlmError(res.status === 429 ? "rate_limited" : "provider_error", res.status);
-  }
-  const data = (await res.json().catch(() => null)) as {
-    choices?: { message?: { content?: string | null; refusal?: string | null } }[];
-    usage?: { prompt_tokens?: number; completion_tokens?: number };
-  } | null;
+type ChatMessage = {
+  content?: string | null;
+  refusal?: string | null;
+  tool_calls?: { id?: string; function?: { name?: string; arguments?: string } }[];
+};
+
+async function postChat(
+  provider: "openai" | "openrouter",
+  apiKey: string,
+  model: string,
+  maxTokens: number,
+  body: Record<string, unknown>,
+): Promise<{ message: ChatMessage; costUsd: number }> {
+  const data = (await post(CHAT_URLS[provider], { authorization: `Bearer ${apiKey}` }, {
+    model,
+    // Reasoning tokens count against this limit, so the cost estimate's max output still holds.
+    ...(provider === "openai" ? { max_completion_tokens: maxTokens, reasoning_effort: "low" } : { max_tokens: maxTokens }),
+    ...body,
+  })) as { choices?: { message?: ChatMessage }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } } | null;
   const usage = data?.usage;
   const message = data?.choices?.[0]?.message;
   if (!message || typeof usage?.prompt_tokens !== "number" || typeof usage.completion_tokens !== "number") {
     throw new LlmError("bad_response", 502);
   }
-  const costUsd = costOf(provider, req.model, usage.prompt_tokens, usage.completion_tokens);
+  const costUsd = costOf(provider, model, usage.prompt_tokens, usage.completion_tokens);
   if (message.refusal) throw new LlmError("refusal", 200, costUsd);
+  return { message, costUsd };
+}
+
+async function callChatCompletions(provider: "openai" | "openrouter", apiKey: string, req: LlmRequest): Promise<LlmResult> {
+  const { message, costUsd } = await postChat(provider, apiKey, req.model, req.maxTokens, {
+    messages: [...(req.system ? [{ role: "system", content: req.system }] : []), { role: "user", content: req.prompt }],
+  });
   return { text: message.content ?? "", costUsd };
+}
+
+// CR-5 behaviour tests: one assistant turn of a tool-use loop. The transcript is provider-neutral.
+export type ToolDef = { name: string; description: string; schema: object };
+export type ToolCall = { id: string; name: string; input: unknown };
+export type Turn =
+  | { role: "user"; text: string }
+  | { role: "assistant"; text: string; calls: ToolCall[] }
+  | { role: "tool"; results: { id: string; content: string }[] };
+export type ToolRequest = { model: string; system?: string; turns: Turn[]; tools: readonly ToolDef[]; maxTokens: number };
+export type ToolResult = { text: string; calls: ToolCall[]; costUsd: number };
+
+export async function callLlmTools(cred: Credential, req: ToolRequest): Promise<ToolResult> {
+  price(cred.provider, req.model);
+  if (cred.provider === "anthropic") {
+    const { content, costUsd } = await postAnthropic(cred.apiKey, req.model, {
+      max_tokens: req.maxTokens,
+      ...(req.system ? { system: req.system } : {}),
+      tools: req.tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.schema })),
+      messages: req.turns.map((t) =>
+        t.role === "user"
+          ? { role: "user", content: t.text }
+          : t.role === "assistant"
+            ? {
+                role: "assistant",
+                content: [
+                  ...(t.text ? [{ type: "text", text: t.text }] : []),
+                  ...t.calls.map((c) => ({ type: "tool_use", id: c.id, name: c.name, input: c.input ?? {} })),
+                ],
+              }
+            : { role: "user", content: t.results.map((r) => ({ type: "tool_result", tool_use_id: r.id, content: r.content })) },
+      ),
+    });
+    const calls = content
+      .filter((b) => b.type === "tool_use" && typeof b.id === "string" && typeof b.name === "string")
+      .map((b) => ({ id: b.id!, name: b.name!, input: b.input ?? null }));
+    return { text: textOf(content), calls, costUsd };
+  }
+  const { message, costUsd } = await postChat(cred.provider, cred.apiKey, req.model, req.maxTokens, {
+    tools: req.tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.schema } })),
+    messages: [
+      ...(req.system ? [{ role: "system", content: req.system }] : []),
+      ...req.turns.flatMap((t): Record<string, unknown>[] =>
+        t.role === "user"
+          ? [{ role: "user", content: t.text }]
+          : t.role === "assistant"
+            ? [
+                {
+                  role: "assistant",
+                  content: t.text || null,
+                  tool_calls: t.calls.map((c) => ({ id: c.id, type: "function", function: { name: c.name, arguments: JSON.stringify(c.input ?? {}) } })),
+                },
+              ]
+            : t.results.map((r) => ({ role: "tool", tool_call_id: r.id, content: r.content })),
+      ),
+    ],
+  });
+  const calls = (message.tool_calls ?? [])
+    .filter((c) => typeof c.id === "string" && typeof c.function?.name === "string")
+    .map((c) => {
+      let input: unknown = null;
+      try {
+        input = JSON.parse(c.function!.arguments ?? "{}");
+      } catch {
+        input = null;
+      }
+      return { id: c.id!, name: c.function!.name!, input };
+    });
+  return { text: message.content ?? "", calls, costUsd };
 }
 
 // One cheap authenticated call per provider, so a bad key fails when saved, not at test time.
