@@ -130,6 +130,22 @@ describe("measured tests", () => {
     expect(judge.body.messages[0]!.content).toMatch(/<output>[\s\S]*OUTPUT_[\s\S]*<\/output>/);
   });
 
+  it("CR-5: linked references/ reach the run with the skill and are recorded on the run", async () => {
+    const md = SKILL_MD + "\nSee [physics](references/physics.md) and [gone](references/gone.md).\n";
+    await ingest({ "SKILL.md": md, "references/physics.md": "PHYSICS_MARKER", "references/unlinked.md": "UNLINKED_MARKER" });
+    const job = await queuedJob();
+    const { calls } = fakeLlm();
+    await handleTestJob(env, message(job));
+    const withRun = calls.find((c) => c.kind === "run" && c.body.system)!;
+    expect(withRun.body.system).toMatch(/<skill>[\s\S]*SKILL_MARKER[\s\S]*path: references\/physics.md[\s\S]*PHYSICS_MARKER[\s\S]*<\/skill>/);
+    expect(withRun.body.system).not.toContain("UNLINKED_MARKER");
+    expect(calls.filter((c) => c.kind === "run" && !c.body.system).every((c) => !JSON.stringify(c.body).includes("PHYSICS_MARKER"))).toBe(true);
+    expect(JSON.parse(String((await run(job.runId))!.context_files))).toEqual({
+      included: ["references/physics.md"],
+      omitted: [{ path: "references/gone.md", reason: "missing" }],
+    });
+  });
+
   it("with evals/evals.json: uses its tasks, no plan generation", async () => {
     const evals = { skill_name: "fry-an-egg", evals: [{ id: 1, prompt: "Fry one egg", expectations: ["uses butter", "flips it"] }] };
     await ingest({ "SKILL.md": SKILL_MD, "evals/evals.json": JSON.stringify(evals) });

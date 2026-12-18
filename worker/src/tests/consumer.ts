@@ -3,6 +3,7 @@ import { contributorCredential } from "../keys/store";
 import { callLlm, LlmError, type Credential } from "../lib/llm";
 import { deferDelaySeconds, estimateCost, monthlyCap, spentThisMonth } from "./budget";
 import { generatePlan, planFromEvals, TASKS, type Ask } from "./plan";
+import { buildSkillContext, type FileReaders, type SkillContext } from "./context";
 import { runTest } from "./run";
 
 // keyMode is the mode requested at enqueue; the consumer picks the key at run time (a contributor key may be added or
@@ -23,19 +24,29 @@ function insertRun(env: Env, job: TestJob) {
 
 // Enqueue before recording: if the send fails no row exists, so the next ingest of this version enqueues again.
 export async function enqueueTestIfNew(env: Env, skillId: string, versionDigest: string): Promise<void> {
-  const known = await env.DB.prepare("SELECT 1 FROM test_runs WHERE version_digest = ? LIMIT 1").bind(versionDigest).first();
+  const known = await env.DB.prepare("SELECT 1 FROM test_runs WHERE version_digest = ? AND kind = 'text' LIMIT 1").bind(versionDigest).first();
   if (known) return;
   const job: TestJob = { runId: crypto.randomUUID(), skillId, versionDigest, keyMode: "project" };
   await env.TEST_JOBS.send(job);
   await insertRun(env, job);
 }
 
+// Every file of the stored version, read from R2 by its manifest digest only.
+async function versionReaders(env: Env, digest: string): Promise<FileReaders> {
+  const readers: FileReaders = new Map();
+  for (const file of await getVersionFiles(env, digest)) {
+    readers.set(file.path, async () => {
+      const obj = await env.SKILL_FILES.get(`files/${file.sha256}`);
+      if (!obj) throw new Error(`missing R2 object for ${file.path}`);
+      return obj.text();
+    });
+  }
+  return readers;
+}
+
 async function readFile(env: Env, digest: string, path: string): Promise<string | null> {
-  const file = (await getVersionFiles(env, digest)).find((f) => f.path === path);
-  if (!file) return null;
-  const obj = await env.SKILL_FILES.get(`files/${file.sha256}`);
-  if (!obj) throw new Error(`missing R2 object for ${path}`);
-  return obj.text();
+  const read = (await versionReaders(env, digest)).get(path);
+  return read ? read() : null;
 }
 
 function setStatus(env: Env, runId: string, status: string) {
@@ -61,7 +72,9 @@ export async function handleTestJob(env: Env, msg: JobMessage): Promise<void> {
   if (run?.status === "done" || run?.status === "failed") return msg.ack(); // redelivery
 
   const skill = await getSkill(env, job.skillId);
-  const skillMd = skill?.current_version === job.versionDigest ? await readFile(env, job.versionDigest, "SKILL.md") : null;
+  const readers = skill?.current_version === job.versionDigest ? await versionReaders(env, job.versionDigest) : null;
+  const skillMd = readers?.has("SKILL.md") ? await readers.get("SKILL.md")!() : null;
+  const context: SkillContext | null = skillMd !== null ? await buildSkillContext(skillMd, readers!) : null;
   // BYOK (M8): the key of the contributor the skill was submitted on behalf of; their runs are outside our monthly cap.
   // Looked up by GitHub id (CR-3): a skill without one (ingested before CR-3) runs on the project key, within the cap.
   // A retry that already spent on the project key stays on it: switching modes would move that spend out of the cap.
@@ -72,18 +85,19 @@ export async function handleTestJob(env: Env, msg: JobMessage): Promise<void> {
   const model = byok?.model ?? env.TEST_MODEL;
   const now = new Date();
   // Superseded version, or a test that could never fit under the cap.
-  if (skillMd === null || (!byok && estimateCost(model, skillMd.length, TASKS) > monthlyCap(env))) {
+  if (context === null || (!byok && estimateCost(model, context.text.length, TASKS) > monthlyCap(env))) {
     await env.DB.prepare("UPDATE test_runs SET status = 'failed', finished_at = ? WHERE id = ?").bind(now.toISOString(), job.runId).run();
     return msg.ack();
   }
-  if (!byok && (await spentThisMonth(env, now)) + estimateCost(model, skillMd.length, TASKS) > monthlyCap(env)) {
+  if (!byok && (await spentThisMonth(env, now)) + estimateCost(model, context.text.length, TASKS) > monthlyCap(env)) {
     await setStatus(env, job.runId, "deferred_cap");
     await env.TEST_JOBS.send(job, { delaySeconds: deferDelaySeconds(now) });
     return msg.ack();
   }
 
-  await env.DB.prepare("UPDATE test_runs SET status = 'running', key_mode = ?, model = ? WHERE id = ?")
-    .bind(byok ? "byok" : "project", model, job.runId)
+  const contextFiles = JSON.stringify({ included: context.included, omitted: context.omitted });
+  await env.DB.prepare("UPDATE test_runs SET status = 'running', key_mode = ?, model = ?, context_files = ? WHERE id = ?")
+    .bind(byok ? "byok" : "project", model, contextFiles, job.runId)
     .run();
   let spent = 0;
   const ask: Ask = async (req) => {
@@ -99,9 +113,9 @@ export async function handleTestJob(env: Env, msg: JobMessage): Promise<void> {
 
   try {
     const evals = await readFile(env, job.versionDigest, "evals/evals.json");
-    const plan = evals !== null ? planFromEvals(evals) : await generatePlan(ask, skillMd);
+    const plan = evals !== null ? planFromEvals(evals) : await generatePlan(ask, skillMd!);
     await env.DB.prepare("UPDATE test_runs SET plan = ? WHERE id = ?").bind(JSON.stringify(plan), job.runId).run();
-    const { scoreWith, scoreWithout } = await runTest(ask, skillMd, plan);
+    const { scoreWith, scoreWithout } = await runTest(ask, context.text, plan);
     const done = new Date().toISOString();
     await env.DB.batch([
       env.DB.prepare(

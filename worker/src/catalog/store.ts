@@ -25,6 +25,11 @@ export type SkillRow = {
   score_without: number | null;
   score_model: string | null;
   score_tasks: number | null;
+  behaviour_with: number | null;
+  behaviour_without: number | null;
+  behaviour_model: string | null;
+  behaviour_scenarios: number | null;
+  behaviour_source: "evals" | "generated" | null;
   on_behalf_of: string;
   on_behalf_of_id: number | null;
   created_by_agent: string | null;
@@ -95,6 +100,7 @@ export async function ingestSkill(env: Env, bundle: Bundle, provenance: Provenan
        name = excluded.name, description = excluded.description, license = excluded.license,
        has_embodied = excluded.has_embodied, current_version = excluded.current_version, updated_at = excluded.updated_at,
        status = 'unverified', score_with = NULL, score_without = NULL, score_model = NULL, score_tasks = NULL,
+       behaviour_with = NULL, behaviour_without = NULL, behaviour_model = NULL, behaviour_scenarios = NULL, behaviour_source = NULL,
        on_behalf_of = excluded.on_behalf_of, created_by_agent = excluded.created_by_agent, origin_repo = excluded.origin_repo,
        origin_commit = excluded.origin_commit, source_urls = excluded.source_urls, on_behalf_of_id = excluded.on_behalf_of_id`,
   ).bind(
