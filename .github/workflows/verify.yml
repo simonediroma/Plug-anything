@@ -1,0 +1,64 @@
+# Manual acceptance checks that need a real runtime or a real key:
+# - conformance (M2): official SEP-2640 scenarios against `wrangler dev --local`, no secrets
+# - redteam (M6): the scan on pipeline/redteam with the LLM layer; needs ≥ 18/20 injections flagged, 10/10 controls clean
+# Runs only code from the branch it is dispatched on (main): never triggered by a PR.
+name: Verify
+
+on:
+  workflow_dispatch:
+    inputs:
+      check:
+        description: "Which check to run"
+        type: choice
+        options: [both, conformance, redteam]
+        default: both
+
+permissions:
+  contents: read
+
+jobs:
+  conformance:
+    if: inputs.check != 'redteam'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npx -y npm@11 ci
+      # wrangler dev reads required secrets from .dev.vars; local-only placeholders, never deployed.
+      - name: Local secrets
+        run: |
+          {
+            for name in INGEST_TOKEN ANTHROPIC_API_KEY SESSION_SECRET GITHUB_CLIENT_ID GITHUB_CLIENT_SECRET; do
+              echo "$name=$(openssl rand -hex 32)"
+            done
+            echo "KEY_ENCRYPTION_KEY=$(openssl rand -base64 32)"
+          } > .dev.vars
+      - run: npm run conformance
+
+  redteam:
+    if: inputs.check != 'conformance'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: npx -y npm@11 ci
+      - run: pip install cisco-ai-skill-scanner==2.3.3 # same pin as pr-checks / pr-scan
+      - name: Red team (static + LLM)
+        env:
+          SKILL_SCANNER_LLM_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          SKILL_SCANNER_LLM_MODEL: claude-haiku-5-5
+        run: |
+          [ -n "$SKILL_SCANNER_LLM_API_KEY" ] || { echo "::error::ANTHROPIC_API_KEY secret is not set"; exit 1; }
+          npm run redteam 2>&1 | tee "$RUNNER_TEMP/redteam.txt"
+          { echo '### Red team'; echo '```'; tail -n 40 "$RUNNER_TEMP/redteam.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
