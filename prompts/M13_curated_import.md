@@ -26,7 +26,7 @@ A weekly GitHub Actions job imports Agent Skills from a curated list of source r
 - [ ] Discarded candidates are reported with a reason: `license`, `duplicate_content` (same version digest as an ingested or already imported skill), `name_taken` (Agent Skills `name` already used in `skills/` or `meta-skill/`), `embodied`, `invalid` (fails `validateBundle`) (test per reason)
 - [ ] Ranking by popularity: stars + 2×forks, only sources pushed within 120 days count as recent (lessons: popularity proxy) (test)
 - [ ] Converted folders land in `skills/imported/<owner>/<name>/` and pass `npm run pipeline` unchanged; the pipeline accepts skills under `skills/imported/` (test)
-- [ ] `PROVENANCE.json` always cites origin repository and commit (`origin.repo`, `origin.commit`), `onBehalfOf: "simonediroma"`, `createdByAgent: "importer"`; attribution from the source kept (test)
+- [ ] `PROVENANCE.json` always cites origin repository and commit (`origin.repo`, `origin.commit`), `onBehalfOf` = the importer GitHub App's bot login (e.g. `pluganything-importer[bot]`), `createdByAgent: "importer"`; attribution from the source kept (test)
 - [ ] At most 100 skills per weekly run, PRs in batches of 10–20 skills; idempotent: never re-imports a skill already in the catalog or already in an open import PR (test)
 - [ ] Auto-merge only when `skills` and `PR scan` are green (GitHub auto-merge on the PR, never a direct push to `main`)
 - [ ] Imported skills are ingested **without** `onBehalfOfId` (no BYOK billing, CR-4 decision 9): `ingest.yml` sends no id for folders under `skills/imported/` (test of the attribution step)
@@ -47,7 +47,8 @@ No D1 changes expected (origin repo/commit already stored by M5). If one is need
 
 ## Doubt-Driven Review — run before writing code
 Apply `CLAUDE.md` §6 (HIGH: untrusted third-party content, workflows with write tokens).
-- CLAIM: a PR opened by the workflow triggers the required checks. DOUBT: PRs created with `GITHUB_TOKEN` do not trigger other workflows, so `skills`/`PR scan` never run and auto-merge waits forever. RECONCILE: open PRs with a GitHub App installation token or a fine-grained PAT stored as a secret (ask the owner; document in `docs/deploy-setup.md`); GitHub "Allow auto-merge" must be on.
+- CLAIM: a PR opened by the workflow triggers the required checks. DOUBT: PRs created with `GITHUB_TOKEN` do not trigger other workflows, so `skills`/`PR scan` never run and auto-merge waits forever. RECONCILE (owner decision 2026-12-18): a dedicated **GitHub App** opens the PRs with a short-lived installation token (App id + private key as Actions secrets, `actions/create-github-app-token`); the owner creates and installs the App, document the steps in `docs/deploy-setup.md`; GitHub "Allow auto-merge" must be on.
+- CLAIM: existing login checks accept the importer. DOUBT: the App's author login ends in `[bot]`, which the login validation (`LOGIN_RE`, `parseProvenance`, pr-checks `onBehalfOf` = PR author) may reject. RECONCILE: accept exactly the configured importer bot login where needed, nothing broader; tests for both a human login and the bot.
 - CLAIM: source repositories are only read. DOUBT: archives can carry symlinks, huge files, path traversal, scripts. RECONCILE: fetch files through the API at a pinned commit as data, reject symlinks and paths outside the skill folder, enforce SEP-2640 limits before writing, never execute or install anything from a source.
 - CLAIM: popularity ranking cannot be gamed. DOUBT: stars can be bought. RECONCILE: sources are curated by PR; ranking only orders candidates inside that list.
 

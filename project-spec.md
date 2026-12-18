@@ -1,10 +1,13 @@
 ---
-version: 2.4
+version: 2.5
 status: frozen
 created: 2026-12-14
 last_demolition_cycle: 2026-12-17
 demolition_cycles_count: 1
 version_history:
+  - version: 2.5
+    date: 2026-12-18
+    notes: "Reopened (text modified via /cdp:integrate): CR-4 curated import written back — §3 weekly import from a curated source list as PRs opened by a dedicated GitHub App, §9 import constraints (allowlist licenses, 100/week cap, skips reported, no BYOK), §10 initial catalog updated and upstream sync declared out of v1. Re-frozen 2026-12-18 (author asked to re-freeze; cycle 1 integrated, no ACT NOW open)."
   - version: 2.4
     date: 2026-12-18
     notes: "Reopened (text modified via /cdp:integrate): CR-3 written back to §9 (contributor keys belong to the immutable GitHub account id, never the login; tests use a contributor key only when CI attributes the skill to that id) and §10 Scan recall updated with the measured red team (20/20, 0 false positives). Re-frozen 2026-12-18 (author asked to apply and freeze; cycle 1 integrated, no ACT NOW open)."
@@ -149,7 +152,8 @@ Technical and sober. No unmeasured promises. Site, code and README in English. T
 - **Legal liability** if a robot causes damage following a skill: needs a legal opinion and a disclaimer. Owner: legal.
 - **Ownership of AI-written text:** in many jurisdictions purely AI-written text is not copyrightable, which affects the license an agent-written skill can carry. Owner: legal.
 - **Embodied testing:** the M4 method measures LLMs in chat, not robots; simulator verification (MuJoCo, Isaac Sim) is outside v1. Owner: later phase.
-- **Who writes the initial from-scratch skills and with which sources** (beyond the 2 demos). Owner: author.
+- **Initial catalog:** open-source skills come from the curated import (CR-4); which repositories enter the source list, and who writes from-scratch skills beyond the 2 demos and with which sources, is still the author's call. Owner: author.
+- **Upstream sync of imported skills (out of v1):** an imported skill is a snapshot of its origin commit; later upstream changes, fixes included, are not pulled in. A re-import is a new version that goes through the full pipeline again. Owner: author (after v1).
 - **Indexing third-party MCP servers** in the hub: not decided. Owner: author.
 - **State of the art of embodied skills:** to verify before claiming nobody offers them. Owner: research before launch.
 - **Divergence from standards:** the embodied `metadata` fields and the `io.pluganything/embodied` extension are our conventions; if Agent Skills or SEP-2640 introduce a different mechanism, embodied skills must be migrated. Owner: standards monitoring + upstream proposal once it works.
