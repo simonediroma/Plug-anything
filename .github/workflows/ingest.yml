@@ -45,7 +45,7 @@ jobs:
       - if: steps.gate.outputs.skip != 'true'
         run: npx -y npm@11 ci
 
-      # on_behalf_of comes from CI (the merged PR's author), not from the file.
+      # on_behalf_of and its GitHub id (CR-3) come from CI (the merged PR's author), not from the file.
       - name: PR author
         id: author
         if: steps.gate.outputs.skip != 'true'
@@ -54,9 +54,14 @@ jobs:
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
           ACTOR: ${{ github.actor }}
+          ACTOR_ID: ${{ github.actor_id }}
         run: |
-          login=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '.[0].user.login // empty')
-          echo "login=${login:-$ACTOR}" >> "$GITHUB_OUTPUT"
+          pr=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '.[0] | select(.) | "\(.user.login) \(.user.id)"')
+          read -r login id <<< "$pr"
+          # Login and id always come from the same account: the PR author, else the actor.
+          if [ -z "$login" ] || [ -z "$id" ]; then login=$ACTOR; id=$ACTOR_ID; fi
+          echo "login=$login" >> "$GITHUB_OUTPUT"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
 
       - name: Ingest changed skills
         if: steps.gate.outputs.skip != 'true'
@@ -64,6 +69,7 @@ jobs:
           INGEST_URL: ${{ secrets.APP_URL }}
           INGEST_TOKEN: ${{ secrets.INGEST_TOKEN }}
           ON_BEHALF_OF: ${{ steps.author.outputs.login }}
+          ON_BEHALF_OF_ID: ${{ steps.author.outputs.id }}
           BEFORE: ${{ github.event.before }}
           SHA: ${{ github.sha }}
           ALL: ${{ inputs.all }}
