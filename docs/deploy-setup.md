@@ -79,7 +79,7 @@ Set directly on the Worker (`npx wrangler secret put <NAME>` or Cloudflare → W
 
 ## Re-test after a test-method change (M14, CR-5)
 
-From M14 on, the measured test reads `SKILL.md` plus the linked `references/`, and embodied skills also get a behaviour score. Scores measured before M14 used only `SKILL.md`, so after the deploy re-test once, with the same bearer token as ingest. Start with the embodied skills, then check the spend before running the rest:
+From M14 on, the measured test reads `SKILL.md` plus the linked `references/`, and embodied skills also get a behaviour score. Scores measured before M14 used only `SKILL.md`, so after the deploy re-test once. The easiest way is **Actions → Re-test → Run workflow**: give a comma-separated list of ids, or `all`. It uses the `APP_URL` and `INGEST_TOKEN` secrets. Start with the embodied skills, then check the spend before running the rest. The same calls with curl, using the ingest bearer token:
 
 ```bash
 curl -sS -X POST "$APP_URL/admin/retest" -H "authorization: Bearer $INGEST_TOKEN" -H "content-type: application/json" \

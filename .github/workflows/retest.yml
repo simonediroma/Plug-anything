@@ -1,0 +1,70 @@
+# Manual one-off re-test of current skill versions (M14, CR-5): calls POST /admin/retest with the ingest token.
+# Each skill gets a new text run; embodied skills then queue their behaviour run. Spend counts against the monthly cap.
+name: Re-test
+
+on:
+  workflow_dispatch:
+    inputs:
+      ids:
+        description: "Skill ids, comma-separated (e.g. cooking/fry-an-egg,martial-arts/kung-fu), or 'all'"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: retest
+  cancel-in-progress: false
+
+jobs:
+  retest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call /admin/retest
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          INGEST_TOKEN: ${{ secrets.INGEST_TOKEN }}
+          IDS: ${{ inputs.ids }}
+        run: |
+          set -euo pipefail
+          if [ -z "$APP_URL" ] || [ -z "$INGEST_TOKEN" ]; then
+            echo "::error::APP_URL or INGEST_TOKEN secret not set"
+            exit 1
+          fi
+          if [ "$IDS" = "all" ]; then
+            body='{}'
+          else
+            # Same id syntax as the catalog: lowercase segments separated by '/'; anything else stops the run.
+            ids='[]'
+            IFS=',' read -ra parts <<< "$IDS"
+            for raw in "${parts[@]}"; do
+              id="${raw#"${raw%%[![:space:]]*}"}"
+              id="${id%"${id##*[![:space:]]}"}"
+              [ -z "$id" ] && continue
+              if ! [[ "$id" =~ ^[a-z0-9-]+(/[a-z0-9-]+)*$ ]]; then
+                echo "::error::invalid skill id in input"
+                exit 1
+              fi
+              ids=$(jq -c --arg id "$id" '. + [$id]' <<< "$ids")
+            done
+            if [ "$ids" = "[]" ]; then
+              echo "::error::no skill ids given"
+              exit 1
+            fi
+            body=$(jq -cn --argjson ids "$ids" '{ids: $ids}')
+          fi
+          status=$(curl -sS -o response.json -w '%{http_code}' -X POST "$APP_URL/admin/retest" \
+            -H "authorization: Bearer $INGEST_TOKEN" -H "content-type: application/json" --data "$body")
+          echo "HTTP $status"
+          {
+            echo "## Re-test"
+            echo
+            echo "HTTP $status"
+            echo
+            echo '```json'
+            jq . response.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          jq . response.json
+          [ "$status" = "200" ]
