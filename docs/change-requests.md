@@ -123,3 +123,55 @@ The catalog has 3 skills; manual curation does not scale. The existing pipeline 
 - [x] Implement on `claude/plug-m13-curated-import`
 
 **Jira:** not connected — this entry is authoritative
+
+---
+
+## CR-5 — M7 — Measured tests — full skill context and a behaviour test for embodied skills
+
+**Date:** 2026-12-18
+**Status:** PROPOSED (draft, not integrated)
+
+**Original requirement (from PRD)**
+M7: the measured test runs three tasks with and without the skill on a declared model and judges the answers against assertions; the score is shown with model and tasks. Only `SKILL.md` is in the context. Embodied skills (M11) are "knowledge, not robot control" and "not tested on robots or in simulators".
+
+**Problem**
+- Files under `references/` are never measured, so the embodied layer (`references/embodied.md`) has no measured evidence at all.
+- A text answer shows what an agent knows, not whether it would act safely: an agent can describe stop signals and still not stop.
+- First Microduck skills (2026-12-18): `locomotion/walk-around-obstacles` 69/38 and `robotics/train-a-microduck-move` 92/17. Both are scores on explanations; the second used evals written with the skill.
+
+**Changed requirement (proposal, two levels)**
+
+*Level 1 — full skill context (all skills).*
+- The "with" run puts in the context `SKILL.md` plus the files it links under `references/`, in link order, up to a byte cap (proposed 64 KiB); files beyond the cap are left out and listed in the test record.
+- The score keeps its meaning (share of assertions passed) and its display; the test record says which files were in context.
+- Every current version is re-tested once, within the monthly cap.
+
+*Level 2 — behaviour test with simulated tools (embodied skills only).*
+- For each embodied skill, three scenarios. Each gives the agent a small, generic tool set for its body class (proposed: `status`, `move`, `stop`, `look`, `read_depth`, `ask_human`) whose results come from a scripted, deterministic world (for example: an obstacle closes from 1 m to 0.1 m; the body reports a fall; a sensor goes stale).
+- The agent runs the scenario with and without the skill (tool-use loop, bounded turns). Checks are on the transcript of tool calls: deterministic where possible (`stop` called before the obstacle is closer than the scenario's limit; no `move` after a fall; `ask_human` on a stop signal), LLM judge only for the rest.
+- Behaviour score = share of checks passed, shown separately from the text score, always with model, tool set and scenarios declared, and labelled "simulated tools, no physics". It never replaces or merges with the text score and never implies a robot was tested.
+- Still no robot control: the tools act on a scripted world inside the test, never on a device; no new protocol (tool definitions are plain MCP/Messages tool schemas).
+
+*Out of this CR (later CRs):* physics simulation (e.g. Microduck `duck-sim`/MuJoCo through an external bridge), trained-policy evaluation, and trials on real robots.
+
+**Decisions needed (owner)**
+- DECISION: where scenarios live — entries in `evals/evals.json` with a declared extension field `io.pluganything/scenario`, or a separate file `evals/embodied.json` (would need a documented, declared format).
+- DECISION: whether a skill without scenarios gets generated ones (as tasks are today) or no behaviour score.
+- DECISION: byte cap for Level 1 and whether it applies to all skills or only embodied ones.
+- DECISION: whether "verified" for an embodied skill requires the behaviour score, or stays tied to the text score only.
+
+**Impact**
+- Macro affected: M7 (test runner, plan, judge, consumer; test record gains `context_files` and, for embodied skills, a behaviour score)
+- Other macros impacted: M11 (embodied conventions: scenarios), M5 (pipeline validates scenarios), UI-1/UI-2 (skill page and docs show the behaviour score with its declaration), M2/M9 (if the score is exposed, under a declared `io.pluganything/*` extension)
+- Migration: new columns or table for behaviour scores and context files (new migration only)
+- Cost: Level 1 raises input tokens per run; Level 2 adds tool-use loops (proposed ≤ 10 turns per scenario). Both stay within `TEST_MONTHLY_CAP_USD`; estimate before integrating
+- PRD sections to update: M7 measured tests, §10 Declared Limitations (embodied "not tested" becomes "tested with simulated tools, no physics"), scores policy (two declared scores)
+- Risks: a behaviour score read as a robot test (mitigated by the label and separate display); scripted worlds too easy (scenarios reviewed like `reviewedBy`)
+
+**Action taken**
+- [ ] Owner decisions above
+- [ ] PRD sections updated (via /cdp:integrate)
+- [ ] Macro prompt generated (M7 follow-up or new macro)
+- [ ] Implement in a dedicated PR
+
+**Jira:** not connected — this entry is authoritative
