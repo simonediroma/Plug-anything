@@ -65,7 +65,7 @@ Spike M6 showed pattern-only scanning misses plain-language exfiltration, so an 
 ## CR-3 — M8 — Contributor BYOK keys — bind keys to the GitHub numeric user id, not the login
 
 **Date:** 2026-12-18
-**Status:** APPLIED (code)
+**Status:** APPLIED
 
 **Original requirement (from PRD)**
 M8 data contract: `contributor_keys` is keyed by `github_login` (+ `provider`); the measured-test consumer finds a skill's BYOK key through `skills.on_behalf_of` (the merged PR author's login). The session cookie carries the login.
@@ -90,7 +90,7 @@ M8 security review: a GitHub login can be renamed and then registered by someone
 
 **Action taken**
 - [ ] Macro prompt M8 updated / generated (Step 2)
-- [ ] PRD sections updated (via /cdp:integrate; spec is frozen)
+- [x] PRD sections updated (via /cdp:integrate; spec v2.4, re-frozen 2026-12-18)
 - [x] Implement in a dedicated PR (`claude/plug-m8-github-id`), TDD, security checklist + dedicated review of the AAD change
 
 **Jira:** not connected — this entry is authoritative

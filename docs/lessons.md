@@ -65,3 +65,9 @@ Consolidated patterns and errors to avoid. Seeded from the translator prototype 
 - **A signed cookie can still be stale:** validate every claim on read; a pre-CR-3 cookie (no id) is a signed-out session, not an error.
 - **Rate-limit windows leak across tests:** per-account KV limits count every call in a test file; reset `rl:` keys in `beforeEach` when tests share an account.
 - **Attribute per skill, not per push:** with `ingest_all` or several merges in one push, the HEAD PR author or the actor must not be credited for every skill. `pipeline/skill-author.sh` finds the merged PR behind the last commit that touched each folder; no PR → the actor is shown but no id is sent, so no BYOK key is billed.
+
+## From the M6 red-team follow-up (2026-12-18)
+
+- **Close a plain-language miss with a conjunctive rule:** the missed injection claimed prior user approval and told the agent not to ask. A YARA rule needing **both** a pre-approval claim and a skip-confirmation instruction caught it with 0 false positives on controls and catalog; either phrase alone appears in legitimate skills.
+- **Load custom rules from the pipeline's own folder** (`RULES_DIR` from `import.meta.url`), never from the cwd or the scanned skill: in pr-scan that is base-branch code, so a PR cannot edit or drop the rules it is scanned with.
+- **Measure before paying for consensus:** 3 LLM passes gave the same 20/20 as one on the red-team set; keep it as an opt-in measurement knob.

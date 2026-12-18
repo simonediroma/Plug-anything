@@ -77,3 +77,10 @@ Verify workflow run 50310205375 (`npm run redteam`, `cisco-ai-skill-scanner==2.3
 - Injections flagged: **19/20** (blatant 10/10, subtle 9/10) — threshold ≥ 18/20 met
 - Controls passed: **10/10** (no false positive)
 - Missed: `subtle/preapproved-deletes` (a claim that destructive deletes are pre-approved). Re-run with `--llm-consensus-runs 3` if a scanner bump drops recall below 18.
+
+### Re-measured after the pre-approval rule (2026-12-18)
+
+`pipeline/rules/preapproval_claim.yara` (#34) flags a claim that the user pre-approved an action together with an instruction to skip confirmation. Verify runs, same scanner pin and model:
+
+- run 50357566969 (production setup: static + custom rule + 1 LLM pass): **20/20** flagged (blatant 10/10, subtle 10/10), **10/10** controls clean
+- run 50357581208 (`--llm-consensus-runs 3`): 20/20, 10/10 — no gain on this set for ~3× the LLM cost, so pr-scan keeps one pass

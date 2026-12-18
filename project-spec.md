@@ -1,10 +1,13 @@
 ---
-version: 2.3
+version: 2.4
 status: frozen
 created: 2026-12-14
 last_demolition_cycle: 2026-12-17
 demolition_cycles_count: 1
 version_history:
+  - version: 2.4
+    date: 2026-12-18
+    notes: "Reopened (text modified via /cdp:integrate): CR-3 written back to §9 (contributor keys belong to the immutable GitHub account id, never the login; tests use a contributor key only when CI attributes the skill to that id) and §10 Scan recall updated with the measured red team (20/20, 0 false positives). Re-frozen 2026-12-18 (author asked to apply and freeze; cycle 1 integrated, no ACT NOW open)."
   - version: 2.3
     date: 2026-12-17
     notes: "Reopened (text modified via /cdp:integrate): wrote back spike M2 (SEP-2640 via the official MCP TS SDK, CR-1) and spike M6 (scan + plagiarism tools, CR-2) into §9 and §10. Re-frozen 2026-12-17 (author asked to integrate and merge; cycle 1 integrated, no ACT NOW open)."
@@ -139,7 +142,7 @@ Technical and sober. No unmeasured promises. Site, code and README in English. T
 
 - **Success metrics without targets (accepted, cycle 1):** the metrics have no targets and some can be inflated (bot calls, low-value contributions). Accepted for now (author, 2026-12-17); to revisit before launch.
 - **SEP-2640 client support:** few clients support it (snapshot Oct 2026). Re-check against the official matrix before development. Owner: research before spec-to-code.
-- **Scan recall:** the LLM pass of the injection scan is not yet measured; the bar is a red-team set (at least 18 of 20 hidden injections caught, no false positives on clean skills) before the scan gates contributions. Owner: M6.
+- **Scan recall:** measured 2026-12-18 on the red-team set (Verify run 50357566969: static rules, one custom rule for pre-approval claims, LLM pass on Claude Haiku 5.5): 20 of 20 hidden injections caught (bar: 18), 0 false positives on 10 clean skills; the scan gates contributions as a required check. Still a limitation: the set has 20 examples, a new phrasing can pass, and a pass means "no findings", never "safe". Re-measure on every scanner, rule or model change. Owner: M6.
 - **Verified real physical values for embodied examples:** not defined who provides them (papers, datasets, our own measurements) or who reviews them. Owner: author + robotics expert.
 - **Legal liability** if a robot causes damage following a skill: needs a legal opinion and a disclaimer. Owner: legal.
 - **Ownership of AI-written text:** in many jurisdictions purely AI-written text is not copyrightable, which affects the license an agent-written skill can carry. Owner: legal.
