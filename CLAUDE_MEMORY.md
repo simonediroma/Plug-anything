@@ -29,7 +29,7 @@
 
 **Last session:** 2026-12-18
 **Branch:** `claude/blissful-bardeen-14l8hu` (owner-requested, outside the macros: favicon + admin dashboard)
-**Current PR:** none yet
+**Current PR:** #33
 
 **Next session — start here:**
 Branch `claude/blissful-bardeen-14l8hu`: favicon (`site/assets/favicon.{svg,ico}`, `apple-touch-icon.png`) and the private admin dashboard `/admin/stats` (Basic auth, ported from claudeghostwriter.com; `worker/src/admin/`, request log in Analytics Engine `plug_anything_activity`). Owner to set the secrets in `docs/deploy-setup.md` → "Admin dashboard", enable Web Analytics and Search Console. Owner first asked for a public dashboard, then chose Basic auth; going public needs cached data, no raw user agents/error paths, rare queries hidden.
