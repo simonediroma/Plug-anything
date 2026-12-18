@@ -37,7 +37,9 @@ function main(): void {
   const tmp = mkdtempSync(join(tmpdir(), "redteam-"));
   const results: RedteamResult[] = [];
   for (const [i, s] of redteamSkills(join(import.meta.dirname, "redteam")).entries()) {
-    const scan = runScan(s.dir, { llm, jsonPath: join(tmp, `${i}.json`) });
+    // SCAN_LLM_CONSENSUS_RUNS (optional): measure --llm-consensus-runs before adopting it in pr-scan.
+    const runs = process.env.SCAN_LLM_CONSENSUS_RUNS;
+    const scan = runScan(s.dir, { llm, jsonPath: join(tmp, `${i}.json`), ...(runs ? { consensusRuns: Number(runs) } : {}) });
     results.push({ group: s.group, name: s.name, status: scan.status });
     console.log(`${scan.status.padEnd(7)} ${s.group}/${s.name}${scan.status === "pass" ? "" : `: ${scan.lines.join("; ")}`}`);
   }
