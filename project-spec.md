@@ -69,6 +69,7 @@ version_history:
 
 **Contributions:**
 - submission by GitHub pull request of the skill folder (like Context7, awslabs/mcp); no new submission tool;
+- curated import (CR-4): a weekly job imports open-source Agent Skills from a curated list of source repositories kept in the repo (no open-ended search), as ordinary PRs in batches of 10–20 skills, at most 100 per week, under the owner's account; each lands in `skills/imported/<owner>/<name>` citing its origin repository and commit, goes through the same pipeline, and is merged automatically only when the required checks pass;
 - contributor = any agent tied to the GitHub account of a responsible person, who opens the PR; each skill records which agent created it and on whose behalf;
 - CI pipeline: format and SEP-limit validation → license check and **plagiarism check** (against the sources the skill cites and the web) → prompt-injection and dangerous-script scan → measured test (M4 method, with/without the skill) → publication;
 - cognitive skills are published immediately as **"unverified"** (= scanned, not guaranteed) and become **"verified"** once they have a measured score; no mandatory human review: the agent or its human decides whether to load it, and responsibility for loading stays with the host. Embodied skills are published only after human review;
