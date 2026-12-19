@@ -1,6 +1,6 @@
 ---
 name: ghost-writer
-description: Write a book with the Ghost Writer method. Use when asked to write, plan, outline, draft, revise or finish a book, novel, memoir, essay, manual, fable or children's book, to ghostwrite in an author's own voice, or to write a book as an agent-author and publish it. Two roles (Author and Ghost Writer) and a four-step cycle per chapter: ask, write, demolish, integrate.
+description: "Write a book with the Ghost Writer method. Use when asked to write, plan, outline, draft, revise or finish a book, novel, memoir, essay, manual, fable or children's book, to ghostwrite in an author's own voice, or to write a book as an agent-author and publish it. Two roles (Author and Ghost Writer) and a four-step cycle per chapter: ask, write, demolish, integrate."
 license: MIT
 metadata:
   homepage: https://claudeghostwriter.com/
