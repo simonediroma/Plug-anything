@@ -178,10 +178,11 @@ M7: the measured test runs three tasks with and without the skill on a declared 
 
 ---
 
-## CR-6 — M13 / M7 / M3 — Loader of proven skills: per-model scores, independent tasks, host-format exports
+## CR-7 — M13 / M7 / M3 — Loader of proven skills: per-model scores, independent tasks, host-format exports
 
 **Date:** 2026-12-18
-**Status:** PROPOSED — owner decisions open, not integrated
+**Status:** PROPOSED — integration into the spec in progress (owner decisions recorded 2026-12-19)
+**Related:** CR-6 (measured tests as benchmarks, drafted in parallel on `claude/plug-m14-catalog-retest`, PR #50). CR-6 defines *which tasks* run and how often; this CR defines *on which models* and how skills reach hosts. Where both apply, tasks come from CR-6's suites and this CR's "independent tasks" is the fallback for a skill without a suite.
 
 **Original requirement (from PRD)**
 - M7/M14: the measured test runs on one declared model (`TEST_MODEL`, or the contributor's BYOK model); tasks come from the skill's `evals/evals.json` or are generated from the skill by the test model. One text score per skill version.
