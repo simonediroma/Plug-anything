@@ -4,7 +4,7 @@ import { ingestSkill } from "../src/catalog/store";
 import { IMPORTER_LOGIN, type Provenance } from "../src/catalog/provenance";
 import { html, raw } from "../src/site/html";
 import { htmlPage } from "../src/site/layout";
-import { fakeAiAndVectorize } from "./fakes";
+import { fakeAiAndVectorize, seedScore } from "./fakes";
 
 let fakes: ReturnType<typeof fakeAiAndVectorize>;
 let ipCounter = 0;
@@ -17,14 +17,7 @@ async function addSkill(id: string, opts: { description?: string; verified?: boo
   const name = id.split("/").pop()!;
   const files = [{ path: "SKILL.md", bytes: new TextEncoder().encode(skillMd(name, opts.description ?? `Do ${name}.`)) }];
   await ingestSkill(env, { id, files }, { onBehalfOf: "simonediroma", sources: [], ...opts.provenance });
-  if (opts.verified) {
-    // What M7 does on a measured run: status, scores, and updated_at (which also purges cached pages).
-    await env.DB.prepare(
-      "UPDATE skills SET status = 'verified', score_with = 80, score_without = 40, score_model = 'claude-haiku-5-5', score_tasks = 3, updated_at = ? WHERE id = ?",
-    )
-      .bind(new Date(Date.now() + 1).toISOString(), id)
-      .run();
-  }
+  if (opts.verified) await seedScore(id);
 }
 
 function get(path: string, ip = `10.1.0.${++ipCounter % 250}`): Promise<Response> {
@@ -44,7 +37,9 @@ function jsonLd(body: string): unknown {
 }
 
 beforeEach(async () => {
-  await env.DB.batch([env.DB.prepare("DELETE FROM skill_files"), env.DB.prepare("DELETE FROM skill_versions"), env.DB.prepare("DELETE FROM skills")]);
+  await env.DB.batch(
+    ["skill_scores", "test_runs", "skill_files", "skill_versions", "skills"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)),
+  );
   fakes = fakeAiAndVectorize();
 });
 
@@ -127,7 +122,7 @@ describe("GET /skills/<id> — skill page", () => {
     expect(body).toContain("Do fry-an-egg.");
     expect(body).toContain("Unverified");
     expect(body).toContain("scanned, not guaranteed");
-    expect(body).not.toMatch(/Measured score/);
+    expect(body).not.toMatch(/Measured scores/);
     expect(body).toContain("MIT");
     expect(body).toContain('href="https://github.com/octocat"');
     expect(body).toContain("claude-code");
@@ -149,30 +144,35 @@ describe("GET /skills/<id> — skill page", () => {
     expect(body).toContain("importer");
   });
 
-  it("shows a measured score with model and tasks only when verified", async () => {
+  it("CR-7: one table row per model and kind, with tasks and their origin, skill use and tokens; no average", async () => {
     await addSkill("cooking/fry-an-egg", { verified: true });
+    await seedScore("cooking/fry-an-egg", { model: "openai:gpt-5-mini", with: 60, without: 50, origin: "author", tasks: 1, skillUse: null, tokens: [900, 700] });
     const body = await page("/skills/cooking/fry-an-egg");
     expect(body).toContain("Verified");
     expect(body).not.toContain("scanned, not guaranteed");
-    expect(body).toMatch(/Measured score.*80.*with.*40.*without/s);
-    expect(body).toContain("claude-haiku-5-5");
-    expect(body).toContain("3 tasks");
-  });
-
-  it("CR-5: shows the behaviour score apart, with its declaration; the Markdown twin too", async () => {
-    await addSkill("cooking/fry-an-egg", { verified: true });
-    await env.DB.prepare("UPDATE skills SET behaviour_with = 90, behaviour_without = 30, behaviour_model = 'claude-haiku-5-5', behaviour_scenarios = 3, behaviour_source = 'generated', updated_at = ? WHERE id = ?").bind(new Date(Date.now() + 2).toISOString(), "cooking/fry-an-egg").run();
-    const body = await page("/skills/cooking/fry-an-egg");
-    expect(body).toMatch(/Measured score.*80.*with.*40.*without/s);
-    expect(body).toMatch(/Behaviour score: <strong>90<\/strong> with the skill \/ <strong>30<\/strong> without/);
-    expect(body).toContain("simulated tools, 3 generated scenarios — no physics, no robot");
+    expect(body).toMatch(/<table class="scores">\s*<caption>Measured scores per model[^<]*no average across models<\/caption>/);
+    expect(body).toContain('<th scope="col">Model</th>');
+    expect(body).toMatch(/<th scope="row"><code>anthropic:claude-haiku-5-5<\/code><\/th>\s*<td>text<\/td>\s*<td>80<\/td>\s*<td>40<\/td>\s*<td>3 tasks, generated from the skill<\/td>\s*<td>67%<\/td>\s*<td>3600 with \/ 3000 without<\/td>/);
+    expect(body).toMatch(/<code>openai:gpt-5-mini<\/code><\/th>\s*<td>text<\/td>\s*<td>60<\/td>\s*<td>50<\/td>\s*<td>1 task, written by the author<\/td>\s*<td>not measured<\/td>\s*<td>900 with \/ 700 without<\/td>/);
+    expect(body).not.toMatch(/\b70\b/); // no cross-model average of 80 and 60
     const md = await (await get("/skills/cooking/fry-an-egg.md")).text();
-    expect(md).toContain("Behaviour score: **90** with the skill / **30** without (model `claude-haiku-5-5`, simulated tools, 3 generated scenarios — no physics, no robot)");
+    expect(md).toContain("| Model | Kind | With the skill | Without | Tasks | Skill use | Tokens |");
+    expect(md).toContain("| `anthropic:claude-haiku-5-5` | text | 80 | 40 | 3 tasks, generated from the skill | 67% | 3600 with / 3000 without |");
+    expect(md).toContain("| `openai:gpt-5-mini` | text | 60 | 50 | 1 task, written by the author | not measured | 900 with / 700 without |");
   });
 
-  it("no behaviour score, no behaviour line", async () => {
+  it("CR-5: a behaviour row carries its declaration on the page and the Markdown twin", async () => {
     await addSkill("cooking/fry-an-egg", { verified: true });
-    expect(await page("/skills/cooking/fry-an-egg")).not.toContain("Behaviour score");
+    await seedScore("cooking/fry-an-egg", { kind: "behaviour", with: 90, without: 30, origin: "generated-from-skill" });
+    const body = await page("/skills/cooking/fry-an-egg");
+    expect(body).toMatch(/<td>behaviour \(simulated tools — no physics, no robot\)<\/td>\s*<td>90<\/td>\s*<td>30<\/td>\s*<td>3 scenarios, generated from the skill<\/td>/);
+    const md = await (await get("/skills/cooking/fry-an-egg.md")).text();
+    expect(md).toContain("| `anthropic:claude-haiku-5-5` | behaviour (simulated tools — no physics, no robot) | 90 | 30 | 3 scenarios, generated from the skill |");
+  });
+
+  it("no score, no table", async () => {
+    await addSkill("cooking/boil-water");
+    expect(await page("/skills/cooking/boil-water")).not.toContain("Measured scores");
   });
 
   it("answers 404 for an unknown skill", async () => {

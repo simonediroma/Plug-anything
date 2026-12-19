@@ -1,7 +1,7 @@
 import { env, exports } from "cloudflare:workers";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { ingestSkill } from "../src/catalog/store";
-import { fakeAiAndVectorize } from "./fakes";
+import { fakeAiAndVectorize, seedScore } from "./fakes";
 
 type Content = { type: string; text: string };
 type RpcResponse = { result?: { content: Content[]; isError?: boolean }; error?: { code: number; message: string } };
@@ -18,11 +18,7 @@ async function addSkill(id: string, opts: { description?: string; embodied?: boo
   const files = [{ path: "SKILL.md", bytes: new TextEncoder().encode(skillMd(name, opts.description, opts.license)) }];
   if (opts.embodied) files.push({ path: "references/embodied.md", bytes: new TextEncoder().encode("arm") });
   await ingestSkill(env, { id, files }, { onBehalfOf: "simonediroma", sources: [] });
-  if (opts.verified) {
-    await env.DB.prepare("UPDATE skills SET status = 'verified', score_with = 80, score_without = 40, score_model = 'claude-haiku-5-5', score_tasks = 3 WHERE id = ?")
-      .bind(id)
-      .run();
-  }
+  if (opts.verified) await seedScore(id);
 }
 
 function matches(...pairs: [string, number][]) {
@@ -92,20 +88,43 @@ describe("search", () => {
     expect(fry!.text).toContain("skill://cooking/fry-an-egg/SKILL.md");
     expect(fry!.text).toContain("http://localhost:8787/s/cooking/fry-an-egg/mcp");
     expect(fry!.text).toContain("status: verified");
-    expect(fry!.text).toContain("score: 80 with / 40 without (model claude-haiku-5-5, 3 tasks)");
+    expect(fry!.text).toContain(
+      "text score on anthropic:claude-haiku-5-5: 80 with / 40 without (3 tasks, generated from the skill; skill use 67%; tokens 3600 with / 3000 without)",
+    );
     expect(boil!.text).toContain("status: unverified");
     expect(boil!.text).not.toContain("score");
   });
 
-  it("CR-5: a behaviour score is listed apart with its declaration", async () => {
+  it("CR-7: one line per model and kind; a behaviour score carries its declaration; no average", async () => {
     await addSkill("cooking/fry-an-egg", { verified: true, embodied: true });
-    await env.DB.prepare("UPDATE skills SET behaviour_with = 90, behaviour_without = 30, behaviour_model = 'claude-haiku-5-5', behaviour_scenarios = 3, behaviour_source = 'evals', updated_at = ? WHERE id = ?").bind(new Date().toISOString(), "cooking/fry-an-egg").run();
+    await seedScore("cooking/fry-an-egg", { model: "openai:gpt-5-mini", with: 60, without: 50, origin: "author", tasks: 1, skillUse: null, tokens: null });
+    await seedScore("cooking/fry-an-egg", { kind: "behaviour", with: 90, without: 30, origin: "author" });
     matches(["cooking/fry-an-egg", 0.9]);
     const { results } = await search({ query: "egg" });
-    expect(results[0]!.text).toContain("behaviour score: 90 with / 30 without (model claude-haiku-5-5, simulated tools, 3 scenarios — no physics, no robot)");
+    const text = results[0]!.text;
+    expect(text).toContain("text score on openai:gpt-5-mini: 60 with / 50 without (1 task, written by the author; skill use not measured; tokens not measured)");
+    expect(text).toContain(
+      "behaviour score on anthropic:claude-haiku-5-5: 90 with / 30 without (3 scenarios, written by the author; simulated tools — no physics, no robot; skill use 67%; tokens 3600 with / 3000 without)",
+    );
+    expect(text).not.toMatch(/\b70\b/);
     const { result } = await call("fetch", { id: "cooking/fry-an-egg" });
     const doc = JSON.parse((result as { content: { text: string }[] }).content[0]!.text);
-    expect(doc.metadata).toMatchObject({ behaviour_with: 90, behaviour_without: 30, behaviour_scenarios: 3, behaviour_source: "evals", behaviour_note: "simulated tools — no physics, no robot" });
+    expect(doc.metadata.scores).toEqual([
+      { model: "anthropic:claude-haiku-5-5", kind: "text", with: 80, without: 40, tasks: 3, taskOrigin: "generated-from-skill", skillUse: 0.67, tokensWith: 3600, tokensWithout: 3000 },
+      { model: "openai:gpt-5-mini", kind: "text", with: 60, without: 50, tasks: 1, taskOrigin: "author", skillUse: null, tokensWith: null, tokensWithout: null },
+      {
+        model: "anthropic:claude-haiku-5-5",
+        kind: "behaviour",
+        with: 90,
+        without: 30,
+        tasks: 3,
+        taskOrigin: "author",
+        skillUse: 0.67,
+        tokensWith: 3600,
+        tokensWithout: 3000,
+        note: "simulated tools — no physics, no robot",
+      },
+    ]);
   });
 
   it("every verified result precedes every unverified one; similarity within a group", async () => {
@@ -181,10 +200,9 @@ describe("fetch", () => {
     expect(doc.metadata).toEqual({
       license: "MIT",
       status: "verified",
-      score_with: 80,
-      score_without: 40,
-      score_model: "claude-haiku-5-5",
-      score_tasks: 3,
+      scores: [
+        { model: "anthropic:claude-haiku-5-5", kind: "text", with: 80, without: 40, tasks: 3, taskOrigin: "generated-from-skill", skillUse: 0.67, tokensWith: 3600, tokensWithout: 3000 },
+      ],
     });
   });
 

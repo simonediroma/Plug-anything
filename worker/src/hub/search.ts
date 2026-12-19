@@ -1,4 +1,4 @@
-import { behaviourScore } from "../catalog/scores";
+import { getScores, scoreLine, type Score } from "../catalog/scores";
 import type { SkillRow } from "../catalog/store";
 import { installHint, serverUrl } from "../skills/proxy";
 
@@ -24,15 +24,10 @@ export function skillUri(id: string): string {
   return `skill://${id}/SKILL.md`;
 }
 
-function describe(env: Env, row: SkillRow): string {
+// Only measured scores, one line per model and kind (CR-7), each with its tasks and their origin; no average.
+function describe(env: Env, row: SkillRow, scores: Score[]): string {
   const lines = [row.description, `skillUri: ${skillUri(row.id)}`, `serverUrl: ${serverUrl(env, row.id)}`, `status: ${row.status}`];
-  // Only measured scores, always with model and task count.
-  if (row.score_with !== null && row.score_without !== null && row.score_model && row.score_tasks) {
-    lines.push(`score: ${row.score_with} with / ${row.score_without} without (model ${row.score_model}, ${row.score_tasks} tasks)`);
-  }
-  const b = behaviourScore(row);
-  if (b) lines.push(`behaviour score: ${b.with} with / ${b.without} without (model ${b.model}, ${b.detail})`);
-  return lines.join("\n");
+  return [...lines, ...scores.map(scoreLine)].join("\n");
 }
 
 // Size as the agent receives it: the JSON results block plus one text block per warning.
@@ -74,6 +69,7 @@ export async function searchSkills(env: Env, args: SearchArgs): Promise<SearchRe
   const { results: rows } = await env.DB.prepare(`SELECT * FROM skills WHERE id IN (${matches.map(() => "?").join(", ")})`)
     .bind(...matches.map((m) => m.id))
     .all<SkillRow>();
+  const scores = await getScores(env, rows.map((r) => r.id));
   // D1 is the source of truth: index metadata can lag behind it.
   const hits = rows
     .filter((r) => (!robot || r.has_embodied === 1) && (!license || r.license === license))
@@ -81,7 +77,7 @@ export async function searchSkills(env: Env, args: SearchArgs): Promise<SearchRe
     .sort((a, b) => Number(b.status === "verified") - Number(a.status === "verified") || similarity.get(b.id)! - similarity.get(a.id)!)
     .map((r) => {
       const installUrl = serverUrl(env, r.id);
-      return { id: r.id, title: r.name, url: `${env.APP_URL}/skills/${r.id}`, text: describe(env, r), installUrl, installHint: installHint(installUrl) };
+      return { id: r.id, title: r.name, url: `${env.APP_URL}/skills/${r.id}`, text: describe(env, r, scores.get(r.id) ?? []), installUrl, installHint: installHint(installUrl) };
     });
 
   return fitBudget(hits, warnings, args.maxTokenBudget ?? DEFAULT_TOKEN_BUDGET);
