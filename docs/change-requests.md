@@ -181,7 +181,7 @@ M7: the measured test runs three tasks with and without the skill on a declared 
 ## CR-6 — M7/M14 — Measured tests as benchmarks: fixed versioned suites, repeated runs, intervals, pass^k
 
 **Date:** 2026-12-19
-**Status:** PROPOSED — owner decisions recorded 2026-12-19, ready for /cdp:integrate after CR-7
+**Status:** APPLIED (spec v3.1, frozen 2026-12-19) — implementation pending
 **Related:** CR-7 (scores per model, search by model; being integrated into the spec in another session). Integrate CR-6 into `project-spec.md` only after CR-7's integration is pushed, then on top of it.
 
 **Original requirement (from PRD)**
@@ -226,7 +226,7 @@ Apply how LLM benchmarks are run (fixed versioned sets, repeated runs, reported 
 
 **Action taken**
 - [x] Owner decisions above (2026-12-19)
-- [ ] PRD sections updated (via /cdp:integrate)
+- [x] PRD sections updated (via /cdp:integrate; spec v3.1, frozen 2026-12-19)
 - [ ] Macro prompt generated
 - [ ] Implement in a dedicated PR
 
