@@ -1,7 +1,7 @@
 import { IMPORTER_LOGIN } from "../catalog/provenance";
 import { behaviourScore } from "../catalog/scores";
 import { getSkill, type SkillRow } from "../catalog/store";
-import { exportPath, FORMAT_LABELS } from "../exports/routes";
+import { EXPORTS_DOCS, exportPath, FORMAT_LABELS } from "../exports/routes";
 import { FORMATS } from "../exports/index";
 import { skillUri } from "../hub/search";
 import { AppError } from "../lib/errors";
@@ -64,7 +64,7 @@ ${behaviour(row)}
 <pre><code>claude mcp add --transport http ${row.name} ${serverUrl}</code></pre>
 <p>Other hosts: add a remote MCP server with the URL above, or install the hub at <code>${env.APP_URL}/mcp</code> to search all skills.</p>
 <h2>Use it in other tools</h2>
-<p>Download the skill in a host's own rule format (generated from this version, links resolved; not tested separately):</p>
+<p>Download the skill in a host's own rule format (generated from this version, links resolved; not tested separately). <a href="${EXPORTS_DOCS}">Where each file goes</a>.</p>
 <ul class="exports">${FORMATS.map((f) => html`<li><a href="${exportPath(row.id, f)}" download>${FORMAT_LABELS[f]}</a></li>`)}</ul>
 <h2>License and provenance</h2>
 ${provenance(row)}`;

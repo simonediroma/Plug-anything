@@ -99,6 +99,8 @@ Consolidated patterns and errors to avoid. Seeded from the translator prototype 
 ## From M15 (2026-12-19)
 
 - **A greedy `:id+` route shadows longer paths:** `/skills/:id+/export/:format` must be registered before the site's `/skills/:id+`. A skill id ending in `/export/<format>` would be shadowed by the export route; ids today never do.
-- **Verify host formats at the source, and say when you could not:** Copilot and AGENTS.md were checked on their official pages; Cursor's docs redirected to another host, so its shape comes from the archived prototype and is marked "not re-verified" in code and docs.
+- **Verify host formats at the source:** Copilot and AGENTS.md were checked on their official pages; Cursor's moved to cursor.com/docs/context/rules and was verified there on 2026-12-19 (review of #55).
 - **Only stored files become live links in exports:** anything else (`..`, absolute paths, other schemes, images, unknown files) becomes plain text, and a warning when it was meant to be a file.
+- **Links have more than one syntax:** reference-style definitions (`[1]: target`) are links too and need the same rule; fenced code is left alone. Escaping `--` with `replaceAll("--", "- -")` still lets `--->` close an HTML comment: break every `-` followed by `-`.
+- **Untrusted text stays out of headers:** `x-export-warnings` carries fixed codes; messages quoting skill text live only in the file's comments.
 

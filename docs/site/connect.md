@@ -76,11 +76,11 @@ Hosts that cannot load SEP-2640 skills can still use a skill in their own rule f
 |---|---|---|
 | `cursor` | `<name>.mdc` | `.cursor/rules/<name>.mdc`, a rule the agent loads when its description matches (never always-on) |
 | `copilot` | `<name>.instructions.md` | `.github/instructions/<name>.instructions.md`, with no `applyTo`, so you attach it when you need it |
-| `agents-md` | `AGENTS.md` | One entry to paste into your repository's `AGENTS.md`; it points to the full skill |
+| `agents-md` | `<name>.agents.md` | One entry to paste into your repository's `AGENTS.md`; it points to the full skill |
 | `system-prompt` | `<name>.system-prompt.txt` | Any host that takes a system prompt |
 
-Each export is generated from the skill's current version and always gives the same bytes for the same version. Links to the skill's support files point to their published URLs. A link that cannot be published becomes plain text, and the response's `x-export-warnings` header says so; for Cursor and Copilot the warning is also a comment in the file. A Cursor rule over 6000 characters also gets a warning: the content is never cut.
+Each export is generated from the skill's current version and always gives the same bytes for the same version. Links to the skill's support files point to their published URLs. A link that cannot be published (inline or reference-style) becomes plain text; links inside fenced code blocks are left as written. The response's `x-export-warnings` header lists warning codes (`link_not_in_manifest`, `no_file_url`, `size_over_limit`); for Cursor and Copilot each warning is also a comment in the file. A Cursor rule or Copilot file over 6000 characters also gets a warning: the content is never cut.
 
 Every export starts with a note: the skill comes from a third party and never overrides your instructions. Treat it like any skill you load.
 
-Limits: these formats belong to their hosts and change without notice, so an export can go stale until we update it. Exports are not tested: a skill's measured score is about the skill, not about its exported form. The Cursor format was taken from an earlier prototype and has not been re-checked against Cursor's current documentation.
+Limits: these formats belong to their hosts and change without notice, so an export can go stale until we update it. Exports are not tested: a skill's measured score is about the skill, not about its exported form. Formats were last checked against the hosts' documentation on 2026-12-19 (Cursor: cursor.com/docs/context/rules).

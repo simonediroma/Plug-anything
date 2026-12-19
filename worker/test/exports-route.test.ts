@@ -44,9 +44,12 @@ describe("GET /skills/:id+/export/:format (M15)", () => {
   it("puts warnings in a header", async () => {
     await add("martial-arts/kung-fu", MD + "[gone](references/gone.md)\n");
     const res = await get("/skills/martial-arts/kung-fu/export/agents-md");
-    expect(res.headers.get("content-disposition")).toBe('attachment; filename="AGENTS.md"');
+    // A distinct name, so a download never lands on the user's own AGENTS.md; no body-link warnings for an entry.
+    expect(res.headers.get("content-disposition")).toBe('attachment; filename="kung-fu.agents.md"');
+    expect(res.headers.get("x-export-warnings")).toBeNull();
     const res2 = await get("/skills/martial-arts/kung-fu/export/system-prompt");
-    expect(res2.headers.get("x-export-warnings")).toBe("link to references/gone.md is not a file of this skill: kept as text");
+    // Codes only: skill text never reaches a header.
+    expect(res2.headers.get("x-export-warnings")).toBe("link_not_in_manifest");
   });
 
   it("unknown skill → 404, unknown format → 400, both in the central error format", async () => {
@@ -68,6 +71,20 @@ describe("GET /skills/:id+/export/:format (M15)", () => {
     expect(html).not.toContain("<script>alert(1)</script>");
     const md = await (await get("/skills/martial-arts/kung-fu.md")).text();
     expect(md).toContain("/skills/martial-arts/kung-fu/export/cursor");
+    // Both link the docs section that says where each file goes.
+    const anchor = "/docs/connect#use-a-skill-in-hosts-without-mcp-skills";
+    expect(html).toContain(`href="${anchor}"`);
+    expect(md).toContain(`(${anchor})`);
+    expect(await (await get("/docs/connect")).text()).toContain('id="use-a-skill-in-hosts-without-mcp-skills"');
+  });
+
+  it("a stored SKILL.md missing from R2 is an internal error (500), not a missing skill", async () => {
+    await add();
+    const { results } = await env.DB.prepare("SELECT sha256 FROM skill_files WHERE path = 'SKILL.md'").all<{ sha256: string }>();
+    for (const r of results) await env.SKILL_FILES.delete(`files/${r.sha256}`);
+    const res = await get("/skills/martial-arts/kung-fu/export/copilot");
+    expect(res.status).toBe(500);
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe("internal");
   });
 
   it("a skill that does not own its name gets no file links (kept as text, with a warning)", async () => {
@@ -75,6 +92,6 @@ describe("GET /skills/:id+/export/:format (M15)", () => {
     await add("martial-arts/kung-fu", MD.replace("# Kung-fu", "# Other"));
     const res = await get("/skills/martial-arts/kung-fu/export/system-prompt");
     expect(await res.text()).not.toContain("/.well-known/");
-    expect(res.headers.get("x-export-warnings")).toMatch(/cannot be published/);
+    expect(res.headers.get("x-export-warnings")).toBe("no_file_url");
   });
 });

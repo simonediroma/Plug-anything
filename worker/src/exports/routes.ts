@@ -16,9 +16,8 @@ export const FORMAT_LABELS: Record<(typeof FORMATS)[number], string> = {
   "system-prompt": "System prompt",
 };
 export const exportPath = (id: string, format: string) => `/skills/${id}/export/${format}`;
-
-// Header values must be ASCII on one line; manifest paths in warnings are data, never trusted.
-const headerSafe = (s: string) => s.replace(/[^\x20-\x7e]/g, "?").slice(0, 1000);
+// The docs section that says where each export goes (heading in docs/site/connect.md).
+export const EXPORTS_DOCS = "/docs/connect#use-a-skill-in-hosts-without-mcp-skills";
 
 // GET /skills/:id+/export/:format (M15, CR-7): derived text, generated from the stored current version on a cache
 // miss. The edge cache key carries the version digest, so a new version never serves an old export.
@@ -38,7 +37,8 @@ async function exportHandler(request: Request, env: Env, params: Params): Promis
   const files = await getVersionFiles(env, row.current_version);
   const skillMdRow = files.find((f) => f.path === "SKILL.md");
   const obj = skillMdRow ? await env.SKILL_FILES.get(`files/${skillMdRow.sha256}`) : null;
-  if (!obj) throw new AppError("not_found", "Skill content unavailable", 404);
+  // The skill exists but its stored file is missing: an internal inconsistency, not a missing skill.
+  if (!obj) throw new AppError("internal", "Skill content unavailable", 500);
   // Support files are served at /.well-known/agent-skills/<name>/ only for the skill that owns the name (M9).
   const owns = (await ownerIdForName(env, row.name)) === row.id;
   const out = exportSkill(
@@ -54,16 +54,16 @@ async function exportHandler(request: Request, env: Env, params: Params): Promis
     },
     format,
   );
-  const filename = out.path.split("/").pop()!;
   const res = new Response(out.text, {
     headers: {
       "content-type": out.contentType,
-      "content-disposition": `attachment; filename="${filename}"`,
+      "content-disposition": `attachment; filename="${out.filename}"`,
       "x-content-type-options": "nosniff",
       // Untrusted skill text: never rendered by a browser even if opened directly.
       "content-security-policy": "default-src 'none'; sandbox",
       "cache-control": CACHE_CONTROL,
-      ...(out.warnings.length ? { "x-export-warnings": headerSafe(out.warnings.join("; ")) } : {}),
+      // Codes only: messages quote skill text, which stays inside the file (comments), never in a header.
+      ...(out.warnings.length ? { "x-export-warnings": [...new Set(out.warnings.map((w) => w.code))].join(", ") } : {}),
     },
   });
   await caches.default.put(key, res.clone());

@@ -5,7 +5,7 @@ import { rewriteLinks } from "./links";
 import { systemPrompt } from "./system-prompt";
 import type { Export, ExportSource, Prepared } from "./types";
 
-export type { Export, ExportSource } from "./types";
+export type { Export, ExportSource, ExportWarning } from "./types";
 
 // CR-7 Part B: host formats the hosts themselves define; no format of ours, no estimated score (spec §9).
 export const FORMATS = ["cursor", "copilot", "agents-md", "system-prompt"] as const;

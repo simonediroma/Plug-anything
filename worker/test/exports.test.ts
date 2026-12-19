@@ -16,7 +16,7 @@ describe("rewriteLinks", () => {
   it("leaves a link to a file not in the manifest as plain text, with a warning", () => {
     const r = rewriteLinks("Read [gone](references/gone.md).", files, BASE);
     expect(r.text).toBe("Read gone.");
-    expect(r.warnings).toEqual(["link to references/gone.md is not a file of this skill: kept as text"]);
+    expect(r.warnings).toEqual([{ code: "link_not_in_manifest", message: "link to references/gone.md is not a file of this skill: kept as text" }]);
   });
 
   it("never makes a live link out of anything but a stored file", () => {
@@ -32,12 +32,22 @@ describe("rewriteLinks", () => {
   it("without a base URL, stored files stay as text with a warning", () => {
     const r = rewriteLinks("[physics](references/physics.md)", files, null);
     expect(r.text).toBe("physics");
-    expect(r.warnings).toEqual(["link to references/physics.md cannot be published for this skill: kept as text"]);
+    expect(r.warnings).toEqual([{ code: "no_file_url", message: "link to references/physics.md cannot be published for this skill: kept as text" }]);
   });
 
   it("decodes percent-encoded paths and keeps images out", () => {
     const r = rewriteLinks("![x](references/physics.md) [s](references/stances/ma%2Dbu.md)", files, BASE);
     expect(r.text).toBe(`x [s](${BASE}references/stances/ma-bu.md)`);
+  });
+
+  it("neutralizes reference-style definitions: only stored files stay linkable", () => {
+    const r = rewriteLinks("[x][1] [y][2] [z][3]\n\n[1]: javascript:alert(1)\n  [2]: references/physics.md \"t\"\n[3]: https://example.com/x", files, BASE);
+    expect(r.text).toBe(`[x][1] [y][2] [z][3]\n\n1\n  [2]: ${BASE}references/physics.md\n3: https://example.com/x`);
+  });
+
+  it("leaves fenced code blocks untouched", () => {
+    const body = "```md\n[x](references/physics.md)\n[1]: javascript:x\n```\n~~~\n[y](references/gone.md)\n~~~\n";
+    expect(rewriteLinks(body, files, BASE)).toEqual({ text: body, warnings: [] });
   });
 });
 
@@ -77,6 +87,7 @@ describe("exportSkill", async () => {
   it("agents-md: an index entry that points to the skill, not its body", () => {
     const e = exportSkill(source, "agents-md");
     expect(e.path).toBe("AGENTS.md");
+    expect(e.filename).toBe("kung-fu.agents.md");
     expect(e.text).toBe(
       `## kung-fu\n\nTeach kung-fu: stances "first".\n\n${NOTE}\n\nFull skill: https://pluganything.com/skills/martial-arts/kung-fu\n`,
     );
@@ -97,11 +108,35 @@ describe("exportSkill", async () => {
     const long = { ...source, skillMd: source.skillMd + "x".repeat(7000) + "\n" };
     const e = exportSkill(long, "cursor");
     expect(e.text).toContain("x".repeat(7000));
-    expect(e.warnings).toEqual([expect.stringMatching(/cursor: \d+ characters, over the 6000 suggested/)]);
+    expect(e.warnings).toEqual([{ code: "size_over_limit", message: expect.stringMatching(/cursor: \d+ characters, over the 6000 suggested/) }]);
+  });
+
+  it("warns, never cuts, above the same size for Copilot", () => {
+    const long = { ...source, skillMd: source.skillMd + "x".repeat(7000) + "\n" };
+    const e = exportSkill(long, "copilot");
+    expect(e.text).toContain("x".repeat(7000));
+    expect(e.warnings).toEqual([{ code: "size_over_limit", message: expect.stringMatching(/copilot: \d+ characters, over the 6000 suggested/) }]);
+  });
+
+  it("a link target cannot close a warning comment", () => {
+    const e = exportSkill({ ...source, skillMd: source.skillMd + "[x](references/a--->evil.md)\n" }, "cursor");
+    const comment = e.text.slice(e.text.indexOf("<!-- warning:"));
+    expect(comment.indexOf("-->")).toBeGreaterThan(comment.indexOf("evil.md"));
+    expect(e.text.match(/-->/g)).toHaveLength(2);
+  });
+
+  it("agents-md: escapes the untrusted description and carries no body-link warnings", () => {
+    const e = exportSkill(
+      { ...source, description: "Use [click](javascript:alert(1)) <b>now</b>\n# H", skillMd: source.skillMd + "[x](references/gone.md)\n" },
+      "agents-md",
+    );
+    expect(e.text).toContain("Use \\[click\\](javascript:alert(1)) \\<b\\>now\\</b\\> \\# H");
+    expect(e.text).not.toMatch(/(?<!\\)\]\(javascript/);
+    expect(e.warnings).toEqual([]);
   });
 
   it("passes link warnings through", () => {
     const e = exportSkill({ ...source, skillMd: source.skillMd + "[x](references/gone.md)\n" }, "system-prompt");
-    expect(e.warnings).toEqual(["link to references/gone.md is not a file of this skill: kept as text"]);
+    expect(e.warnings).toEqual([{ code: "link_not_in_manifest", message: "link to references/gone.md is not a file of this skill: kept as text" }]);
   });
 });
