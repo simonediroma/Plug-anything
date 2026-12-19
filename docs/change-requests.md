@@ -175,3 +175,56 @@ M7: the measured test runs three tasks with and without the skill on a declared 
 - [ ] Implement in a dedicated PR
 
 **Jira:** not connected — this entry is authoritative
+
+---
+
+## CR-6 — M7/M14 — Measured tests as benchmarks: fixed versioned suites, repeated runs, intervals, pass^k
+
+**Date:** 2026-12-19
+**Status:** PROPOSED (draft, owner decisions pending)
+
+**Original requirement (from PRD)**
+§3 (CR-5, spec v2.6): one measured test per version. Three tasks come from `evals/evals.json`, or are generated from `SKILL.md` when missing, and each runs once with and once without the skill. Embodied skills add a behaviour score from three scenarios (author-written or generated), also run once. §5: "Scores are measured, never estimated. Model and tasks always declared."
+
+**Problem (measured 2026-12-18/19)**
+- **Unstable scores.** Two re-tests of the same versions on the same day moved scores by 10–30 points:
+  - behaviour: `fry-an-egg` 85/69 → 50/50, `walk-around-obstacles` 90/70 → 60/70 (worse with the skill);
+  - text: `kung-fu` 92/69 → 75/67.
+  Tasks and scenarios are regenerated on every run, and 3 cases × 1 run carry no measure of variance.
+- **Flattering evals.** Evals written in the same session as the skill favour it (`train-a-microduck-move` 92/17, lessons).
+- **No comparison.** Two skills for the same job are measured on different tasks, so their scores cannot be compared.
+
+**Changed requirement (proposal)**
+Apply how LLM benchmarks are run (fixed versioned sets, repeated runs, reported variance, reliability metrics, held-out items) to skills:
+
+1. **Benchmark suites.** A benchmark is a fixed, versioned set of text tasks (prompt + assertions) and, for embodied categories, behaviour scenarios (`io.pluganything/scenario` format, CR-5). Each one belongs to a category, e.g. `bench/biped-safety@1.0`, `bench/cooking@1.0`, `bench/skill-authoring@1.0`. Items are never regenerated, and a change is a new version. Suites live in the repo (`benchmarks/<name>/<version>/`) and change only by reviewed PR.
+2. **Which suite a skill runs.** A skill declares its category in frontmatter `metadata` (declared extension, e.g. `io.pluganything/benchmark: "biped-safety"`). The pipeline checks the suite exists. A skill whose category has no suite keeps today's method, labelled as such ("own evals" / "generated").
+3. **Repeated runs.** Each item runs **N times** with and N times without the skill (proposed N = 5). The score is the mean pass rate with a 95 % interval, e.g. "80 ± 6 with / 30 ± 5 without (n = 5 × 10 items)".
+4. **Reliability (pass^k).** For behaviour scenarios, also report the share of scenarios passed in **all** N runs ("stops every time: 7/10"). For a body, consistency matters more than the average.
+5. **Baseline reuse.** The "without" runs depend only on suite version + model, so they are measured once and reused by every skill on that suite, until either changes.
+6. **Comparability.** Skills on the same suite version and model can be ranked against each other (a per-suite leaderboard page). Ranking stays measured-only.
+7. **Declared everywhere.** Every score carries suite name and version, model, N, item count, and for behaviour the existing "simulated tools — no physics, no robot" note.
+
+**Decisions needed (owner)**
+- DECISION: **public vs. held-out items.** (a) everything public; (b) a public dev split plus a held-out test split stored outside the repo, used for the official score, with the suite description and item categories published; (c) public now, held-out later. Option (b) conflicts with §5 "tasks always declared", which would need rewording to "suite and version always declared".
+- DECISION: **who writes suites:** the owner only, contributors by PR with the owner's review, or the same human review as embodied skills (`reviewedBy`).
+- DECISION: **N and item count:** proposed N = 5 and 10 items per suite (8 text + 2 behaviour for embodied categories). Measured cost on Haiku 5.5 today is about $0.007 per text run (3 items) and about $0.014 per behaviour run (3 scenarios). For 10 items × 5 runs that is roughly $0.10–0.25 per skill, before baseline reuse. The cap stays $20/month.
+- DECISION: **what "verified" requires:** the benchmark score where a suite exists, otherwise today's method. Or only a benchmark score (skills without a suite stay "unverified").
+- DECISION: **first suites:** proposed `biped-safety@1.0` (walk-around-obstacles, kung-fu), `cooking@1.0` (fry-an-egg), `skill-authoring@1.0` (create-a-skill), `robot-coding@1.0` (train-a-microduck-move, connect-microduck-to-an-agent).
+
+**Impact**
+- Macros affected: M7/M14 (runner: suites, N runs, intervals, pass^k, baseline cache), M5 (pipeline validates the suite reference and the suites), UI-1/UI-2 (score display with intervals, leaderboard page), M2/M3/M9 (score fields in `fetch`/`search`/registry)
+- New data: suite versions and items (repo + D1), per-run results per item, baseline cache keyed by suite version + model (new migration)
+- PRD sections to update: §3 measured tests and "verified", §5 message 2 (if held-out items), §9 constraints (suites, review), §10 limitations (suite coverage, held-out trade-off)
+- Risks:
+  - suites overfit by authors, mitigated by held-out items (if chosen) and versioning;
+  - cost growth, mitigated by baseline reuse and the cap;
+  - few suites at the start, mitigated by the labelled fallback.
+
+**Action taken**
+- [ ] Owner decisions above
+- [ ] PRD sections updated (via /cdp:integrate)
+- [ ] Macro prompt generated
+- [ ] Implement in a dedicated PR
+
+**Jira:** not connected — this entry is authoritative
