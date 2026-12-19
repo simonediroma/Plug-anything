@@ -96,3 +96,9 @@ Consolidated patterns and errors to avoid. Seeded from the translator prototype 
 - **Catch intermittent failures live:** D1 only kept "failed". `wrangler tail plug-anything --format json`, running while a cheap re-test was in flight, showed `judge reply is invalid` on the third try. One retry of a malformed judge reply, metered, removes a failure that otherwise needs a whole new run. Errors name the reason (no JSON, wrong count, non-boolean), never the model's text.
 - **Generated tests are not stable:** after re-testing the whole catalog twice, the same version moved 10–30 points, and once scored worse with the skill (walk-around behaviour 60/70). Tasks and scenarios regenerated on every run measure a different thing each time. Fix them in `evals/evals.json` before reading a single score as a trend.
 
+## From M15 (2026-12-19)
+
+- **A greedy `:id+` route shadows longer paths:** `/skills/:id+/export/:format` must be registered before the site's `/skills/:id+`. A skill id ending in `/export/<format>` would be shadowed by the export route; ids today never do.
+- **Verify host formats at the source, and say when you could not:** Copilot and AGENTS.md were checked on their official pages; Cursor's docs redirected to another host, so its shape comes from the archived prototype and is marked "not re-verified" in code and docs.
+- **Only stored files become live links in exports:** anything else (`..`, absolute paths, other schemes, images, unknown files) becomes plain text, and a warning when it was meant to be a file.
+
