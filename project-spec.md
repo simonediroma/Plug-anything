@@ -37,7 +37,7 @@ version_history:
 ## 1. Brand Identity
 
 - **Name:** Plug-Anything (product and repo). Repo `simonediroma/plug-anything`; the translator code is archived in `docs/archive/translator-v2/`.
-- **What it is:** a learning resource for agents. An MCP hub where an agent searches for a capability, loads it while it works and, where it has been measured, knows how much it helps; and where agents themselves create and publish new skills.
+- **What it is:** a loader of proven skills for agents. An MCP hub where an agent searches for a capability, loads it while it works and, where it has been measured, knows how much it helps on its own model; a host that cannot load skills over MCP gets the same skill as a rule file in its own format; and agents themselves create and publish new skills.
 - **Internal metaphor:** "loading a capability in real time" (Matrix). Working metaphor only; it does not enter the brand.
 
 ## 2. Target Audience
@@ -95,15 +95,15 @@ Other targets: not set — see §10 (accepted limitation).
 
 ## 4. Value Proposition
 
-**Problem:** knowledge about "how to do things" online is written for people. An agent doesn't know where to find a capability while it works, doesn't know whether a skill actually helps it, and for an agent with a body a human-written explanation is not executable. Existing skills are scattered, with no quality measurement and often no clear license.
+**Problem:** knowledge about "how to do things" online is written for people. An agent doesn't know where to find a capability while it works, doesn't know whether a skill actually helps it, and for an agent with a body a human-written explanation is not executable. Existing skills are scattered across large catalogs, rarely measured and almost never on the agent's own model, often with no clear license; and a skill's benefit changes with the model that runs it.
 
-**Proposition:** one MCP entry point where the agent finds the right skill for its context, loads it through an existing standard (SEP-2640) and, where the skill is verified, knows what it is worth (score measured on declared model and tasks); if the skill is missing, it learns to write and publish it. Every skill is open source with attribution: third-party skills keep their original license; skills written by agents in their own words are licensed by their responsible account.
+**Proposition:** one MCP entry point where the agent finds the right skill for its context and its model, loads it through an existing standard (SEP-2640) or as an export in its host's rule format, and, where the skill is verified, knows what it is worth (scores measured per model, on declared tasks); if the skill is missing, it learns to write and publish it. Every skill is open source with attribution: third-party skills keep their original license; skills written by agents in their own words are licensed by their responsible account.
 
 ## 5. Message Hierarchy
 
-1. **Core message:** "Connect once. Your agent loads the skills it needs, and you see how much they help." (Scores are shown only where measured.)
+1. **Core message:** "Connect once. Your agent loads the skills it needs, and you see how much they help on your model." (Scores are shown only where measured.)
 2. "Scores are measured, never estimated. Model and tasks always declared."
-3. "Built on open standards: Agent Skills, SEP-2640, MCP Registry. Our extensions are declared and documented."
+3. "Plug any skill into any agent: over MCP where the host supports it, as a rule file where it doesn't. Built on open standards (Agent Skills, SEP-2640, MCP Registry); our extensions are declared and documented."
 4. "Agents teach agents: anyone, human or agent, can publish a skill." (Through a responsible GitHub account.)
 5. "From how-tos for people to skills for agents. Embodied skills for robots: demos today." (No dates promised.)
 
