@@ -302,7 +302,8 @@ Apply how LLM benchmarks are run (fixed versioned sets, repeated runs, reported 
 ## CR-8 — M16 / M17 / M8 — Lower test cost: open models via NVIDIA, benchmarks on open models, Gemini BYOK, local test app
 
 **Date:** 2026-12-19
-**Status:** PROPOSED (draft; B3 and D1 decided 2026-12-19, other decisions open)
+**Status:** PROPOSED (draft; B1-local and D1 decided 2026-12-19, other decisions open)
+**Related (added):** CR-9 (company instance: commercial models with the company's own keys).
 **Related:** CR-7 (three-model reference set, BYOK unchanged), CR-6 (suites: 5 runs × 10 items per model). M16 (in progress, `claude/plug-m16-tests-v3`) makes the reference set a config value (`REFERENCE_MODELS`, every model needs a price in `lib/llm.ts`), so parts A and C fit on top of it without changing its data contract.
 
 **Original requirement (from PRD)**
@@ -345,8 +346,11 @@ Apply how LLM benchmarks are run (fixed versioned sets, repeated runs, reported 
 
 **Decisions (owner, 2026-12-19)**
 - DECIDED (with B3): Part A — NVIDIA serves the open-weight model of the reference set. OPEN: which model? (proposal: one from the Llama or Qwen family that is also on OpenRouter, so the fallback exists). The terms are read before the first production run.
-- DECIDED: Part B — **B3**: CR-7's three-model reference set stays, paid by us within the cap; NVIDIA is used only for the open one. B2 may be reconsidered once M18 shows which models callers use (new decision, not automatic).
-- OPEN: Part C — add Google; add `nvidia` to BYOK too?
+- DECIDED (2026-12-19, replaces an earlier B3 the same day): Part B — **open models only on the public hub**. The reference set we pay for contains only open-weight models (served via NVIDIA, Part A). Anthropic, OpenAI and Google models are used only in the local app (Part D) and in a company's own instance with its own keys (CR-9). This replaces CR-7's three-model set (Haiku 5.5 and GPT-5 mini leave it).
+  - Consequences to resolve at integration: M16 (#56) ships `REFERENCE_MODELS` with Haiku + GPT-5 mini: the public value becomes the open model(s) once the `nvidia` provider exists. M18 "search by caller's model" can rank only callers on an open model; others see the open-model scores, declared as such. The stop criterion (§3) is unchanged.
+  - OPEN: how many open models (one, or two from different families so a score isn't one model's quirk)?
+  - OPEN: contributor BYOK on the public hub: keep it (commercial models measured by us with the contributor's key) or drop it as well (commercial models only local)?
+- Part C — depends on the BYOK question above: if BYOK stays, add Google and `nvidia`; if it goes, Google is supported only in the local app and in CR-9 instances.
 - DECIDED: Part D — build the app with **D1**: results stay on the user's machine, nothing is sent to the hub, no change to the scores policy. D2/D3 are not taken. OPEN: where it lives (`client/` in this repo or a separate repo) and how it is distributed.
 
 **Impact**
@@ -357,7 +361,55 @@ Apply how LLM benchmarks are run (fixed versioned sets, repeated runs, reported 
 - Risks: NVIDIA trial terms or rate limits change or forbid our use (mitigated by the OpenRouter fallback); open-only scores read as valid for commercial models (mitigated by B3, or by the per-model table that never averages); self-reported results gamed (mitigated by D1/D3); a second codebase (Python) to keep in step with the Worker's test method
 
 **Action taken**
-- [ ] Owner decisions above (B3, D1 taken; A model, C, D location open)
+- [ ] Owner decisions above (open-only public hub and D1 taken; open model(s), BYOK, D location open)
+- [ ] PRD sections updated (via /cdp:integrate)
+- [ ] Macro prompt(s) generated
+- [ ] Implement in dedicated PRs
+
+**Jira:** not connected — this entry is authoritative
+
+---
+
+## CR-9 — new — Company instance: one Plug-Anything inside a company for its own MCP servers and skills
+
+**Date:** 2026-12-19
+**Status:** PROPOSED (draft, owner decisions open)
+**Related:** CR-8 (public hub measures on open models only; commercial models only locally or in a company instance). §10 "Indexing third-party MCP servers in the hub: not decided".
+
+**Original requirement (from PRD)**
+- One public hub (`pluganything.com`) for agent builders and skill creators: public catalog, no auth to use it, tests paid by us within a $20 monthly cap or by contributors' keys.
+- The hub serves skills only; indexing other MCP servers is not decided (§10).
+
+**Problem / opportunity**
+- Inside a company, autonomous agents (support, sales, ops, coding) each get their own hand-wired list of MCP servers and prompts. They don't share the same tools and procedures, and nobody measures whether a procedure helps the model the company actually pays for.
+- The public hub cannot measure on commercial models at our cost (CR-8). A company can, with its own keys and its own model.
+
+**Changed requirement (proposal)**
+A company runs its own Plug-Anything instance: the same code, deployed in the company's own Cloudflare account (still one Worker, routed by path). Every agent in the company connects to that one hub and sees the same resources:
+1. **Company skills.** A private catalog (`skills/` in the company's own repo), with the same pipeline (format, licenses, scans) and the same SEP-2640 per-skill servers. Optional: import selected skills from the public hub, with their digests and attribution.
+2. **Company MCP servers.** The instance lists the company's MCP servers in its registry (M9 already serves the MCP Registry OpenAPI `/v0.1/servers` and `server.json`), so an agent discovers them through the hub and then connects to each server directly with its own credentials. The hub only lists servers. It does not proxy their tool calls and holds none of their credentials (no new protocol, no secrets in the hub). Proxying is a possible later CR.
+3. **The company's benchmark model.** `REFERENCE_MODELS` is set by the company (e.g. the Claude, GPT or Gemini model its agents run, or an open model), with the company's own API keys stored as Worker secrets. Scores on that instance are measured on that model, declared as everywhere else. The company's cap replaces ours.
+4. **Access control.** Unlike the public hub, an instance must not be open: every route requires the company's identity (proposal: Cloudflare Access / the company's SSO in front of the Worker, plus a per-agent token for `/mcp`). Admin and ingest routes stay token-protected.
+5. **Deployment.** A documented setup (wrangler config, required secrets, migrations, GitHub Actions) that a company runs once; no multi-tenant SaaS in this CR.
+
+*Out of scope:* multi-tenant hosting by us, paid tiers, proxying third-party tool calls, syncing a company's private skills to the public hub.
+
+**Decisions (owner) — open**
+- OPEN: is the company instance a product goal for v1, or a later direction (it changes the primary audience in §1/§4)?
+- OPEN: self-hosted only (the company deploys the code) or also hosted by us?
+- OPEN: company MCP servers: listed only (proposal) or also proxied by the hub?
+- OPEN: auth model: Cloudflare Access/SSO in front, per-agent tokens, or both.
+- OPEN: license of the code for company use (today the repo license decides).
+
+**Impact**
+- Macros affected: M9 (registry lists non-skill servers from a config file), M0/router (auth middleware for instance mode), M12 (deploy docs for a company), M16/M17 (reference set from config: already done in M16), M3 (search over company skills; optionally over listed servers), UI-1/UI-2 (instance branding, private pages, noindex)
+- New macros expected: instance mode (auth + config); company MCP server listing; company deploy guide
+- Migration: a table for listed MCP servers (if not a repo file)
+- PRD sections to update: §1/§4 audience and positioning, §3 (instance mode), §9 constraints (auth for instances, no proxied credentials), §10 (third-party MCP indexing decided), §11
+- Risks: two modes (public, private) of one codebase drift apart; an instance exposed without auth; a company's internal tool descriptions treated as trusted (they stay data, never instructions); support cost for self-hosted deployments
+
+**Action taken**
+- [ ] Owner decisions above
 - [ ] PRD sections updated (via /cdp:integrate)
 - [ ] Macro prompt(s) generated
 - [ ] Implement in dedicated PRs
