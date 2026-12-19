@@ -21,15 +21,7 @@ export type SkillRow = {
   status: "unverified" | "verified";
   has_embodied: 0 | 1;
   current_version: string;
-  score_with: number | null;
-  score_without: number | null;
-  score_model: string | null;
-  score_tasks: number | null;
-  behaviour_with: number | null;
-  behaviour_without: number | null;
-  behaviour_model: string | null;
-  behaviour_scenarios: number | null;
-  behaviour_source: "evals" | "generated" | null;
+  // score_* and behaviour_* columns are retired (M16, migration 0007): scores are read from skill_scores only.
   on_behalf_of: string;
   on_behalf_of_id: number | null;
   created_by_agent: string | null;

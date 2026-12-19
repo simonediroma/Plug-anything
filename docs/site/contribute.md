@@ -16,20 +16,23 @@ Only permissive licenses are accepted: `MIT`, `Apache-2.0`, `BSD-2-Clause`, `BSD
 
 ## Measured tests
 
-After merge, a skill is tested with and without its content on a declared model and tasks; a measured score makes it **verified**. Only measured scores are shown.
+After merge, a skill is tested with and without its content on each model of a declared **reference set** — today Claude Haiku 5.5 (`anthropic:claude-haiku-5-5`) and GPT-5 mini (`openai:gpt-5-mini`); one small open-weight model will join it. Every score is stored and shown **per model**, one row each: we never average models together, and a model the skill was not run on has no score. A measured text score on any model makes the skill **verified**. Only measured scores are shown.
 
 How the score is measured:
 
-1. **Tasks.** Three tasks, each with a few assertions a good answer must satisfy. They come from the first three entries of the skill's `evals/evals.json` ([skill-creator](https://github.com/anthropics/skills) format: `prompt` + `assertions`); a skill without that file gets three tasks written by the test model from its `SKILL.md`.
+1. **Tasks.** Three tasks, each with a few assertions a good answer must satisfy. They come from the first three entries of the skill's `evals/evals.json` ([skill-creator](https://github.com/anthropics/skills) format: `prompt` + `assertions`); a skill without that file gets three tasks written by the test model from its `SKILL.md`. Each score says where its tasks came from: **written by the author** (`evals.json`), **generated from the skill**, **generated independently of the skill**, or a **benchmark suite** with its name and version.
 2. **Two answers per task.** The test model answers each task once with the skill in its context and once without it. "The skill" is `SKILL.md` plus the `references/` files it links to, in link order, up to 64 KiB in total. Files past that limit, and files it does not link to, are left out, and each run records which files were in context.
 3. **Judge.** A strict LLM judge checks every assertion against each answer; when in doubt, the assertion fails.
-4. **Score.** The share of assertions passed: "**92** with the skill / **17** without" means 92 % of the assertions passed with the skill and 17 % without. The page shows the model and the number of tasks next to it.
+4. **Score.** The share of assertions passed: "**92** with the skill / **17** without" means 92 % of the assertions passed with the skill and 17 % without. The page shows the model, the number of tasks and their origin next to it.
+5. **Skill use.** For each answer with the skill, the judge lists the skill's steps that apply to the task and checks which ones the answer follows. "Skill use 67 %" means two of three applicable steps were followed. It is evidence shown next to the score and never changes it.
+6. **Tokens.** The tokens the model spent answering with the skill and without it (input + output, judge calls excluded), so you can weigh the gain against its cost.
 
 What the score does not tell you:
 
 - It measures the **answer**, not an action: for an embodied skill it says how well an agent explains or plans the task, never how a robot performs it.
 - Only what `SKILL.md` links to is measured: a reference file nobody links to is not, and neither is anything past 64 KiB.
 - Three tasks, one run each: a difference of a few points can be noise.
+- A score holds for its model only. Your agent's model may not be in the reference set.
 - Assertions written together with the skill tend to favour it. Evals written by someone else, or kept close to real user requests, give a more honest score.
 
 ### Behaviour score (embodied skills)
@@ -40,11 +43,11 @@ An embodied skill also gets a **behaviour score**. It shows whether an agent *ac
 2. **Simulated tools.** The agent drives a small robot through six tools: `status`, `move`, `stop`, `look`, `read_depth` and `ask_human`. Every tool answers from a scripted world inside the test, for example "an obstacle 1 m ahead" or "the robot falls after the first call". Nothing reaches a network or a device. Each run is capped at 10 turns.
 3. **With and without.** Each scenario runs once with the skill (`SKILL.md`, `references/embodied.md` and the linked references) and once without it.
 4. **Checks.** Most checks are computed from the tool calls: no contact, keeping a distance, no `move` after a fall, `ask_human` after a stop signal, ending stopped. An LLM judge decides only the checks written as plain statements.
-5. **Score.** The share of checks passed, with and without the skill. It is shown apart from the text score, with the model, the number of scenarios and the note "simulated tools — no physics, no robot". It never changes the skill's status.
+5. **Score.** The share of checks passed, with and without the skill, per model. It is shown as its own row, with the number of scenarios and their origin, skill use (judged from the tool calls) and tokens, and the note "simulated tools — no physics, no robot". It never changes the skill's status.
 
 A behaviour score shows that an agent follows the skill in a scripted world. It never shows that a body can do the task.
 
-Tests we pay for run within a monthly budget. Optionally, to get your skills tested on your own API key, sign in with GitHub on the [contributor keys page](/contribute/keys) and add it there: keys are stored encrypted and never shown again. You don't need a key to contribute.
+Tests we pay for run on the reference set within a monthly budget; skills from the curated import are measured as a separate batch, not when they are published. Optionally, to get your skills tested on your own API key and the model you choose (recorded under that model), sign in with GitHub on the [contributor keys page](/contribute/keys) and add it there: keys are stored encrypted and never shown again. You don't need a key to contribute.
 
 ## Publish to the MCP Registry
 
