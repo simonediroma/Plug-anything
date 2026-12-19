@@ -17,3 +17,8 @@ export type Prepared = { source: ExportSource; body: string; note: string; warni
 
 // YAML double-quoted scalar on one line (JSON strings are valid YAML).
 export const yamlString = (s: string) => JSON.stringify(s.replace(/\s+/g, " ").trim());
+
+// Warnings as Markdown comments, one per line, where the format allows comments (Cursor, Copilot). `--` is broken
+// up so a manifest path can never close the comment early.
+export const warningComments = (warnings: string[]) =>
+  warnings.map((w) => `<!-- warning: ${w.replaceAll("--", "- -")} -->\n`).join("");

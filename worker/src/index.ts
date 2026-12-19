@@ -2,6 +2,7 @@ import { routes as adminRoutes } from "./admin/routes";
 import { logRequest, mcpCalls } from "./admin/log";
 import { ingestHandler } from "./catalog/admin";
 import { routes as registryRoutes } from "./hub/registry/routes";
+import { routes as exportRoutes } from "./exports/routes";
 import { mcpHandler } from "./hub/mcp";
 import { routes as keyRoutes } from "./keys/routes";
 import { handle, type Route } from "./lib/router";
@@ -18,6 +19,7 @@ const routes: Route[] = [
   ...skillRoutes,
   ...registryRoutes,
   ...keyRoutes,
+  ...exportRoutes, // before siteRoutes: /skills/:id+ would match export paths
   ...siteRoutes,
   ...adminRoutes,
   ...testRoutes,

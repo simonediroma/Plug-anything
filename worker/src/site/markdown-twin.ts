@@ -1,5 +1,7 @@
 import { behaviourScore } from "../catalog/scores";
 import { getSkill, type SkillRow } from "../catalog/store";
+import { FORMATS } from "../exports/index";
+import { exportPath, FORMAT_LABELS } from "../exports/routes";
 import { skillUri } from "../hub/search";
 import { AppError } from "../lib/errors";
 import type { Params } from "../lib/router";
@@ -73,6 +75,10 @@ export function skillTwinHandler(_request: Request, env: Env, params: Params): P
       "```",
       "",
       `Other hosts: add a remote MCP server with the URL above, or install the hub at \`${env.APP_URL}/mcp\` to search all skills.`,
+      "",
+      "## Use it in other tools",
+      "",
+      ...FORMATS.map((f) => `- [${FORMAT_LABELS[f]}](${env.APP_URL}${exportPath(row.id, f)})`),
       "",
       "## License and provenance",
       "",

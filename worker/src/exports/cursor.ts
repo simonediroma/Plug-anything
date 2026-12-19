@@ -1,5 +1,5 @@
 import type { Export, Prepared } from "./types";
-import { yamlString } from "./types";
+import { warningComments, yamlString } from "./types";
 
 // Cursor project rule, `.cursor/rules/<name>.mdc`: frontmatter `description`, `globs`, `alwaysApply`; a rule with a
 // description and no globs is "Agent Requested" (the agent loads it when the description matches).
@@ -9,7 +9,7 @@ import { yamlString } from "./types";
 export const CURSOR_SOFT_LIMIT = 6000; // prototype's suggested size for one rule, characters
 
 export function cursor({ source, body, note, warnings }: Prepared): Export {
-  const text = `---\ndescription: ${yamlString(source.description)}\nalwaysApply: false\n---\n<!-- ${note} -->\n\n${body}`;
+  const text = `---\ndescription: ${yamlString(source.description)}\nalwaysApply: false\n---\n<!-- ${note} -->\n${warningComments(warnings)}\n${body}`;
   const extra = text.length > CURSOR_SOFT_LIMIT
     ? [`cursor: ${text.length} characters, over the ${CURSOR_SOFT_LIMIT} suggested for one rule; consider moving long sections to separate files`]
     : [];
