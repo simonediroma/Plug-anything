@@ -4,7 +4,7 @@
 
 | Artifact | Verdict | Date |
 |---|---|---|
-| project-spec.md | proceed | 2026-12-18 |
+| project-spec.md | proceed | 2026-12-19 |
 
 ## The principal risk
 

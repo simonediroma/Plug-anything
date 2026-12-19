@@ -181,7 +181,7 @@ M7: the measured test runs three tasks with and without the skill on a declared 
 ## CR-7 — M13 / M7 / M3 — Loader of proven skills: per-model scores, independent tasks, host-format exports
 
 **Date:** 2026-12-18
-**Status:** PROPOSED — integration into the spec in progress (owner decisions recorded 2026-12-19)
+**Status:** APPLIED (spec v3.0, 2026-12-19) — implementation pending
 **Related:** CR-6 (measured tests as benchmarks, drafted in parallel on `claude/plug-m14-catalog-retest`, PR #50). CR-6 defines *which tasks* run and how often; this CR defines *on which models* and how skills reach hosts. Where both apply, tasks come from CR-6's suites and this CR's "independent tasks" is the fallback for a skill without a suite.
 
 **Original requirement (from PRD)**
@@ -216,14 +216,15 @@ M7: the measured test runs three tasks with and without the skill on a declared 
 
 *Out of scope:* rewriting a skill per model ("adapted variants"), paid tiers, physics simulation (as in CR-5).
 
-**Decisions (owner)**
-- OPEN: the model set for Part C (proposal: `claude-haiku-5-5`, `gpt-5-mini`, one small open-weight model via OpenRouter) and who pays (project key within the cap; BYOK unchanged).
-- OPEN: what "verified" means with several models (proposal: a measured gain on at least one declared model; the per-model table is always shown).
-- OPEN: default of `search` when the caller gives no model (proposal: today's ranking, unchanged).
-- OPEN: how `search`/`fetch` carry the model and the export format. The OpenAI MCP `search`/`fetch` shape has no such fields; proposal: optional arguments declared as an `io.pluganything/*` extension and documented, exports also at plain HTTP URLs under the skill page.
-- OPEN: first export formats (proposal: the four in Part B) and whether the archived Python is ported or rewritten in TypeScript (proposal: rewritten in the Worker; the archive stays reference only).
-- OPEN: the monthly cap. Part C multiplies test cost by the number of models; estimate from `test_runs.cost_usd` before integrating.
-- OPEN: stop criterion (proposal: within 60 days of Part C going live, at least 5 outside agents that call `search` and then load a skill, read from the activity log; otherwise fall back to the measurement tool alone).
+**Decisions (owner, 2026-12-19)**
+- DECIDED: reference set of three models: Claude Haiku 5.5, GPT-5 mini and one small open-weight model (not chosen yet). We pay within the cap; BYOK unchanged.
+- DECIDED: "verified" keeps its meaning (the skill has a measured score). The proposal "a gain on at least one model" was not taken.
+- DECIDED: `search` with the caller's model returns all skills, those with a measured gain on that model first; nothing is hidden. This replaces the Part C proposal "only proven skills by default". Without a model the ranking is unchanged.
+- DECIDED: model and export format are optional `search`/`fetch` arguments declared under `io.pluganything/*`.
+- DECIDED: first export formats are Cursor rule, Copilot instructions, `AGENTS.md` entry and plain system prompt. Port or rewrite of the archived Python is left to the macro prompt (proposal: rewrite in TypeScript in the Worker).
+- DECIDED: the monthly cap stays $20.
+- DECIDED: the stop criterion enters the spec (§3): 5 distinct outside agents that search and then load a skill within 60 days of search by model going live.
+- DECIDED (added during integration): import and verification are two separate batches. Imported skills are published "unverified" and are not tested on ingest; their measured tests run later as their own batch, on a selection and in an order the owner decides (not decided yet, spec §10). Skills submitted by a contributor's PR are still tested on merge.
 
 **Impact**
 - Macros affected: M7/M14 (runner, plan, judge, consumer, per-model records), M3 (`search` arguments and ranking), M13 (sources), UI-1/UI-2 (per-model table, cost, export links, docs)
@@ -235,8 +236,8 @@ M7: the measured test runs three tasks with and without the skill on a declared 
 - Risks: cost growth; a per-model table read as a guarantee (mitigated by declared tasks and task origin); exports drifting from host formats as hosts change; a competitor adding per-model scores first
 
 **Action taken**
-- [ ] Owner decisions above
-- [ ] PRD sections updated (via /cdp:integrate)
+- [x] Owner decisions above (2026-12-19)
+- [x] PRD sections updated (via /cdp:integrate; spec v3.0, status hardened, not re-frozen)
 - [ ] Macro prompts generated
 - [ ] Implement in dedicated PRs
 

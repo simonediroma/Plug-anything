@@ -1,10 +1,13 @@
 ---
-version: 2.6
-status: frozen
+version: 3.0
+status: hardened
 created: 2026-12-14
 last_demolition_cycle: 2026-12-17
 demolition_cycles_count: 1
 version_history:
+  - version: 3.0
+    date: 2026-12-19
+    notes: "Reopened (text modified via /cdp:integrate): CR-7 written back — repositioned as a loader of proven skills (§1, §4, §5); §3 scores per model on a three-model reference set (verified keeps its meaning), search takes the caller's model (proven on it first, nothing hidden), host-format exports for hosts without SEP-2640, import and verification as separate batches, stop criterion (5 outside agents in 60 days); §7 exports as a touchpoint; §8 real competitors and new differentiators; §9 constraints for exports, per-model scores and the declared search/fetch arguments; §10 new limitations; §11 sources. Major: value proposition changed. Not re-frozen."
   - version: 2.6
     date: 2026-12-18
     notes: "Reopened (text modified via /cdp:integrate): CR-5 written back — §3 measured test sees SKILL.md plus linked references/ (≤ 64 KiB, all skills) and embodied skills get a separate behaviour score from simulated tools on a scripted world (never changes verified); §9 scenarios in evals.json via the declared io.pluganything/scenario field, generated when missing, no device commands or robot bridge; §10 Embodied testing updated (physics sim and real robots not planned). Re-frozen 2026-12-18 (author asked to re-freeze; cycle 1 integrated, no ACT NOW open)."
@@ -161,7 +164,7 @@ Technical and sober. No unmeasured promises. Site, code and README in English. T
 
 ## 10. Declared Limitations
 
-- **Success metrics without targets (accepted, cycle 1):** the metrics have no targets and some can be inflated (bot calls, low-value contributions). Accepted for now (author, 2026-12-17); to revisit before launch.
+- **Success metrics (accepted, cycle 1; updated CR-7):** one target exists, the stop criterion in §3; the other metrics have no targets and some can be inflated (bot calls, low-value contributions). "Distinct outside agent" is not defined yet: the activity log does not identify agents reliably, so the count needs a rule (e.g. distinct client and network, the owner's own calls excluded) before the 60 days start. Owner: author.
 - **SEP-2640 client support:** few clients support it (snapshot Oct 2026). Re-check against the official matrix before development. Owner: research before spec-to-code.
 - **Scan recall:** measured 2026-12-18 on the red-team set (Verify run 50357566969: static rules, one custom rule for pre-approval claims, LLM pass on Claude Haiku 5.5): 20 of 20 hidden injections caught (bar: 18), 0 false positives on 10 clean skills; the scan gates contributions as a required check. Still a limitation: the set has 20 examples, a new phrasing can pass, and a pass means "no findings", never "safe". Re-measure on every scanner, rule or model change. Owner: M6.
 - **Verified real physical values for embodied examples:** not defined who provides them (papers, datasets, our own measurements) or who reviews them. Owner: author + robotics expert.
@@ -175,6 +178,11 @@ Technical and sober. No unmeasured promises. Site, code and README in English. T
 - **State of the art of embodied skills:** to verify before claiming nobody offers them. Owner: research before launch.
 - **Divergence from standards:** the embodied `metadata` fields and the `io.pluganything/embodied` extension are our conventions; if Agent Skills or SEP-2640 introduce a different mechanism, embodied skills must be migrated. Owner: standards monitoring + upstream proposal once it works.
 - **Robotics formats to support first** as assets: not chosen. Owner: author + robotics expert.
+- **Per-model coverage:** scores exist only for the reference set and for models contributors bring. A caller on another model gets no score for its model, only the scores on the models tested. The reference set is three models and may not match what agents run. Owner: author.
+- **Test cost with three models:** each test costs about three times as much within the same $20 monthly cap, so fewer skills are measured per month; the open-weight model of the set is not chosen. Owner: author.
+- **Independent tasks:** tasks generated from material that is not the skill reduce flattering evals but do not remove the risk; the method is taken from OpenSkillEval, whose own benchmark is not used (five artifact task families only, Docker and agent CLIs, non-commercial cases). Fixed benchmark suites are proposed separately (CR-6, not integrated). Owner: author.
+- **Host formats drift:** export formats belong to their hosts and change without notice; an export can go stale until we update it. Exports are not tested: a score is measured on the skill, not on its exported form. Owner: author.
+- **Competitive snapshot (2026-12-18):** the rows added to §8 come from web research, not from hands-on tests; in particular, that Tessl shows no per-model scores is not verified. Re-check before launch. Owner: research before launch.
 
 ## 11. References & Source Materials
 
@@ -192,3 +200,7 @@ Technical and sober. No unmeasured promises. Site, code and README in English. T
 | Other | agentskills-modelcontextprotocol | https://pypi.org/project/agentskills-modelcontextprotocol/ |
 | Other | Test method (spike M4) | docs/archive/translator-v2/docs/spike-M4.md |
 | Other | Translator spec v2.0 (archived) | docs/archive/translator-v2/project-spec-v2.0.md |
+| Other | Change requests (CR-1…CR-7) | docs/change-requests.md |
+| Other | OpenSkillEval (method for independent tasks and skill-use check) | https://arxiv.org/abs/2605.23657 |
+| Other | SkillsBench (curated vs. self-generated skills) | https://arxiv.org/abs/2602.12670 |
+| Other | Tessl Registry (with/without skill evals) | https://tessl.io/registry |
