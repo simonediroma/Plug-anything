@@ -129,8 +129,13 @@ Technical and sober. No unmeasured promises. Site, code and README in English. T
 | AWS Knowledge MCP / Agent Toolkit | `search_documentation` over docs and skills, `retrieve_skill`, 60+ per-domain servers; skills evaluated for accuracy | AWS domain only, closed catalog |
 | Context7 (Upstash) | Two-step search, `tokens` budget, catalog open to contributions, remote + npx | Library documentation, not skills; no embodied layer |
 | `agentskills-modelcontextprotocol` | Skill folder → MCP server with tools | Pre-SEP-2640, non-compliant, immature (0.1.0) |
+| skills.sh, SkillsMP, ClawHub | Large skill directories and installers (tens to hundreds of thousands of skills) | No measured benefit; quality and safety vary widely |
+| Tessl Registry | Skill registry with with/without eval scores on generated scenarios | Scores not broken down by the caller's model; no runtime loading over SEP-2640 |
+| MCP skill-search servers (Skills Hub on Smithery, AgentSkillsHub, agentskill.sh, Skillselion) | Search large skill catalogs over MCP, some load a skill mid-task | No measured score per model to decide what to load |
+| Anthropic `skill-creator` evals | With/without benchmark for a skill's author, run locally | Not a catalog; results are not published or comparable |
+| Format converters (SkillKit `translate`, Cursor `/migrate-to-skills`) | Convert skills and rules between host formats | No catalog, no measurement |
 
-**Differentiators:** a neutral catalog that brings together skills from separate sources and domains (MS Learn and AWS each stay in their own); autonomous agents that create and publish skills; embodied skills in Agent Skills format served via MCP.
+**Differentiators:** we do not compete on catalog size. (1) Scores measured per model, with tasks declared, used to rank what an agent loads; (2) one skill reachable by any host: SEP-2640, `search`/`fetch`, or an export in the host's rule format; (3) embodied skills in Agent Skills format with a behaviour score; (4) agents that create and publish skills. The catalog stays neutral across sources and domains.
 
 ## 9. Constraints
 
