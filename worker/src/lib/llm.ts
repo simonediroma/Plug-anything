@@ -27,7 +27,9 @@ export function defaultModel(provider: Provider, testModel: string): string | nu
 }
 
 export type LlmRequest = { model: string; system?: string; prompt: string; maxTokens: number };
-export type LlmResult = { text: string; costUsd: number };
+// Tokens as the provider billed them (CR-7: the token cost of a skill is shown next to its score).
+export type Usage = { costUsd: number; inputTokens: number; outputTokens: number };
+export type LlmResult = { text: string } & Usage;
 
 // Mapped provider failure: carries an HTTP status and a code, never the provider's body or our key.
 export class LlmError extends Error {
@@ -79,7 +81,7 @@ async function postAnthropic(
   apiKey: string,
   model: string,
   body: Record<string, unknown>,
-): Promise<{ content: AnthropicBlock[]; costUsd: number }> {
+): Promise<{ content: AnthropicBlock[] } & Usage> {
   const data = (await post(
     "https://api.anthropic.com/v1/messages",
     { "x-api-key": apiKey, "anthropic-version": "2026-10-21" },
@@ -92,7 +94,7 @@ async function postAnthropic(
   }
   const costUsd = costOf("anthropic", model, usage.input_tokens, usage.output_tokens);
   if (data.stop_reason === "refusal") throw new LlmError("refusal", 200, costUsd);
-  return { content: data.content, costUsd };
+  return { content: data.content, costUsd, inputTokens: usage.input_tokens, outputTokens: usage.output_tokens };
 }
 
 const textOf = (content: AnthropicBlock[]) =>
@@ -102,12 +104,12 @@ const textOf = (content: AnthropicBlock[]) =>
     .join("");
 
 async function callAnthropic(apiKey: string, req: LlmRequest): Promise<LlmResult> {
-  const { content, costUsd } = await postAnthropic(apiKey, req.model, {
+  const { content, ...usage } = await postAnthropic(apiKey, req.model, {
     max_tokens: req.maxTokens,
     ...(req.system ? { system: req.system } : {}),
     messages: [{ role: "user", content: req.prompt }],
   });
-  return { text: textOf(content), costUsd };
+  return { text: textOf(content), ...usage };
 }
 
 const CHAT_URLS: Record<Exclude<Provider, "anthropic">, string> = {
@@ -128,7 +130,7 @@ async function postChat(
   model: string,
   maxTokens: number,
   body: Record<string, unknown>,
-): Promise<{ message: ChatMessage; costUsd: number }> {
+): Promise<{ message: ChatMessage } & Usage> {
   const data = (await post(CHAT_URLS[provider], { authorization: `Bearer ${apiKey}` }, {
     model,
     // Reasoning tokens count against this limit, so the cost estimate's max output still holds.
@@ -142,14 +144,14 @@ async function postChat(
   }
   const costUsd = costOf(provider, model, usage.prompt_tokens, usage.completion_tokens);
   if (message.refusal) throw new LlmError("refusal", 200, costUsd);
-  return { message, costUsd };
+  return { message, costUsd, inputTokens: usage.prompt_tokens, outputTokens: usage.completion_tokens };
 }
 
 async function callChatCompletions(provider: "openai" | "openrouter", apiKey: string, req: LlmRequest): Promise<LlmResult> {
-  const { message, costUsd } = await postChat(provider, apiKey, req.model, req.maxTokens, {
+  const { message, ...usage } = await postChat(provider, apiKey, req.model, req.maxTokens, {
     messages: [...(req.system ? [{ role: "system", content: req.system }] : []), { role: "user", content: req.prompt }],
   });
-  return { text: message.content ?? "", costUsd };
+  return { text: message.content ?? "", ...usage };
 }
 
 // CR-5 behaviour tests: one assistant turn of a tool-use loop. The transcript is provider-neutral.
@@ -160,12 +162,12 @@ export type Turn =
   | { role: "assistant"; text: string; calls: ToolCall[] }
   | { role: "tool"; results: { id: string; content: string }[] };
 export type ToolRequest = { model: string; system?: string; turns: Turn[]; tools: readonly ToolDef[]; maxTokens: number };
-export type ToolResult = { text: string; calls: ToolCall[]; costUsd: number };
+export type ToolResult = { text: string; calls: ToolCall[] } & Usage;
 
 export async function callLlmTools(cred: Credential, req: ToolRequest): Promise<ToolResult> {
   price(cred.provider, req.model);
   if (cred.provider === "anthropic") {
-    const { content, costUsd } = await postAnthropic(cred.apiKey, req.model, {
+    const { content, ...usage } = await postAnthropic(cred.apiKey, req.model, {
       max_tokens: req.maxTokens,
       ...(req.system ? { system: req.system } : {}),
       tools: req.tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.schema })),
@@ -186,9 +188,9 @@ export async function callLlmTools(cred: Credential, req: ToolRequest): Promise<
     const calls = content
       .filter((b) => b.type === "tool_use" && typeof b.id === "string" && typeof b.name === "string")
       .map((b) => ({ id: b.id!, name: b.name!, input: b.input ?? null }));
-    return { text: textOf(content), calls, costUsd };
+    return { text: textOf(content), calls, ...usage };
   }
-  const { message, costUsd } = await postChat(cred.provider, cred.apiKey, req.model, req.maxTokens, {
+  const { message, ...usage } = await postChat(cred.provider, cred.apiKey, req.model, req.maxTokens, {
     tools: req.tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.schema } })),
     messages: [
       ...(req.system ? [{ role: "system", content: req.system }] : []),
@@ -218,7 +220,7 @@ export async function callLlmTools(cred: Credential, req: ToolRequest): Promise<
       }
       return { id: c.id!, name: c.function!.name!, input };
     });
-  return { text: message.content ?? "", calls, costUsd };
+  return { text: message.content ?? "", calls, ...usage };
 }
 
 // One cheap authenticated call per provider, so a bad key fails when saved, not at test time.

@@ -1,0 +1,43 @@
+import { isProvider, supportsModel, type Provider } from "../lib/llm";
+
+// CR-7 reference set: every skill version is measured on each of these models (wrangler.toml REFERENCE_MODELS,
+// comma-separated `provider:model`). A score is stored under its ref, so the provider is part of the model's name.
+export type ModelRef = { ref: string; provider: Provider; model: string };
+
+// A model without a price in lib/llm.ts is rejected: its spend could not be measured against the cap.
+export function parseModelRef(ref: string): ModelRef {
+  const i = ref.indexOf(":");
+  if (i <= 0 || i === ref.length - 1) throw new Error(`model must be provider:model (got ${JSON.stringify(ref)})`);
+  const provider = ref.slice(0, i);
+  const model = ref.slice(i + 1);
+  if (!isProvider(provider)) throw new Error(`unknown provider ${JSON.stringify(provider)}`);
+  if (!supportsModel(provider, model)) throw new Error(`no price for ${ref}`);
+  return { ref, provider, model };
+}
+
+// Invalid entries are logged and left out; each run re-checks its own model before it starts.
+export function referenceModels(env: Env): ModelRef[] {
+  const out: ModelRef[] = [];
+  for (const entry of String(env.REFERENCE_MODELS ?? "").split(",")) {
+    const ref = entry.trim();
+    if (!ref || out.some((m) => m.ref === ref)) continue;
+    try {
+      out.push(parseModelRef(ref));
+    } catch (e) {
+      console.error("REFERENCE_MODELS entry skipped", { error: (e as Error).message });
+    }
+  }
+  return out;
+}
+
+const KEYS: Record<Provider, "ANTHROPIC_API_KEY" | "OPENAI_API_KEY" | "OPENROUTER_API_KEY"> = {
+  anthropic: "ANTHROPIC_API_KEY",
+  openai: "OPENAI_API_KEY",
+  openrouter: "OPENROUTER_API_KEY",
+};
+
+// One project key per provider; OPENAI_API_KEY and OPENROUTER_API_KEY are optional secrets.
+export function projectKey(env: Env, provider: Provider): string | null {
+  const key = (env as unknown as Record<string, unknown>)[KEYS[provider]];
+  return typeof key === "string" && key !== "" ? key : null;
+}

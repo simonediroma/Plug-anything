@@ -7,7 +7,7 @@ import { parseScenario, SCENARIOS, type Scenario } from "./scenario";
 import { SimWorld, TOOLS, type Trace } from "./world";
 
 // One metered assistant turn of a tool-use loop (CR-5); the consumer adds each call's cost to the run.
-export type AskTools = (req: Omit<ToolRequest, "model">) => Promise<ToolResult>;
+export type AskTools = (req: Omit<ToolRequest, "model">) => Promise<Pick<ToolResult, "text" | "calls">>;
 
 export const MAX_TURNS = 10;
 const MAX_CALLS_PER_TURN = 5;
