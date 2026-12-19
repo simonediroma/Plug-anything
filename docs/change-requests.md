@@ -227,7 +227,7 @@ Apply how LLM benchmarks are run (fixed versioned sets, repeated runs, reported 
 **Action taken**
 - [x] Owner decisions above (2026-12-19)
 - [x] PRD sections updated (via /cdp:integrate; spec v3.1, frozen 2026-12-19)
-- [ ] Macro prompt generated
+- [x] Macro prompt generated (`prompts/M17_benchmark_suites.md`)
 - [ ] Implement in a dedicated PR
 
 ---
@@ -292,7 +292,7 @@ Apply how LLM benchmarks are run (fixed versioned sets, repeated runs, reported 
 **Action taken**
 - [x] Owner decisions above (2026-12-19)
 - [x] PRD sections updated (via /cdp:integrate; spec v3.0, status hardened, not re-frozen)
-- [ ] Macro prompts generated
+- [x] Macro prompts generated (`prompts/M15_host_exports.md`, `M16_measured_tests_v3.md`, `M18_search_by_model.md`; suites in `M17_benchmark_suites.md`)
 - [ ] Implement in dedicated PRs
 
 **Jira:** not connected — this entry is authoritative
