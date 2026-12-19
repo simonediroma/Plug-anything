@@ -302,7 +302,7 @@ Apply how LLM benchmarks are run (fixed versioned sets, repeated runs, reported 
 ## CR-8 — M16 / M17 / M8 — Lower test cost: open models via NVIDIA, benchmarks on open models, Gemini BYOK, local test app
 
 **Date:** 2026-12-19
-**Status:** PROPOSED (draft, owner decisions open)
+**Status:** PROPOSED (draft; B3 and D1 decided 2026-12-19, other decisions open)
 **Related:** CR-7 (three-model reference set, BYOK unchanged), CR-6 (suites: 5 runs × 10 items per model). M16 (in progress, `claude/plug-m16-tests-v3`) makes the reference set a config value (`REFERENCE_MODELS`, every model needs a price in `lib/llm.ts`), so parts A and C fit on top of it without changing its data contract.
 
 **Original requirement (from PRD)**
@@ -343,11 +343,11 @@ Apply how LLM benchmarks are run (fixed versioned sets, repeated runs, reported 
 
 *Out of scope:* running models locally inside the Worker; a hosted UI for local results; paid tiers.
 
-**Decisions (owner) — open**
-- OPEN: Part A — use NVIDIA for the open model(s)? Which model? (proposal: one from the Llama or Qwen family that is also on OpenRouter, so the fallback exists). The terms are read before the first production run.
-- OPEN: Part B — B1, B2 or B3 (recommended: B3 now, B2 once M18 shows which models callers use).
+**Decisions (owner, 2026-12-19)**
+- DECIDED (with B3): Part A — NVIDIA serves the open-weight model of the reference set. OPEN: which model? (proposal: one from the Llama or Qwen family that is also on OpenRouter, so the fallback exists). The terms are read before the first production run.
+- DECIDED: Part B — **B3**: CR-7's three-model reference set stays, paid by us within the cap; NVIDIA is used only for the open one. B2 may be reconsidered once M18 shows which models callers use (new decision, not automatic).
 - OPEN: Part C — add Google; add `nvidia` to BYOK too?
-- OPEN: Part D — build the app? If so, D1, D2 or D3 (recommended: D1 first, then D3; D2 only with an explicit scores-policy change), and where it lives.
+- DECIDED: Part D — build the app with **D1**: results stay on the user's machine, nothing is sent to the hub, no change to the scores policy. D2/D3 are not taken. OPEN: where it lives (`client/` in this repo or a separate repo) and how it is distributed.
 
 **Impact**
 - Macros affected: M16 (provider and prices; reference set is already config), M17 (which models suites run on, if B1/B2), M8 (new BYOK providers and key checks), M18 (ranking coverage if B1/B2), UI-1/UI-2 (provider/model labels, "free tier" note, docs for the app)
@@ -357,7 +357,7 @@ Apply how LLM benchmarks are run (fixed versioned sets, repeated runs, reported 
 - Risks: NVIDIA trial terms or rate limits change or forbid our use (mitigated by the OpenRouter fallback); open-only scores read as valid for commercial models (mitigated by B3, or by the per-model table that never averages); self-reported results gamed (mitigated by D1/D3); a second codebase (Python) to keep in step with the Worker's test method
 
 **Action taken**
-- [ ] Owner decisions above
+- [ ] Owner decisions above (B3, D1 taken; A model, C, D location open)
 - [ ] PRD sections updated (via /cdp:integrate)
 - [ ] Macro prompt(s) generated
 - [ ] Implement in dedicated PRs
