@@ -20,11 +20,12 @@ export function monthlyCap(env: Env): number {
   return Number.isFinite(cap) ? cap : 0;
 }
 
-// Project-key runs only (Anthropic, TEST_MODEL). Upper bound: every call uses its max output; skill text ≈ 4 chars per token.
+// Project-key runs only (Anthropic, TEST_MODEL). Upper bound: every call uses its max output and every judge call is
+// asked twice (judge.ts retries a malformed reply); skill text ≈ 4 chars per token.
 export function estimateCost(model: string, skillChars: number, tasks: number): number {
   const skill = Math.ceil(skillChars / 4);
-  const input = skill + 500 + tasks * (skill + 500 + 500 + 2 * (4000 + 1000));
-  const output = 4000 + tasks * (2 * 4000 + 2 * 2000);
+  const input = skill + 500 + tasks * (skill + 500 + 500 + 4 * (4000 + 1000));
+  const output = 4000 + tasks * (2 * 4000 + 4 * 2000);
   const p = price("anthropic", model);
   return (input * p.input + output * p.output) / 1_000_000;
 }
@@ -36,12 +37,12 @@ export function deferDelaySeconds(now: Date): number {
 }
 
 // CR-5 behaviour test upper bound: scenario generation, then per scenario two tool loops of MAX_TURNS turns whose input
-// grows with the transcript, plus up to 8 single-assertion judge calls per run. Same pricing as estimateCost.
+// grows with the transcript, plus up to 8 single-assertion judge calls per run, each possibly asked twice. Same pricing as estimateCost.
 export function estimateBehaviourCost(model: string, contextChars: number, scenarios = 3, turns = 10): number {
   const ctx = Math.ceil(contextChars / 4);
   const loop = (system: number) => turns * (system + 1000 + turns * 600);
-  const input = ctx + 1500 + scenarios * (loop(ctx + 300) + loop(300) + 16 * 3000);
-  const output = 4000 + scenarios * (2 * turns * 1000 + 16 * 2000);
+  const input = ctx + 1500 + scenarios * (loop(ctx + 300) + loop(300) + 32 * 3000);
+  const output = 4000 + scenarios * (2 * turns * 1000 + 32 * 2000);
   const p = price("anthropic", model);
   return (input * p.input + output * p.output) / 1_000_000;
 }
