@@ -5,7 +5,8 @@ import { generateScenarios, runBehaviour, type AskTools } from "./behaviour/loop
 import { SCENARIOS, scenariosFromEvals } from "./behaviour/scenario";
 import { deferDelaySeconds, estimateBehaviourCost, estimateCost, monthlyCap, spentThisMonth } from "./budget";
 import { parseModelRef, projectKey, referenceModels, type ModelRef } from "./models";
-import { generatePlan, planFromEvals, TASKS, type Ask, type Meter } from "./plan";
+import { generateIndependentPlan } from "./independent";
+import { generatePlan, planFromEvals, TASKS, type Ask, type Meter, type Plan } from "./plan";
 import { buildSkillContext, type FileReaders, type SkillContext } from "./context";
 import { runTest } from "./run";
 
@@ -108,7 +109,19 @@ async function failRun(env: Env, msg: JobMessage, reason: string | null): Promis
   msg.ack();
 }
 
-const ORIGINS = { evals: "author", generated: "generated-from-skill" } as const;
+const ORIGINS = { evals: "author", generated: "generated-from-skill", independent: "generated-independent" } as const;
+
+// CR-7: a skill without author-written evals gets independent tasks (description + category, verified against the
+// skill). If none survives the verifier or the reply is unusable, the run falls back to tasks generated from the skill,
+// labelled as such, with the reason on the plan. Provider errors are not swallowed: they keep their retry rules.
+async function planWithoutEvals(ask: Ask, skill: { id: string; description: string }, skillMd: string): Promise<Plan & Record<string, unknown>> {
+  try {
+    return await generateIndependentPlan(ask, { id: skill.id, description: skill.description, skillMd });
+  } catch (e) {
+    if (e instanceof LlmError) throw e;
+    return { ...(await generatePlan(ask, skillMd)), independentFailed: (e as Error).message };
+  }
+}
 
 export async function handleTestJob(env: Env, msg: JobMessage): Promise<void> {
   const job = msg.body;
@@ -217,7 +230,7 @@ export async function handleTestJob(env: Env, msg: JobMessage): Promise<void> {
       plan = JSON.stringify({ source, scenarios: res.scenarios });
     } else {
       const evals = await readFile(env, job.versionDigest, "evals/evals.json");
-      const p = evals !== null ? planFromEvals(evals) : await generatePlan(ask, skillMd!);
+      const p = evals !== null ? planFromEvals(evals) : await planWithoutEvals(ask, skill!, skillMd!);
       await env.DB.prepare("UPDATE test_runs SET plan = ? WHERE id = ?").bind(JSON.stringify(p), job.runId).run();
       result = await runTest(ask, context.text, p);
       origin = ORIGINS[p.source];

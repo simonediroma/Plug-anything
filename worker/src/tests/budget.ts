@@ -22,11 +22,14 @@ export function monthlyCap(env: Env): number {
 
 // Project-key runs only, priced on the run's own provider and model (CR-7 reference set). Upper bound: every call uses
 // its max output and every judge and skill-use call is asked twice (both retry a malformed reply); skill text ≈ 4 chars
-// per token. Per task: 2 agent runs, 2 judge calls and 1 skill-use call (skill + answer), the last 3 possibly twice.
+// per token. Planning: independent candidates (1 call), their verifier (skill + 5 tasks, possibly twice) and, if none
+// passes, the fallback plan from the skill. Per task: 2 agent runs, 2 judge calls and 1 skill-use call (skill + answer),
+// the last 3 possibly twice.
 export function estimateCost(model: string, skillChars: number, tasks: number, provider: Provider = "anthropic"): number {
   const skill = Math.ceil(skillChars / 4);
-  const input = skill + 500 + tasks * (skill + 500 + 500 + 4 * (4000 + 1000) + 2 * (skill + 4000 + 1000));
-  const output = 4000 + tasks * (2 * 4000 + 4 * 2000 + 2 * 2000);
+  const planning = { input: 1000 + 2 * (skill + 2500) + skill + 500, output: 4000 + 2 * 2000 + 4000 };
+  const input = planning.input + tasks * (skill + 500 + 500 + 4 * (4000 + 1000) + 2 * (skill + 4000 + 1000));
+  const output = planning.output + tasks * (2 * 4000 + 4 * 2000 + 2 * 2000);
   const p = price(provider, model);
   return (input * p.input + output * p.output) / 1_000_000;
 }

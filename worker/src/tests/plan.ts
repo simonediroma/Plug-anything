@@ -7,7 +7,8 @@ export type Meter = "with" | "without";
 export type Ask = (req: Omit<LlmRequest, "model"> & { meter?: Meter }) => Promise<string>;
 
 export type Task = { prompt: string; assertions: string[] };
-export type Plan = { source: "evals" | "generated"; tasks: Task[] };
+// "independent" (CR-7): generated from material that is not the skill body (tests/independent.ts).
+export type Plan = { source: "evals" | "generated" | "independent"; tasks: Task[] };
 
 export const TASKS = 3;
 const MAX_ASSERTIONS = 5;
@@ -22,7 +23,7 @@ function isText(v: unknown): v is string {
   return typeof v === "string" && v.trim() !== "" && v.length <= MAX_TEXT;
 }
 
-function toTask(v: unknown): Task | null {
+export function toTask(v: unknown): Task | null {
   const o = (v ?? {}) as { prompt?: unknown; assertions?: unknown; expectations?: unknown };
   const list = Array.isArray(o.assertions) ? o.assertions : o.expectations;
   if (!isText(o.prompt) || !Array.isArray(list) || list.length === 0 || !list.every(isText)) return null;

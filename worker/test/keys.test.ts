@@ -357,7 +357,9 @@ function fakeLlm() {
     calls.push({ url, headers: new Headers(init!.headers), body });
     const all = JSON.stringify(body);
     let text = "an answer";
-    if (all.includes("test plan")) text = JSON.stringify({ tasks: [1, 2, 3].map((n) => ({ prompt: `Task ${n}`, assertions: ["a"] })) });
+    if (all.includes("in the area below")) text = JSON.stringify({ tasks: [1, 2, 3].map((n) => ({ prompt: `Task ${n}`, assertions: ["a"] })) });
+    else if (all.includes("strict reviewer")) text = JSON.stringify({ results: [1, 2, 3].map(() => ({ verbatim: false, checkable: true })) });
+    else if (all.includes("test plan")) text = JSON.stringify({ tasks: [1, 2, 3].map((n) => ({ prompt: `Task ${n}`, assertions: ["a"] })) });
     else if (all.includes("follows an agent skill")) text = JSON.stringify({ steps: [{ step: "s", followed: true }] });
     else if (all.includes("grader")) text = JSON.stringify({ results: [{ passed: true }] });
     if (url === "https://api.anthropic.com/v1/messages") {
@@ -403,7 +405,7 @@ describe("measured tests on a contributor key", () => {
     await handleTestJob(noBudget, msg);
 
     expect(msg.ack).toHaveBeenCalled();
-    expect(calls).toHaveLength(16);
+    expect(calls).toHaveLength(17); // independent tasks + verifier + 3 × (2 runs, 2 judges, 1 skill use)
     for (const c of calls) expect(c.headers.get("x-api-key")).toBe(USER_KEY);
     const r = (await runRow(job.runId))!;
     expect(r).toMatchObject({ status: "done", key_mode: "byok", model: "anthropic:claude-haiku-5-5", score_with: 100 });
@@ -471,7 +473,7 @@ describe("measured tests on a contributor key", () => {
     const capped = { ...testEnv, TEST_MONTHLY_CAP_USD: "0" } as unknown as Env;
     const job2 = { ...job, runId: crypto.randomUUID() };
     await handleTestJob(capped, msgFor(job2));
-    expect(calls).toHaveLength(16); // no new calls
+    expect(calls).toHaveLength(17); // no new calls
     expect(await runRow(job2.runId)).toMatchObject({ status: "failed", key_mode: "project" });
   });
 });

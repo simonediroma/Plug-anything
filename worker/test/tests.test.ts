@@ -26,7 +26,7 @@ async function ingest(files: Record<string, string>): Promise<{ version: string;
 }
 
 type Call = {
-  kind: "plan" | "run" | "judge" | "use";
+  kind: "plan" | "independent" | "verify" | "run" | "judge" | "use";
   url: string;
   body: { model: string; system?: string; messages: { role?: string; content: string }[] };
   headers: Headers;
@@ -35,7 +35,7 @@ const OPENAI_URL = "https://api.openai.com/v1/chat/completions";
 
 // Fake Anthropic Messages API (and OpenAI Chat Completions, CR-7): with-skill runs pass every assertion, baseline runs
 // pass the first only.
-function fakeLlm(opts: { status?: number } = {}) {
+function fakeLlm(opts: { status?: number; rejectAll?: boolean } = {}) {
   const calls: Call[] = [];
   const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const url = String(input);
@@ -47,17 +47,25 @@ function fakeLlm(opts: { status?: number } = {}) {
       body.messages = body.messages.filter((m) => m.role !== "system");
     }
     const prompt = body.messages[0]!.content;
-    const kind: Call["kind"] = body.system?.includes("follows an agent skill")
-      ? "use"
-      : body.system?.includes("grader")
-        ? "judge"
-        : prompt.includes("test plan")
-          ? "plan"
-          : "run";
+    const kind: Call["kind"] = body.system?.includes("strict reviewer")
+      ? "verify"
+      : prompt.includes("in the area below")
+        ? "independent"
+        : body.system?.includes("follows an agent skill")
+          ? "use"
+          : body.system?.includes("grader")
+            ? "judge"
+            : prompt.includes("test plan")
+              ? "plan"
+              : "run";
     calls.push({ kind, url, body, headers: new Headers(init!.headers) });
     if (opts.status) return new Response(`{"error":{"message":"secret-ish provider detail"}}`, { status: opts.status });
     let text: string;
-    if (kind === "plan") {
+    if (kind === "independent") {
+      text = JSON.stringify({ tasks: [1, 2, 3, 4, 5].map((n) => ({ prompt: `Indep ${n}`, assertions: ["mentions butter", "has steps", "is short"] })) });
+    } else if (kind === "verify") {
+      text = JSON.stringify({ results: [1, 2, 3, 4, 5].map((n) => ({ verbatim: opts.rejectAll || n === 1, checkable: true })) });
+    } else if (kind === "plan") {
       text = JSON.stringify({
         tasks: [1, 2, 3].map((n) => ({ prompt: `Task ${n}`, assertions: ["mentions butter", "has steps", "is short"] })),
       });
@@ -118,7 +126,7 @@ describe("measured tests", () => {
     expect(env.TEST_JOBS.send).toHaveBeenCalledTimes(2);
   });
 
-  it("without evals.json: generates a 3-task plan, runs with/without, verifies the skill", async () => {
+  it("without evals.json: independent tasks from description + category, verified; runs with/without, verifies the skill", async () => {
     await ingest({ "SKILL.md": SKILL_MD });
     const job = await queuedJob();
     const { calls } = fakeLlm();
@@ -126,21 +134,24 @@ describe("measured tests", () => {
     await handleTestJob(env, msg);
 
     expect(msg.ack).toHaveBeenCalled();
-    expect(calls.map((c) => c.kind)).toEqual(["plan", ...Array(3).fill(["run", "run", "judge", "judge", "use"]).flat()]);
+    expect(calls.map((c) => c.kind)).toEqual(["independent", "verify", ...Array(3).fill(["run", "run", "judge", "judge", "use"]).flat()]);
+    // The generator never sees the body; the verifier does, as untrusted data.
+    expect(calls[0]!.body.messages[0]!.content).not.toContain("SKILL_MARKER");
+    expect(calls[0]!.body.messages[0]!.content).toMatch(/<category>\ncooking\n<\/category>[\s\S]*Fry an egg\./);
+    expect(calls[1]!.body.messages[0]!.content).toContain("SKILL_MARKER");
     for (const c of calls) {
       expect(c.body.model).toBe("claude-haiku-5-5");
       expect(c.headers.get("x-api-key")).toBe("sk-test-not-a-real-key");
     }
     const r = (await run(job.runId))!;
-    expect(r).toMatchObject({ status: "done", score_with: 100, score_without: 33, task_origin: "generated-from-skill", skill_use: 0.5 });
-    // 16 calls × (1000 in × $0.10/M + 200 out × $0.50/M)
-    expect(r.cost_usd).toBeCloseTo(16 * (0.0001 + 0.0001), 8);
-    expect(r).toMatchObject({ tokens_in: 16 * 1000, tokens_out: 16 * 200, model: "anthropic:claude-haiku-5-5" });
+    expect(r).toMatchObject({ status: "done", score_with: 100, score_without: 33, task_origin: "generated-independent", skill_use: 0.5 });
+    // 17 calls × (1000 in × $0.10/M + 200 out × $0.50/M): the verifier is metered like any call
+    expect(r.cost_usd).toBeCloseTo(17 * (0.0001 + 0.0001), 8);
+    expect(r).toMatchObject({ tokens_in: 17 * 1000, tokens_out: 17 * 200, model: "anthropic:claude-haiku-5-5" });
     expect(r.finished_at).toEqual(expect.any(String));
     const plan = JSON.parse(String(r.plan));
-    expect(plan.source).toBe("generated");
-    expect(plan.tasks).toHaveLength(3);
-    expect(plan.tasks[0]).toEqual({ prompt: "Task 1", assertions: ["mentions butter", "has steps", "is short"] });
+    expect(plan).toMatchObject({ source: "independent", material: "description+category", rejected: [{ prompt: "Indep 1", reason: "answered verbatim by the skill" }] });
+    expect(plan.tasks.map((t: { prompt: string }) => t.prompt)).toEqual(["Indep 2", "Indep 3", "Indep 4"]);
 
     expect(await skill()).toMatchObject({ status: "verified", score_with: null }); // legacy columns retired (M16)
     // Tokens with / without = the 3 agent runs each side (judge and skill-use calls excluded).
@@ -153,7 +164,7 @@ describe("measured tests", () => {
         score_with: 100,
         score_without: 33,
         task_count: 3,
-        task_origin: "generated-from-skill",
+        task_origin: "generated-independent",
         skill_use: 0.5,
         tokens_with: 3 * 1200,
         tokens_without: 3 * 1200,
@@ -162,6 +173,17 @@ describe("measured tests", () => {
       },
     ]);
     expect(env.VECTORIZE.upsert).toHaveBeenLastCalledWith([expect.objectContaining({ id: ID, metadata: { status: "verified" } })]);
+  });
+
+  it("when the verifier rejects every independent task, falls back to tasks from the skill, labelled and with the reason", async () => {
+    await ingest({ "SKILL.md": SKILL_MD });
+    const job = await queuedJob();
+    const { calls } = fakeLlm({ rejectAll: true });
+    await handleTestJob(env, message(job));
+    expect(calls.slice(0, 3).map((c) => c.kind)).toEqual(["independent", "verify", "plan"]);
+    const r = (await run(job.runId))!;
+    expect(r).toMatchObject({ status: "done", task_origin: "generated-from-skill" });
+    expect(JSON.parse(String(r.plan))).toMatchObject({ source: "generated", independentFailed: "no independent task passed the verifier" });
   });
 
   it("skill text and outputs reach the model as delimited, untrusted data", async () => {
@@ -320,8 +342,8 @@ describe("measured tests", () => {
       ["openai:gpt-5-mini", 100, 33],
     ]);
     const openaiRun = (await run(jobs()[1]!.runId))!;
-    // 16 calls × (1000 × $0.25/M + 200 × $2/M)
-    expect(openaiRun.cost_usd).toBeCloseTo(16 * (0.00025 + 0.0004), 8);
+    // 17 calls × (1000 × $0.25/M + 200 × $2/M)
+    expect(openaiRun.cost_usd).toBeCloseTo(17 * (0.00025 + 0.0004), 8);
   });
 
   it("a provider without its project key is skipped with a recorded reason; the others still run", async () => {
