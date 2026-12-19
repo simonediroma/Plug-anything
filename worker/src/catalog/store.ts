@@ -119,9 +119,12 @@ export async function ingestSkill(env: Env, bundle: Bundle, provenance: Provenan
     onBehalfOfId,
   );
 
+  // CR-7: per-model scores belong to the version that was current; a new current version starts without any.
+  const clearScores = env.DB.prepare("DELETE FROM skill_scores WHERE skill_id = ?").bind(id);
+
   if (owner === id) {
     // Known version becoming current again: no new files or rows.
-    await upsertSkill.run();
+    await env.DB.batch([upsertSkill, clearScores]);
     await indexSkill();
     await invalidateRegistryCache(env);
     return { id, version: digest, created: false };
@@ -133,6 +136,7 @@ export async function ingestSkill(env: Env, bundle: Bundle, provenance: Provenan
   await Promise.all(files.map((f) => env.SKILL_FILES.put(`files/${f.sha256}`, f.bytes)));
   await env.DB.batch([
     upsertSkill,
+    clearScores,
     env.DB.prepare("INSERT INTO skill_versions (digest, skill_id, manifest, created_at) VALUES (?, ?, ?, ?)").bind(digest, id, json, now),
     ...files.map((f) =>
       env.DB.prepare("INSERT INTO skill_files (version_digest, path, sha256, size) VALUES (?, ?, ?, ?)").bind(

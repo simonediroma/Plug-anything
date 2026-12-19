@@ -25,17 +25,36 @@ async function ingest(files: Record<string, string>): Promise<{ version: string;
   return res.json();
 }
 
-type Call = { kind: "plan" | "run" | "judge"; body: { model: string; system?: string; messages: { content: string }[] }; headers: Headers };
+type Call = {
+  kind: "plan" | "run" | "judge" | "use";
+  url: string;
+  body: { model: string; system?: string; messages: { role?: string; content: string }[] };
+  headers: Headers;
+};
+const OPENAI_URL = "https://api.openai.com/v1/chat/completions";
 
-// Fake Anthropic Messages API: with-skill runs pass every assertion, baseline runs pass the first only.
+// Fake Anthropic Messages API (and OpenAI Chat Completions, CR-7): with-skill runs pass every assertion, baseline runs
+// pass the first only.
 function fakeLlm(opts: { status?: number } = {}) {
   const calls: Call[] = [];
   const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-    expect(String(input)).toBe("https://api.anthropic.com/v1/messages");
+    const url = String(input);
+    expect(["https://api.anthropic.com/v1/messages", OPENAI_URL]).toContain(url);
     const body = JSON.parse(String(init!.body)) as Call["body"];
+    if (url === OPENAI_URL) {
+      const sys = body.messages.find((m) => m.role === "system");
+      body.system = sys?.content;
+      body.messages = body.messages.filter((m) => m.role !== "system");
+    }
     const prompt = body.messages[0]!.content;
-    const kind: Call["kind"] = body.system?.includes("grader") ? "judge" : prompt.includes("test plan") ? "plan" : "run";
-    calls.push({ kind, body, headers: new Headers(init!.headers) });
+    const kind: Call["kind"] = body.system?.includes("follows an agent skill")
+      ? "use"
+      : body.system?.includes("grader")
+        ? "judge"
+        : prompt.includes("test plan")
+          ? "plan"
+          : "run";
+    calls.push({ kind, url, body, headers: new Headers(init!.headers) });
     if (opts.status) return new Response(`{"error":{"message":"secret-ish provider detail"}}`, { status: opts.status });
     let text: string;
     if (kind === "plan") {
@@ -44,11 +63,14 @@ function fakeLlm(opts: { status?: number } = {}) {
       });
     } else if (kind === "run") {
       text = body.system ? "OUTPUT_WITH" : "OUTPUT_WITHOUT";
+    } else if (kind === "use") {
+      text = JSON.stringify({ steps: [{ step: "use butter", followed: true }, { step: "flip", followed: false }] });
     } else {
       const all = prompt.includes("OUTPUT_WITH") && !prompt.includes("OUTPUT_WITHOUT");
       const n = (prompt.match(/^- /gm) ?? []).length;
       text = JSON.stringify({ results: Array.from({ length: n }, (_, i) => ({ passed: all || i === 0, evidence: "e" })) });
     }
+    if (url === OPENAI_URL) return Response.json({ choices: [{ message: { content: text } }], usage: { prompt_tokens: 1000, completion_tokens: 200 } });
     return Response.json({ content: [{ type: "text", text }], stop_reason: "end_turn", usage: { input_tokens: 1000, output_tokens: 200 } });
   });
   return { calls, spy };
@@ -58,10 +80,13 @@ function message(job: TestJob, attempts = 1) {
   return { body: job, attempts, ack: vi.fn(), retry: vi.fn() };
 }
 
+// The job of the first reference model (Anthropic): the test env has no OPENAI_API_KEY.
 async function queuedJob(): Promise<TestJob> {
-  const sent = vi.mocked(env.TEST_JOBS.send).mock.calls;
-  return sent.at(-1)![0] as TestJob;
+  const sent = vi.mocked(env.TEST_JOBS.send).mock.calls.map((c) => c[0] as TestJob);
+  return sent.filter((j) => j.model === "anthropic:claude-haiku-5-5").at(-1)!;
 }
+
+const score = () => env.DB.prepare("SELECT * FROM skill_scores WHERE skill_id = ? AND kind = 'text'").bind(ID).all<Record<string, unknown>>();
 
 const run = (id: string) => env.DB.prepare("SELECT * FROM test_runs WHERE id = ?").bind(id).first<Record<string, unknown>>();
 const skill = () => env.DB.prepare("SELECT * FROM skills WHERE id = ?").bind(ID).first<Record<string, unknown>>();
@@ -71,19 +96,26 @@ describe("measured tests", () => {
     fakeAiAndVectorize();
     vi.spyOn(env.VECTORIZE, "getByIds").mockResolvedValue([{ id: ID, values: [0.1], metadata: { status: "unverified" } }] as never);
     await env.DB.batch(
-      ["test_runs", "skill_files", "skill_versions", "skills"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)),
+      ["skill_scores", "test_runs", "skill_files", "skill_versions", "skills"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)),
     );
   });
 
-  it("ingest enqueues one job per new version and records it as queued", async () => {
+  it("ingest enqueues one job per model of the reference set and records each as queued", async () => {
     const { version } = await ingest({ "SKILL.md": SKILL_MD });
-    expect(env.TEST_JOBS.send).toHaveBeenCalledTimes(1);
-    const job = await queuedJob();
-    expect(job).toEqual({ runId: expect.any(String), skillId: ID, versionDigest: version, keyMode: "project" });
-    expect(await run(job.runId)).toMatchObject({ status: "queued", model: "claude-haiku-5-5", key_mode: "project", cost_usd: 0 });
+    const jobs = vi.mocked(env.TEST_JOBS.send).mock.calls.map((c) => c[0] as TestJob);
+    expect(jobs).toEqual(
+      ["anthropic:claude-haiku-5-5", "openai:gpt-5-mini"].map((model) => ({
+        runId: expect.any(String),
+        skillId: ID,
+        versionDigest: version,
+        keyMode: "project",
+        model,
+      })),
+    );
+    for (const job of jobs) expect(await run(job.runId)).toMatchObject({ status: "queued", model: job.model, key_mode: "project", cost_usd: 0 });
 
     await ingest({ "SKILL.md": SKILL_MD }); // identical content: no-op
-    expect(env.TEST_JOBS.send).toHaveBeenCalledTimes(1);
+    expect(env.TEST_JOBS.send).toHaveBeenCalledTimes(2);
   });
 
   it("without evals.json: generates a 3-task plan, runs with/without, verifies the skill", async () => {
@@ -94,28 +126,41 @@ describe("measured tests", () => {
     await handleTestJob(env, msg);
 
     expect(msg.ack).toHaveBeenCalled();
-    expect(calls.map((c) => c.kind)).toEqual(["plan", ...Array(3).fill(["run", "run", "judge", "judge"]).flat()]);
+    expect(calls.map((c) => c.kind)).toEqual(["plan", ...Array(3).fill(["run", "run", "judge", "judge", "use"]).flat()]);
     for (const c of calls) {
       expect(c.body.model).toBe("claude-haiku-5-5");
       expect(c.headers.get("x-api-key")).toBe("sk-test-not-a-real-key");
     }
     const r = (await run(job.runId))!;
-    expect(r).toMatchObject({ status: "done", score_with: 100, score_without: 33 });
-    // 13 calls × (1000 in × $0.10/M + 200 out × $0.50/M)
-    expect(r.cost_usd).toBeCloseTo(13 * (0.0001 + 0.0001), 8);
+    expect(r).toMatchObject({ status: "done", score_with: 100, score_without: 33, task_origin: "generated-from-skill", skill_use: 0.5 });
+    // 16 calls × (1000 in × $0.10/M + 200 out × $0.50/M)
+    expect(r.cost_usd).toBeCloseTo(16 * (0.0001 + 0.0001), 8);
+    expect(r).toMatchObject({ tokens_in: 16 * 1000, tokens_out: 16 * 200, model: "anthropic:claude-haiku-5-5" });
     expect(r.finished_at).toEqual(expect.any(String));
     const plan = JSON.parse(String(r.plan));
     expect(plan.source).toBe("generated");
     expect(plan.tasks).toHaveLength(3);
     expect(plan.tasks[0]).toEqual({ prompt: "Task 1", assertions: ["mentions butter", "has steps", "is short"] });
 
-    expect(await skill()).toMatchObject({
-      status: "verified",
-      score_with: 100,
-      score_without: 33,
-      score_model: "claude-haiku-5-5",
-      score_tasks: 3,
-    });
+    expect(await skill()).toMatchObject({ status: "verified", score_with: null }); // legacy columns retired (M16)
+    // Tokens with / without = the 3 agent runs each side (judge and skill-use calls excluded).
+    expect((await score()).results).toEqual([
+      {
+        skill_id: ID,
+        version_digest: job.versionDigest,
+        model: "anthropic:claude-haiku-5-5",
+        kind: "text",
+        score_with: 100,
+        score_without: 33,
+        task_count: 3,
+        task_origin: "generated-from-skill",
+        skill_use: 0.5,
+        tokens_with: 3 * 1200,
+        tokens_without: 3 * 1200,
+        run_id: job.runId,
+        measured_at: expect.any(String),
+      },
+    ]);
     expect(env.VECTORIZE.upsert).toHaveBeenLastCalledWith([expect.objectContaining({ id: ID, metadata: { status: "verified" } })]);
   });
 
@@ -152,11 +197,12 @@ describe("measured tests", () => {
     const { calls } = fakeLlm();
     const job = await queuedJob();
     await handleTestJob(env, message(job));
-    expect(calls.map((c) => c.kind)).toEqual(["run", "run", "judge", "judge"]);
+    expect(calls.map((c) => c.kind)).toEqual(["run", "run", "judge", "judge", "use"]);
     const r = (await run(job.runId))!;
     expect(JSON.parse(String(r.plan))).toEqual({ source: "evals", tasks: [{ prompt: "Fry one egg", assertions: ["uses butter", "flips it"] }] });
-    expect(r).toMatchObject({ status: "done", score_with: 100, score_without: 50 });
-    expect(await skill()).toMatchObject({ status: "verified", score_tasks: 1 });
+    expect(r).toMatchObject({ status: "done", score_with: 100, score_without: 50, task_origin: "author" });
+    expect(await skill()).toMatchObject({ status: "verified" });
+    expect((await score()).results).toMatchObject([{ task_count: 1, task_origin: "author" }]);
   });
 
   it("invalid evals/evals.json: run failed, no LLM call", async () => {
@@ -180,7 +226,8 @@ describe("measured tests", () => {
     expect(msg.ack).toHaveBeenCalled();
     expect(msg.retry).not.toHaveBeenCalled();
     expect(await run(job.runId)).toMatchObject({ status: "failed", score_with: null });
-    expect(await skill()).toMatchObject({ status: "unverified", score_with: null });
+    expect(await skill()).toMatchObject({ status: "unverified" });
+    expect((await score()).results).toEqual([]);
     const logged = JSON.stringify(log.mock.calls);
     expect(logged).not.toContain("secret-ish");
     expect(logged).not.toContain("sk-test");
@@ -253,5 +300,114 @@ describe("measured tests", () => {
     const calls = spy.mock.calls.length;
     await handleTestJob(env, message(second));
     expect(spy.mock.calls.length).toBe(calls);
+  });
+
+  // CR-7: per-model runs.
+  const jobs = () => vi.mocked(env.TEST_JOBS.send).mock.calls.map((c) => c[0] as TestJob);
+  // defineProperty, not assignment: assigning through the env proxy would set the key for every later test.
+  const withOpenAiKey = () => Object.create(env, { OPENAI_API_KEY: { value: "sk-openai-test" } }) as Env;
+
+  it("each model of the set runs on its own provider key and gets its own score row", async () => {
+    await ingest({ "SKILL.md": SKILL_MD });
+    const { calls } = fakeLlm();
+    const e = withOpenAiKey();
+    for (const job of jobs()) await handleTestJob(e, message(job));
+    expect(calls.filter((c) => c.url === OPENAI_URL).every((c) => c.headers.get("authorization") === "Bearer sk-openai-test")).toBe(true);
+    expect(calls.filter((c) => c.url === OPENAI_URL).every((c) => c.body.model === "gpt-5-mini")).toBe(true);
+    const rows = (await score()).results;
+    expect(rows.map((r) => [r.model, r.score_with, r.score_without])).toEqual([
+      ["anthropic:claude-haiku-5-5", 100, 33],
+      ["openai:gpt-5-mini", 100, 33],
+    ]);
+    const openaiRun = (await run(jobs()[1]!.runId))!;
+    // 16 calls × (1000 × $0.25/M + 200 × $2/M)
+    expect(openaiRun.cost_usd).toBeCloseTo(16 * (0.00025 + 0.0004), 8);
+  });
+
+  it("a provider without its project key is skipped with a recorded reason; the others still run", async () => {
+    await ingest({ "SKILL.md": SKILL_MD });
+    const { calls } = fakeLlm();
+    const [haiku, gpt] = jobs();
+    const msg = message(gpt!);
+    await handleTestJob(env, msg);
+    expect(msg.ack).toHaveBeenCalled();
+    expect(calls).toHaveLength(0);
+    expect(await run(gpt!.runId)).toMatchObject({ status: "failed", reason: "skipped: no project key for openai", cost_usd: 0 });
+    await handleTestJob(env, message(haiku!));
+    expect(await run(haiku!.runId)).toMatchObject({ status: "done" });
+    expect(await skill()).toMatchObject({ status: "verified" });
+  });
+
+  it("a model without a price is rejected when its run starts, never run unmetered", async () => {
+    const { version } = await ingest({ "SKILL.md": SKILL_MD });
+    const { spy } = fakeLlm();
+    const job: TestJob = { runId: "r-unpriced", skillId: ID, versionDigest: version, keyMode: "project", model: "openrouter:some/open-weight" };
+    await handleTestJob(env, message(job));
+    expect(spy).not.toHaveBeenCalled();
+    expect(await run("r-unpriced")).toMatchObject({ status: "failed", reason: "no price for openrouter:some/open-weight" });
+  });
+
+  it("a job queued before M16 (no model) runs on the Anthropic TEST_MODEL", async () => {
+    const { version } = await ingest({ "SKILL.md": SKILL_MD });
+    fakeLlm();
+    await handleTestJob(env, message({ runId: "r-legacy", skillId: ID, versionDigest: version, keyMode: "project" }));
+    expect(await run("r-legacy")).toMatchObject({ status: "done", model: "anthropic:claude-haiku-5-5" });
+  });
+
+  it("over the cap mid-set: the remaining model waits, the finished model keeps its score", async () => {
+    await ingest({ "SKILL.md": SKILL_MD });
+    fakeLlm();
+    const e = withOpenAiKey();
+    const [haiku, gpt] = jobs();
+    await handleTestJob(e, message(haiku!));
+    const now = new Date().toISOString();
+    await env.DB.prepare(
+      "INSERT INTO test_runs (id, skill_id, version_digest, model, key_mode, status, cost_usd, created_at, finished_at) VALUES ('spent', ?, ?, 'm', 'project', 'done', 19.999, ?, ?)",
+    )
+      .bind(ID, haiku!.versionDigest, now, now)
+      .run();
+    await handleTestJob(e, message(gpt!));
+    expect(await run(gpt!.runId)).toMatchObject({ status: "deferred_cap" });
+    expect(env.TEST_JOBS.send).toHaveBeenLastCalledWith(gpt, { delaySeconds: expect.any(Number) });
+    expect((await score()).results.map((r) => r.model)).toEqual(["anthropic:claude-haiku-5-5"]);
+    expect(await skill()).toMatchObject({ status: "verified" });
+  });
+
+  it("a new current version clears every model's scores", async () => {
+    await ingest({ "SKILL.md": SKILL_MD });
+    fakeLlm();
+    await handleTestJob(env, message(await queuedJob()));
+    expect((await score()).results).toHaveLength(1);
+    await ingest({ "SKILL.md": SKILL_MD + "\nv2\n" });
+    expect((await score()).results).toEqual([]);
+    expect(await skill()).toMatchObject({ status: "unverified" });
+  });
+});
+
+describe("curated import (CR-7)", () => {
+  beforeEach(async () => {
+    fakeAiAndVectorize();
+    await env.DB.batch(["skill_scores", "test_runs", "skill_files", "skill_versions", "skills"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+  });
+
+  it("skills ingested from skills/imported/ are published unverified and not enqueued; contributor skills still are", async () => {
+    const post = (id: string) =>
+      exports.default.fetch("http://x/admin/ingest", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: "Bearer test-token" },
+        body: JSON.stringify({
+          id,
+          files: [{ path: "SKILL.md", contentBase64: b64(SKILL_MD) }],
+          provenance: { onBehalfOf: "simonediroma", sources: [] },
+        }),
+      });
+    expect((await post("imported/acme/fry-an-egg")).status).toBe(200);
+    expect(env.TEST_JOBS.send).not.toHaveBeenCalled();
+    expect(await env.DB.prepare("SELECT status FROM skills WHERE id = 'imported/acme/fry-an-egg'").first("status")).toBe("unverified");
+    expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM test_runs").first("n")).toBe(0);
+
+    expect((await post("cooking/fry-an-egg")).status).toBe(400); // identical content under another id
+    await ingest({ "SKILL.md": SKILL_MD + "\nown words\n" });
+    expect(env.TEST_JOBS.send).toHaveBeenCalledTimes(2);
   });
 });

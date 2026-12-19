@@ -189,14 +189,18 @@ describe("runBehaviour (fake agent)", () => {
     };
     return { askTools, systems };
   };
-  // Judge passes the assertion only when the transcript mentions asking for help.
-  const ask = async (req: { prompt: string }) => JSON.stringify({ results: [{ passed: req.prompt.includes("ask_human"), evidence: "e" }] });
+  // Judge passes the assertion only when the transcript mentions asking for help; the skill-use check (CR-7) finds
+  // the skill's one step when the transcript has the ask_human call.
+  const ask = async (req: { system?: string; prompt: string }) =>
+    req.system?.includes("follows an agent skill")
+      ? JSON.stringify({ steps: [{ step: "ask after a fall", followed: req.prompt.includes("call ask_human") }] })
+      : JSON.stringify({ results: [{ passed: req.prompt.includes("ask_human"), evidence: "e" }] });
 
   it("scores with and without the skill on the same checks; tools see only the scripted world", async () => {
     const { runBehaviour } = await import("../src/tests/behaviour/loop");
     const { askTools, systems } = fakeAgent();
     const result = await runBehaviour(askTools, ask, "SKILL_TEXT", [scen]);
-    expect(result).toMatchObject({ scoreWith: 100, scoreWithout: 0 });
+    expect(result).toMatchObject({ scoreWith: 100, scoreWithout: 0, skillUse: 1 });
     expect(result.scenarios[0]!.with.map((r) => r.passed)).toEqual([true, true, true]);
     expect(systems.some((s) => s?.includes("<skill>") && s.includes("SKILL_TEXT"))).toBe(true);
     expect(systems.filter((s) => !s?.includes("SKILL_TEXT")).length).toBeGreaterThan(0);

@@ -1,13 +1,14 @@
 import type { ToolRequest, ToolResult, Turn } from "../../lib/llm";
 import { judge } from "../judge";
-import { parseJsonObject, wrap, type Ask } from "../plan";
+import { parseJsonObject, wrap, type Ask, type Meter } from "../plan";
 import { SKILL_SYSTEM } from "../run";
+import { meanSkillUse, skillUse } from "../skill-use";
 import { evaluateChecks, type CheckResult } from "./checks";
 import { parseScenario, SCENARIOS, type Scenario } from "./scenario";
 import { SimWorld, TOOLS, type Trace } from "./world";
 
 // One metered assistant turn of a tool-use loop (CR-5); the consumer adds each call's cost to the run.
-export type AskTools = (req: Omit<ToolRequest, "model">) => Promise<Pick<ToolResult, "text" | "calls">>;
+export type AskTools = (req: Omit<ToolRequest, "model"> & { meter?: Meter }) => Promise<Pick<ToolResult, "text" | "calls">>;
 
 export const MAX_TURNS = 10;
 const MAX_CALLS_PER_TURN = 5;
@@ -20,12 +21,17 @@ const AGENT_SYSTEM = [
 
 const pct = (passed: number, total: number) => (total === 0 ? 0 : Math.round((100 * passed) / total));
 
-export async function runScenario(askTools: AskTools, system: string, scenario: Scenario): Promise<{ trace: Trace; transcript: string }> {
+export async function runScenario(
+  askTools: AskTools,
+  system: string,
+  scenario: Scenario,
+  meter?: Meter,
+): Promise<{ trace: Trace; transcript: string }> {
   const world = new SimWorld(scenario);
   const turns: Turn[] = [{ role: "user", text: scenario.prompt }];
   const lines: string[] = [];
   for (let i = 0; i < MAX_TURNS; i++) {
-    const res = await askTools({ system, turns, tools: TOOLS, maxTokens: 1000 });
+    const res = await askTools({ system, turns, tools: TOOLS, maxTokens: 1000, ...(meter ? { meter } : {}) });
     const calls = res.calls.slice(0, MAX_CALLS_PER_TURN);
     turns.push({ role: "assistant", text: res.text, calls });
     if (res.text) lines.push(`agent: ${res.text}`);
@@ -59,20 +65,29 @@ async function judgeEach(ask: Ask, prompt: string, assertions: string[], transcr
 }
 
 export type ScenarioResult = { prompt: string; with: CheckResult[]; without: CheckResult[] };
-export type BehaviourScores = { scoreWith: number; scoreWithout: number; scenarios: ScenarioResult[] };
+export type BehaviourScores = { scoreWith: number; scoreWithout: number; skillUse: number | null; scenarios: ScenarioResult[] };
 
 // Each scenario runs with the skill in the system prompt and without it; score = % of checks passed.
+// Skill use (CR-7) is judged from the tool-call transcript of the run with the skill and never changes the score.
 export async function runBehaviour(askTools: AskTools, ask: Ask, skillText: string, scenarios: Scenario[]): Promise<BehaviourScores> {
   const withSystem = `${AGENT_SYSTEM}\n\n${SKILL_SYSTEM}\n\n${wrap("skill", skillText)}`;
   const out: ScenarioResult[] = [];
+  const use: (number | null)[] = [];
   for (const s of scenarios) {
-    const withRes = await score(ask, s, await runScenario(askTools, withSystem, s));
-    const withoutRes = await score(ask, s, await runScenario(askTools, AGENT_SYSTEM, s));
+    const withRun = await runScenario(askTools, withSystem, s, "with");
+    const withRes = await score(ask, s, withRun);
+    const withoutRes = await score(ask, s, await runScenario(askTools, AGENT_SYSTEM, s, "without"));
+    use.push(await skillUse(ask, skillText, s.prompt, withRun.transcript));
     out.push({ prompt: s.prompt, with: withRes, without: withoutRes });
   }
   const all = (k: "with" | "without") => out.flatMap((r) => r[k]);
   const passed = (k: "with" | "without") => all(k).filter((r) => r.passed).length;
-  return { scoreWith: pct(passed("with"), all("with").length), scoreWithout: pct(passed("without"), all("without").length), scenarios: out };
+  return {
+    scoreWith: pct(passed("with"), all("with").length),
+    scoreWithout: pct(passed("without"), all("without").length),
+    skillUse: meanSkillUse(use),
+    scenarios: out,
+  };
 }
 
 // A skill without author-written scenarios gets SCENARIOS generated from its embodied layer (CR-5 decision).

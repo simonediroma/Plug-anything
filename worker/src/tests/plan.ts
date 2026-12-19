@@ -1,8 +1,10 @@
 import type { LlmRequest } from "../lib/llm";
 import { SCENARIO_KEY } from "./behaviour/scenario";
 
-// One metered LLM call: the runner adds each call's cost to the run, failures included.
-export type Ask = (req: Omit<LlmRequest, "model">) => Promise<string>;
+// One metered LLM call: the runner adds each call's cost to the run, failures included. `meter` marks the agent calls
+// with and without the skill, whose tokens are shown next to the score (CR-7); judge and planning calls have none.
+export type Meter = "with" | "without";
+export type Ask = (req: Omit<LlmRequest, "model"> & { meter?: Meter }) => Promise<string>;
 
 export type Task = { prompt: string; assertions: string[] };
 export type Plan = { source: "evals" | "generated"; tasks: Task[] };

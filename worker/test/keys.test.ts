@@ -342,8 +342,11 @@ async function ingest(onBehalfOf: string, onBehalfOfId?: number): Promise<TestJo
     }),
   });
   expect(res.status).toBe(200);
-  return vi.mocked(env.TEST_JOBS.send).mock.calls.at(-1)![0] as TestJob;
+  return jobsSent().find((j) => j.model === "anthropic:claude-haiku-5-5")!;
 }
+
+// Ingest queues one job per reference model (CR-7); the first model's job is the one a contributor key can take.
+const jobsSent = () => vi.mocked(env.TEST_JOBS.send).mock.calls.map((c) => c[0] as TestJob).slice(-2);
 
 // Fake LLM providers: plan → 3 tasks, every judge passes every assertion.
 function fakeLlm() {
@@ -355,6 +358,7 @@ function fakeLlm() {
     const all = JSON.stringify(body);
     let text = "an answer";
     if (all.includes("test plan")) text = JSON.stringify({ tasks: [1, 2, 3].map((n) => ({ prompt: `Task ${n}`, assertions: ["a"] })) });
+    else if (all.includes("follows an agent skill")) text = JSON.stringify({ steps: [{ step: "s", followed: true }] });
     else if (all.includes("grader")) text = JSON.stringify({ results: [{ passed: true }] });
     if (url === "https://api.anthropic.com/v1/messages") {
       return Response.json({ content: [{ type: "text", text }], stop_reason: "end_turn", usage: { input_tokens: 1000, output_tokens: 200 } });
@@ -379,7 +383,7 @@ describe("measured tests on a contributor key", () => {
     vi.spyOn(env.VECTORIZE, "getByIds").mockResolvedValue([] as never);
     await resetKeys();
     await env.DB.batch(
-      ["test_runs", "skill_files", "skill_versions", "skills"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)),
+      ["skill_scores", "test_runs", "skill_files", "skill_versions", "skills"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)),
     );
   });
 
@@ -399,10 +403,10 @@ describe("measured tests on a contributor key", () => {
     await handleTestJob(noBudget, msg);
 
     expect(msg.ack).toHaveBeenCalled();
-    expect(calls).toHaveLength(13);
+    expect(calls).toHaveLength(16);
     for (const c of calls) expect(c.headers.get("x-api-key")).toBe(USER_KEY);
     const r = (await runRow(job.runId))!;
-    expect(r).toMatchObject({ status: "done", key_mode: "byok", model: "claude-haiku-5-5", score_with: 100 });
+    expect(r).toMatchObject({ status: "done", key_mode: "byok", model: "anthropic:claude-haiku-5-5", score_with: 100 });
     expect(r.cost_usd).toBeGreaterThan(0);
     expect(await spentThisMonth(testEnv, new Date())).toBe(0);
   });
@@ -415,8 +419,20 @@ describe("measured tests on a contributor key", () => {
     expect(new Set(calls.map((c) => c.url))).toEqual(new Set(["https://api.openai.com/v1/chat/completions"]));
     expect(calls[0]!.headers.get("authorization")).toBe(`Bearer ${USER_KEY}`);
     expect(calls[0]!.body.model).toBe("gpt-5-mini");
-    expect(await runRow(job.runId)).toMatchObject({ status: "done", key_mode: "byok", model: "gpt-5-mini" });
-    expect(await env.DB.prepare("SELECT score_model FROM skills WHERE id = ?").bind(SKILL_ID).first("score_model")).toBe("gpt-5-mini");
+    expect(await runRow(job.runId)).toMatchObject({ status: "done", key_mode: "byok", model: "openai:gpt-5-mini" });
+    // Recorded under the model it actually used (CR-7, §9).
+    const scores = await env.DB.prepare("SELECT model FROM skill_scores WHERE skill_id = ?").bind(SKILL_ID).all<{ model: string }>();
+    expect(scores.results).toEqual([{ model: "openai:gpt-5-mini" }]);
+  });
+
+  it("with a contributor key, the other reference models' jobs are not run: we pay for the set only without a key", async () => {
+    await saveKey("octo-cat", "anthropic");
+    await ingest("octo-cat", 1);
+    const other = jobsSent().find((j) => j.model === "openai:gpt-5-mini")!;
+    const calls = fakeLlm();
+    await handleTestJob(testEnv, msgFor(other));
+    expect(calls).toHaveLength(0);
+    expect(await runRow(other.runId)).toMatchObject({ status: "failed", reason: "skipped: the contributor's key runs on its own model only", cost_usd: 0 });
   });
 
   it("a retried run keeps the key mode it started with, so project spend stays under the cap", async () => {
@@ -451,11 +467,11 @@ describe("measured tests on a contributor key", () => {
     expect(await spentThisMonth(testEnv, new Date())).toBeGreaterThan(0);
 
     // With the key gone the cap applies again.
-    await env.DB.prepare("DELETE FROM test_runs").run();
+    await env.DB.batch([env.DB.prepare("DELETE FROM skill_scores"), env.DB.prepare("DELETE FROM test_runs")]);
     const capped = { ...testEnv, TEST_MONTHLY_CAP_USD: "0" } as unknown as Env;
     const job2 = { ...job, runId: crypto.randomUUID() };
     await handleTestJob(capped, msgFor(job2));
-    expect(calls).toHaveLength(13); // no new calls
+    expect(calls).toHaveLength(16); // no new calls
     expect(await runRow(job2.runId)).toMatchObject({ status: "failed", key_mode: "project" });
   });
 });
