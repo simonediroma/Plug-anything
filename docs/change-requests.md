@@ -181,7 +181,7 @@ M7: the measured test runs three tasks with and without the skill on a declared 
 ## CR-6 — M7/M14 — Measured tests as benchmarks: fixed versioned suites, repeated runs, intervals, pass^k
 
 **Date:** 2026-12-19
-**Status:** PROPOSED (draft, owner decisions pending)
+**Status:** PROPOSED — owner decisions recorded 2026-12-19, ready for /cdp:integrate after CR-7
 **Related:** CR-7 (scores per model, search by model; being integrated into the spec in another session). Integrate CR-6 into `project-spec.md` only after CR-7's integration is pushed, then on top of it.
 
 **Original requirement (from PRD)**
@@ -208,12 +208,12 @@ Apply how LLM benchmarks are run (fixed versioned sets, repeated runs, reported 
 8. **Per model (with CR-7).** Suites run on each model of CR-7's reference set (Claude Haiku 5.5, GPT-5 mini, one small open-weight model). Scores are stored and shown per model, with no cross-model average. The baseline cache key is suite version + model.
 9. **Task origin (with CR-7).** CR-7 labels each score's tasks as "author-written", "generated from the skill" or "generated from independent material". CR-6 adds a fourth value, "benchmark suite `<name>@<version>`". Where a suite exists, it is the source of tasks, and CR-7's independent generation is only the fallback.
 
-**Decisions needed (owner)**
-- DECISION: **public vs. held-out items.** (a) everything public; (b) a public dev split plus a held-out test split stored outside the repo, used for the official score, with the suite description and item categories published; (c) public now, held-out later. Option (b) conflicts with §5 "tasks always declared", which would need rewording to "suite and version always declared".
-- DECISION: **who writes suites:** the owner only, contributors by PR with the owner's review, or the same human review as embodied skills (`reviewedBy`).
-- DECISION: **N and item count:** proposed N = 5 and 10 items per suite (8 text + 2 behaviour for embodied categories). Measured cost on Haiku 5.5 today is about $0.007 per text run (3 items) and about $0.014 per behaviour run (3 scenarios). For 10 items × 5 runs that is roughly $0.10–0.25 per skill per model, so **about $0.30–0.75 per skill on CR-7's 3 models**, before baseline reuse. The cap stays $20/month (owner, CR-7), which covers roughly 25–60 full skill measurements a month: a smaller N or fewer items may be needed as the catalog grows.
-- ~~DECISION: what "verified" requires~~ **Answered by the owner in CR-7 (2026-12-19):** "verified" keeps today's meaning, i.e. the skill has a measured score. A benchmark score counts as one, and so does a score from today's method where no suite exists. CR-6 does not change "verified".
-- DECISION: **first suites:** proposed `biped-safety@1.0` (walk-around-obstacles, kung-fu), `cooking@1.0` (fry-an-egg), `skill-authoring@1.0` (create-a-skill), `robot-coding@1.0` (train-a-microduck-move, connect-microduck-to-an-agent).
+**Decisions (owner, 2026-12-19)**
+- DECIDED: **items are public for now.** The suites live in the repo and are fully public. A held-out test split comes later, through its own CR, once there are outside authors. §5 "Model and tasks always declared" stays as it is.
+- DECIDED: **suite authors:** anyone may propose items by PR, and they enter a suite only with the owner's recorded approval (as with `reviewedBy`).
+- DECIDED: **N = 5 runs per item, 10 items per suite** (8 text + 2 behaviour for embodied categories). About $0.30–0.75 per skill on CR-7's 3 models, before baseline reuse, within the $20/month cap.
+- DECIDED (in CR-7): **"verified"** keeps today's meaning: the skill has a measured score, from a benchmark or from today's method where no suite exists.
+- DECIDED: **first suites:** `biped-safety@1.0` (walk-around-obstacles, kung-fu: text + behaviour), `cooking@1.0` (fry-an-egg: text + behaviour), `skill-authoring@1.0` (create-a-skill: text), `robot-coding@1.0` (train-a-microduck-move, connect-microduck-to-an-agent: text).
 
 **Impact**
 - Macros affected: M7/M14 (runner: suites, N runs, intervals, pass^k, baseline cache per suite version + model; shares CR-7's per-model storage and display), M5 (pipeline validates the suite reference and the suites), UI-1/UI-2 (score display with intervals, leaderboard page), M2/M3/M9 (score fields in `fetch`/`search`/registry)
@@ -225,7 +225,7 @@ Apply how LLM benchmarks are run (fixed versioned sets, repeated runs, reported 
   - few suites at the start, mitigated by the labelled fallback.
 
 **Action taken**
-- [ ] Owner decisions above
+- [x] Owner decisions above (2026-12-19)
 - [ ] PRD sections updated (via /cdp:integrate)
 - [ ] Macro prompt generated
 - [ ] Implement in a dedicated PR
