@@ -296,3 +296,70 @@ Apply how LLM benchmarks are run (fixed versioned sets, repeated runs, reported 
 - [ ] Implement in dedicated PRs
 
 **Jira:** not connected — this entry is authoritative
+
+---
+
+## CR-8 — M16 / M17 / M8 — Lower test cost: open models via NVIDIA, benchmarks on open models, Gemini BYOK, local test app
+
+**Date:** 2026-12-19
+**Status:** PROPOSED (draft, owner decisions open)
+**Related:** CR-7 (three-model reference set, BYOK unchanged), CR-6 (suites: 5 runs × 10 items per model). M16 (in progress, `claude/plug-m16-tests-v3`) makes the reference set a config value (`REFERENCE_MODELS`, every model needs a price in `lib/llm.ts`), so parts A and C fit on top of it without changing its data contract.
+
+**Original requirement (from PRD)**
+- §3 (CR-7): every skill version is tested on a reference set of three models (Claude Haiku 5.5, GPT-5 mini, one small open-weight model not chosen yet), paid by us within the $20 monthly cap. Contributors may bring their own keys (BYOK: Anthropic, OpenAI, OpenRouter).
+- §3 (CR-6): a skill on a benchmark suite runs 5 × 10 items with and without the skill on each model of the reference set.
+- §5 / constraints: only measured scores are shown, always with model and tasks declared; tests run in our queue (`TEST_JOBS`), never on a user's machine.
+
+**Problem**
+- **Cost.** Suites cost about $0.30–0.75 per skill on three models, roughly 25–60 skills a month within the cap (§10), while the import (CR-4) can add up to 100 skills a week. Most of that spend goes to the two commercial models.
+- **Open-weight model not chosen**, and no provider for it is priced in `lib/llm.ts` (OpenRouter is priced only for Claude Haiku).
+- **Coverage.** A caller on Gemini, or on a larger Claude/GPT model, gets no score for its model (§10 "Per-model coverage"). BYOK has no Google provider.
+- **Users want to try a skill on their own model before adopting it**, which today needs a contributor account and a merged skill.
+
+**Changed requirement (proposal, four parts)**
+
+*Part A — NVIDIA API for open models.* Add `nvidia` as a provider: build.nvidia.com serves open-weight models (Llama, Qwen, Mistral, Kimi and others) over an OpenAI-compatible API (`integrate.api.nvidia.com/v1`), so the provider is a base URL and a price table in `lib/llm.ts`, no SDK. The open-weight model of the reference set is served from it.
+- **Condition:** NVIDIA's API trial is reported as "for testing and evaluation, not production", with unpublished per-model rate limits (forum reports: about 40 requests/minute); production use needs an NVIDIA AI Enterprise license (NIM FAQ, forums.developer.nvidia.com). Our tests are evaluation, but they are run by a public service and their results are published. The owner reads the current terms before any production run. If they do not allow it, the same models run through OpenRouter (already a provider) or a paid NVIDIA plan.
+- **Cost model:** a free tier has no price, while the constraint says every LLM call is metered. The price table records the provider's list price, or 0 with a declared "free tier" note, so spend stays measurable. The rate limit becomes a consumer setting (the queue already runs with `max_concurrency = 1`).
+
+*Part B — benchmarks paid only on open models.* What we pay for runs on the open model(s) only, for every skill and every suite. Scores on commercial models (Claude, GPT, Gemini) come only from keys someone brings (BYOK, Part C). This replaces the paid three-model reference set of CR-7.
+- **Trade-off:** a gain measured on an open model does not predict the gain on Claude or GPT (OpenSkillEval, SkillsBench, cited in CR-7). Agents run mostly on commercial models, so most catalog skills would have no score for the caller's model, and M18's "search by model" would have little to rank. Options for the owner:
+  - B1: open models only, commercial scores only from BYOK (lowest cost, weakest for M18);
+  - B2: open models for every skill, plus Haiku 5.5 paid for verified or most-searched skills only (middle);
+  - B3: keep CR-7's three models and use NVIDIA only for the open one (Part A alone; no change to §3).
+
+*Part C — BYOK adds Google (Gemini).* Contributors can save a Google AI key next to Anthropic, OpenAI and OpenRouter, checked on save like the others, priced in `lib/llm.ts`, stored AES-GCM encrypted as today (keys belong to the GitHub numeric id, CR-3). Optionally also `nvidia`, so a contributor can use their own NVIDIA quota.
+
+*Part D — local test app (Python, downloadable).* A small command-line Python app that a user runs on their own machine, with their own API keys, kept only locally:
+1. downloads a skill version from the hub (`fetch`, or a host-format export from M15), checking file digests against the manifest;
+2. runs the with/without test on the models the user chooses (any provider they hold a key for), with the same tasks the hub uses (suite items or the skill's `evals/evals.json`);
+3. prints the result with model, tasks, task origin, token cost and skill-use check, as the hub does.
+- Keys never leave the user's machine and are never sent to us. The app talks to existing endpoints only (MCP `fetch`, export URLs); no new protocol.
+- **Trust:** a result computed on someone else's machine is not measured by us and can be edited before it is shared. Options:
+  - D1: results stay local, nothing is sent to the hub (no spec change to scores);
+  - D2: users may submit a result, shown apart as "self-reported, not verified by Plug-Anything" and never used for ranking or "verified" (needs a change to the scores policy, §5);
+  - D3: as D1, and a self-reported result can trigger a hub run on that model via the user's BYOK key, so the shown score is still measured by us.
+- **Where it lives:** a `client/` folder in this repo or a separate repo; distribution via PyPI or a GitHub release.
+
+*Out of scope:* running models locally inside the Worker; a hosted UI for local results; paid tiers.
+
+**Decisions (owner) — open**
+- OPEN: Part A — use NVIDIA for the open model(s)? Which model? (proposal: one from the Llama or Qwen family that is also on OpenRouter, so the fallback exists). The terms are read before the first production run.
+- OPEN: Part B — B1, B2 or B3 (recommended: B3 now, B2 once M18 shows which models callers use).
+- OPEN: Part C — add Google; add `nvidia` to BYOK too?
+- OPEN: Part D — build the app? If so, D1, D2 or D3 (recommended: D1 first, then D3; D2 only with an explicit scores-policy change), and where it lives.
+
+**Impact**
+- Macros affected: M16 (provider and prices; reference set is already config), M17 (which models suites run on, if B1/B2), M8 (new BYOK providers and key checks), M18 (ranking coverage if B1/B2), UI-1/UI-2 (provider/model labels, "free tier" note, docs for the app)
+- New macro if Part D is taken: local test client
+- Migration: none for A/C (providers are strings; models live in `skill_scores`); D2 needs storage for self-reported results
+- PRD sections to update: §3 reference set and test costs, §9 constraints (providers, keys, client app), §10 limitations (per-model coverage, test cost, NVIDIA terms), §5 if D2
+- Risks: NVIDIA trial terms or rate limits change or forbid our use (mitigated by the OpenRouter fallback); open-only scores read as valid for commercial models (mitigated by B3, or by the per-model table that never averages); self-reported results gamed (mitigated by D1/D3); a second codebase (Python) to keep in step with the Worker's test method
+
+**Action taken**
+- [ ] Owner decisions above
+- [ ] PRD sections updated (via /cdp:integrate)
+- [ ] Macro prompt(s) generated
+- [ ] Implement in dedicated PRs
+
+**Jira:** not connected — this entry is authoritative
