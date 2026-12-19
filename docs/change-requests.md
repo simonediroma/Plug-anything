@@ -230,4 +230,69 @@ Apply how LLM benchmarks are run (fixed versioned sets, repeated runs, reported 
 - [ ] Macro prompt generated
 - [ ] Implement in a dedicated PR
 
+---
+
+## CR-7 — M13 / M7 / M3 — Loader of proven skills: per-model scores, independent tasks, host-format exports
+
+**Date:** 2026-12-18
+**Status:** APPLIED (spec v3.0, 2026-12-19) — implementation pending
+**Related:** CR-6 (measured tests as benchmarks, drafted in parallel on `claude/plug-m14-catalog-retest`, PR #50). CR-6 defines *which tasks* run and how often; this CR defines *on which models* and how skills reach hosts. Where both apply, tasks come from CR-6's suites and this CR's "independent tasks" is the fallback for a skill without a suite.
+
+**Original requirement (from PRD)**
+- M7/M14: the measured test runs on one declared model (`TEST_MODEL`, or the contributor's BYOK model); tasks come from the skill's `evals/evals.json` or are generated from the skill by the test model. One text score per skill version.
+- M3: `search` ranks verified skills first, then similarity; `fetch` returns the full `SKILL.md`.
+- Skills reach agents only over MCP (hub `search`/`fetch`, SEP-2640 per-skill servers) and the site.
+- The translator (skill → other tools' rule formats, with an estimated compatibility score) was dropped at the pivot and archived in `docs/archive/translator-v2/`.
+
+**Problem**
+- Review of 2026-12-18: 6 skills, no outside use. Catalog, MCP search, with/without scores and security scans each exist elsewhere at far larger scale (skills.sh, SkillsMP, ClawHub, Tessl Registry, Skills Hub on Smithery). A general hub is not a differentiator.
+- A skill's benefit depends on the model and the agent framework (OpenSkillEval, arXiv 2605.23657; SkillsBench, arXiv 2602.12670). One score on one model says little to an agent running another model.
+- Evals written with the skill flatter it (`train-a-microduck-move` 92/17, `docs/lessons.md`). The test also never checks that the agent used the skill.
+- Hosts without SEP-2640 cannot load a skill from the hub, which limits adoption; the product name promises "plug anything".
+
+**Changed requirement (proposal, three parts)**
+
+*Part A — growth by import (M13, no spec change).* Unblock M13: install the importer App, merge its PR, add a first short list of sources. Listed here only because parts B and C need a catalog to matter.
+
+*Part B — host-format exports (the translator as an output of the hub).*
+- Every skill version can be exported in the formats of hosts that do not load SEP-2640 skills: at least Cursor rule, Copilot instructions, `AGENTS.md` entry, and a plain system prompt. Formats are existing ones owned by those hosts; no new format is defined.
+- Exports are generated from the stored version, deterministically, at request time; they are not new skill files and get no digest in the manifest. Links to support files are rewritten so they resolve (lesson from the prototype). Size limits of a format produce a warning, never a silent cut.
+- Skill content stays untrusted: exports are served as text downloads, never rendered as HTML.
+- No estimated compatibility score comes back with the translator (scores policy: measured only).
+
+*Part C — measured tests v3.*
+- **Per-model scores.** A skill version is tested on a declared set of models, each with and without the skill. Scores are stored and shown per model, each with model and tasks declared. No average across models is shown as "the" score.
+- **Independent tasks.** When tasks are generated, they are built from material that is not the skill (method taken from OpenSkillEval: tasks from real source material, checked by a verifier). The test record says how tasks were made (author-written, generated from the skill, generated independently).
+- **Skill-use check.** The test records whether the "with" run actually followed the skill (share of the skill's steps found in the answer or trace), shown next to the score.
+- **Cost next to the score.** Token cost with and without the skill is shown with each score.
+- **Search by model.** `search` accepts the caller's model and ranks skills proven on that model first; by default it returns only skills with a measured gain on it, the rest on request.
+- OpenSkillEval's own benchmark (Apache-2.0 code, CC-BY-NC cases, five artifact task families, Docker + agent CLIs) cannot run in the Worker and does not take arbitrary skills. It is not a dependency; at most a separate, declared measurement run in CI for skills in its five families.
+
+*Out of scope:* rewriting a skill per model ("adapted variants"), paid tiers, physics simulation (as in CR-5).
+
+**Decisions (owner, 2026-12-19)**
+- DECIDED: reference set of three models: Claude Haiku 5.5, GPT-5 mini and one small open-weight model (not chosen yet). We pay within the cap; BYOK unchanged.
+- DECIDED: "verified" keeps its meaning (the skill has a measured score). The proposal "a gain on at least one model" was not taken.
+- DECIDED: `search` with the caller's model returns all skills, those with a measured gain on that model first; nothing is hidden. This replaces the Part C proposal "only proven skills by default". Without a model the ranking is unchanged.
+- DECIDED: model and export format are optional `search`/`fetch` arguments declared under `io.pluganything/*`.
+- DECIDED: first export formats are Cursor rule, Copilot instructions, `AGENTS.md` entry and plain system prompt. Port or rewrite of the archived Python is left to the macro prompt (proposal: rewrite in TypeScript in the Worker).
+- DECIDED: the monthly cap stays $20.
+- DECIDED: the stop criterion enters the spec (§3): 5 distinct outside agents that search and then load a skill within 60 days of search by model going live.
+- DECIDED (added during integration): import and verification are two separate batches. Imported skills are published "unverified" and are not tested on ingest; their measured tests run later as their own batch, on a selection and in an order the owner decides (not decided yet, spec §10). Skills submitted by a contributor's PR are still tested on merge.
+
+**Impact**
+- Macros affected: M7/M14 (runner, plan, judge, consumer, per-model records), M3 (`search` arguments and ranking), M13 (sources), UI-1/UI-2 (per-model table, cost, export links, docs)
+- New macros expected: host-format exports; measured tests v3; search by model
+- Other macros impacted: M8 (model prices in `lib/llm.ts`), M9 (if scores or exports are exposed there, under a declared extension), M2/M4 (unchanged: same URIs, bytes, digests)
+- Migration: per-model score storage (new migration only); `skills.score`/`score_model` need a defined meaning or a successor
+- Cost: tests × number of models; exports are free (no LLM call)
+- PRD sections to update: product positioning and primary audience, M7 measured tests, M3 search, scores policy, §10 Declared Limitations, declared extensions
+- Risks: cost growth; a per-model table read as a guarantee (mitigated by declared tasks and task origin); exports drifting from host formats as hosts change; a competitor adding per-model scores first
+
+**Action taken**
+- [x] Owner decisions above (2026-12-19)
+- [x] PRD sections updated (via /cdp:integrate; spec v3.0, status hardened, not re-frozen)
+- [ ] Macro prompts generated
+- [ ] Implement in dedicated PRs
+
 **Jira:** not connected — this entry is authoritative

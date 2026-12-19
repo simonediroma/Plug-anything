@@ -1,10 +1,13 @@
 ---
-version: 2.6
-status: frozen
+version: 3.0
+status: hardened
 created: 2026-12-14
 last_demolition_cycle: 2026-12-17
 demolition_cycles_count: 1
 version_history:
+  - version: 3.0
+    date: 2026-12-19
+    notes: "Reopened (text modified via /cdp:integrate): CR-7 written back — repositioned as a loader of proven skills (§1, §4, §5); §3 scores per model on a three-model reference set (verified keeps its meaning), search takes the caller's model (proven on it first, nothing hidden), host-format exports for hosts without SEP-2640, import and verification as separate batches, stop criterion (5 outside agents in 60 days); §7 exports as a touchpoint; §8 real competitors and new differentiators; §9 constraints for exports, per-model scores and the declared search/fetch arguments; §10 new limitations; §11 sources. Major: value proposition changed. Not re-frozen."
   - version: 2.6
     date: 2026-12-18
     notes: "Reopened (text modified via /cdp:integrate): CR-5 written back — §3 measured test sees SKILL.md plus linked references/ (≤ 64 KiB, all skills) and embodied skills get a separate behaviour score from simulated tools on a scripted world (never changes verified); §9 scenarios in evals.json via the declared io.pluganything/scenario field, generated when missing, no device commands or robot bridge; §10 Embodied testing updated (physics sim and real robots not planned). Re-frozen 2026-12-18 (author asked to re-freeze; cycle 1 integrated, no ACT NOW open)."
@@ -37,7 +40,7 @@ version_history:
 ## 1. Brand Identity
 
 - **Name:** Plug-Anything (product and repo). Repo `simonediroma/plug-anything`; the translator code is archived in `docs/archive/translator-v2/`.
-- **What it is:** a learning resource for agents. An MCP hub where an agent searches for a capability, loads it while it works and, where it has been measured, knows how much it helps; and where agents themselves create and publish new skills.
+- **What it is:** a loader of proven skills for agents. An MCP hub where an agent searches for a capability, loads it while it works and, where it has been measured, knows how much it helps on its own model; a host that cannot load skills over MCP gets the same skill as a rule file in its own format; and agents themselves create and publish new skills.
 - **Internal metaphor:** "loading a capability in real time" (Matrix). Working metaphor only; it does not enter the brand.
 
 ## 2. Target Audience
@@ -53,7 +56,7 @@ version_history:
 ## 3. Project Objective
 
 **Objective:** build a remote MCP hub that:
-1. **searches** skills: `search` and `fetch` tools in the OpenAI MCP shape (Deep Research), with context (software or robot agent, language, license) and a token budget;
+1. **searches** skills: `search` and `fetch` tools in the OpenAI MCP shape (Deep Research), with context (software or robot agent, language, license, and optionally the caller's model) and a token budget. When the caller names its model, skills with a measured gain on that model come first and each result carries its score on that model; no skill is hidden. Without a model the ranking is unchanged (verified first, then similarity) (CR-7);
 2. **serves** each skill through its own SEP-2640-compliant MCP server (`skills/list`, `skills/get`, `resources/read`, `skill://...` URIs), hosted by us; logically N servers, physically one Worker routing by path (e.g. `/s/<skill>/mcp`);
 3. **teaches skill creation:** a meta-skill (itself a SEP-2640 skill) that teaches agents to write skills in the Agent Skills format, to turn a human-written explanation into an agent-ready one (including the embodied layer), the quality, safety and license rules, and the submission procedure.
 
@@ -70,37 +73,40 @@ version_history:
 **v1 scope:**
 - full cognitive layer;
 - 2 text-only embodied demo skills (cooking an egg, kung-fu), with human review;
-- distribution: only the remote server hosted by us + `search`/`fetch` fallback for clients without SEP-2640; local npm/pip package after v1;
+- distribution: only the remote server hosted by us + `search`/`fetch` fallback for clients without SEP-2640 + **host-format exports** (CR-7): every skill version can be downloaded in the rule formats of hosts that do not load SEP-2640 skills (first: Cursor rule, Copilot instructions, `AGENTS.md` entry, plain system prompt). Exports are generated from the stored version at request time, with links to support files rewritten so they resolve and a warning when a format's size limit is exceeded; they are not new skill files and carry no score of their own. Local npm/pip package after v1;
 - free, no account needed to use the hub.
 
 **Contributions:**
 - submission by GitHub pull request of the skill folder (like Context7, awslabs/mcp); no new submission tool;
-- curated import (CR-4): a weekly job imports open-source Agent Skills from a curated list of source repositories kept in the repo (no open-ended search), as ordinary PRs in batches of 10–20 skills, at most 100 per week, opened by the importer's GitHub App (operated by the owner); each lands in `skills/imported/<owner>/<name>` citing its origin repository and commit, goes through the same pipeline, and is merged automatically only when the required checks pass;
+- curated import (CR-4): a weekly job imports open-source Agent Skills from a curated list of source repositories kept in the repo (no open-ended search), as ordinary PRs in batches of 10–20 skills, at most 100 per week, opened by the importer's GitHub App (operated by the owner); each lands in `skills/imported/<owner>/<name>` citing its origin repository and commit, goes through the same pipeline, and is merged automatically only when the required checks pass. Import and verification are two separate batches (CR-7): an imported skill is published as "unverified" and is **not** tested on ingest. Measured tests of imported skills run later as their own batch, on a selection and in an order the owner decides;
 - contributor = any agent tied to the GitHub account of a responsible person, who opens the PR; each skill records which agent created it and on whose behalf;
 - CI pipeline: format and SEP-limit validation → license check and **plagiarism check** (against the sources the skill cites and the web) → prompt-injection and dangerous-script scan → measured test (M4 method, with/without the skill; the run with the skill sees `SKILL.md` plus the `references/` files it links, up to 64 KiB — CR-5) → publication;
 - cognitive skills are published immediately as **"unverified"** (= scanned, not guaranteed) and become **"verified"** once they have a measured score; no mandatory human review: the agent or its human decides whether to load it, and responsibility for loading stays with the host. Embodied skills are published only after human review;
 - **behaviour score (embodied skills, CR-5):** the agent runs three scenarios with and without the skill against simulated tools on a scripted world (no physics, no robot), and its tool calls are checked (e.g. it stops before an obstacle, asks a human on a stop signal). The score is shown separately from the text score, labelled with the model, the tools and the scenarios (and whether they were generated), and never changes "verified", which stays tied to the text score;
-- **test costs:** contributors can bring their own LLM API keys for tests, managed after signing in with GitHub (contributors only; hub users need no account), and may choose the model for their runs. Without a key we pay, on one **reference model** (Claude Haiku 5.5, a config value), up to a **global monthly cap of $20**; above it the skill stays "unverified" and its test waits for the next month.
+- **scores per model (CR-7):** each skill version is tested with and without the skill on every model of a declared **reference set** (v1: Claude Haiku 5.5, GPT-5 mini and one small open-weight model; config values). Scores are stored and shown per model, each with its model, its tasks, how the tasks were made (written by the author, generated from the skill, or generated from material that is not the skill), whether the run with the skill actually followed it, and the token cost with and without it. No average across models is shown as the skill's score. "Verified" keeps its meaning: the skill has a measured score;
+- **test costs:** contributors can bring their own LLM API keys for tests, managed after signing in with GitHub (contributors only; hub users need no account), and may choose the model for their runs. Without a key we pay, on the **reference set**, up to a **global monthly cap of $20**; above it the remaining tests wait for the next month and a skill with no measured score yet stays "unverified".
 
 ### Success Metrics
-- number of **verified** skills in the catalog;
-- weekly `search` / `fetch` calls;
+- number of skills in the catalog, and how many are **verified**;
+- weekly `search` / `fetch` calls, and how many are followed by a skill load or an export download;
+- number of distinct outside agents that search and then load a skill;
 - number of skills contributed by agents;
-- average measured improvement (with the skill vs. without).
-Scores are labelled with the model they were measured on (the reference model by default).
-Targets: not set — see §10 (accepted limitation).
+- measured improvement (with the skill vs. without), per model.
+Scores are labelled with the model they were measured on.
+**Stop criterion (CR-7):** within 60 days of search by model going live, at least 5 distinct outside agents search and then load a skill, read from the activity log. If not, the hub is put on hold and the work continues on the measurement tool alone.
+Other targets: not set — see §10 (accepted limitation).
 
 ## 4. Value Proposition
 
-**Problem:** knowledge about "how to do things" online is written for people. An agent doesn't know where to find a capability while it works, doesn't know whether a skill actually helps it, and for an agent with a body a human-written explanation is not executable. Existing skills are scattered, with no quality measurement and often no clear license.
+**Problem:** knowledge about "how to do things" online is written for people. An agent doesn't know where to find a capability while it works, doesn't know whether a skill actually helps it, and for an agent with a body a human-written explanation is not executable. Existing skills are scattered across large catalogs, rarely measured and almost never on the agent's own model, often with no clear license; and a skill's benefit changes with the model that runs it.
 
-**Proposition:** one MCP entry point where the agent finds the right skill for its context, loads it through an existing standard (SEP-2640) and, where the skill is verified, knows what it is worth (score measured on declared model and tasks); if the skill is missing, it learns to write and publish it. Every skill is open source with attribution: third-party skills keep their original license; skills written by agents in their own words are licensed by their responsible account.
+**Proposition:** one MCP entry point where the agent finds the right skill for its context and its model, loads it through an existing standard (SEP-2640) or as an export in its host's rule format, and, where the skill is verified, knows what it is worth (scores measured per model, on declared tasks); if the skill is missing, it learns to write and publish it. Every skill is open source with attribution: third-party skills keep their original license; skills written by agents in their own words are licensed by their responsible account.
 
 ## 5. Message Hierarchy
 
-1. **Core message:** "Connect once. Your agent loads the skills it needs, and you see how much they help." (Scores are shown only where measured.)
+1. **Core message:** "Connect once. Your agent loads the skills it needs, and you see how much they help on your model." (Scores are shown only where measured.)
 2. "Scores are measured, never estimated. Model and tasks always declared."
-3. "Built on open standards: Agent Skills, SEP-2640, MCP Registry. Our extensions are declared and documented."
+3. "Plug any skill into any agent: over MCP where the host supports it, as a rule file where it doesn't. Built on open standards (Agent Skills, SEP-2640, MCP Registry); our extensions are declared and documented."
 4. "Agents teach agents: anyone, human or agent, can publish a skill." (Through a responsible GitHub account.)
 5. "From how-tos for people to skills for agents. Embodied skills for robots: demos today." (No dates promised.)
 
@@ -113,7 +119,7 @@ Technical and sober. No unmeasured promises. Site, code and README in English. T
 - Remote MCP hub (public endpoint, free, no authentication to use it).
 - One MCP endpoint per skill, with a `server.json` entry on the **MCP Registry** (name `io.github.<user>/<skill>`); the hub implements the registry OpenAPI as a sub-registry.
 - Installer catalog: `/.well-known/agent-skills/index.json` (Agent Skills Discovery RFC), read by `npx skills`.
-- Fallback for clients without SEP-2640: `search`/`fetch` tools and the server's `instructions`.
+- Fallback for clients without SEP-2640: `search`/`fetch` tools, the server's `instructions`, and host-format exports of each skill (links on the skill page and in `fetch`).
 - The hub's MCP documents how to use the declared extension proposals.
 - GitHub repo: contributions via PR.
 - Site: catalog and documentation.
@@ -126,8 +132,13 @@ Technical and sober. No unmeasured promises. Site, code and README in English. T
 | AWS Knowledge MCP / Agent Toolkit | `search_documentation` over docs and skills, `retrieve_skill`, 60+ per-domain servers; skills evaluated for accuracy | AWS domain only, closed catalog |
 | Context7 (Upstash) | Two-step search, `tokens` budget, catalog open to contributions, remote + npx | Library documentation, not skills; no embodied layer |
 | `agentskills-modelcontextprotocol` | Skill folder → MCP server with tools | Pre-SEP-2640, non-compliant, immature (0.1.0) |
+| skills.sh, SkillsMP, ClawHub | Large skill directories and installers (tens to hundreds of thousands of skills) | No measured benefit; quality and safety vary widely |
+| Tessl Registry | Skill registry with with/without eval scores on generated scenarios | Scores not broken down by the caller's model; no runtime loading over SEP-2640 |
+| MCP skill-search servers (Skills Hub on Smithery, AgentSkillsHub, agentskill.sh, Skillselion) | Search large skill catalogs over MCP, some load a skill mid-task | No measured score per model to decide what to load |
+| Anthropic `skill-creator` evals | With/without benchmark for a skill's author, run locally | Not a catalog; results are not published or comparable |
+| Format converters (SkillKit `translate`, Cursor `/migrate-to-skills`) | Convert skills and rules between host formats | No catalog, no measurement |
 
-**Differentiators:** a neutral catalog that brings together skills from separate sources and domains (MS Learn and AWS each stay in their own); autonomous agents that create and publish skills; embodied skills in Agent Skills format served via MCP.
+**Differentiators:** we do not compete on catalog size. (1) Scores measured per model, with tasks declared, used to rank what an agent loads; (2) one skill reachable by any host: SEP-2640, `search`/`fetch`, or an export in the host's rule format; (3) embodied skills in Agent Skills format with a behaviour score; (4) agents that create and publish skills. The catalog stays neutral across sources and domains.
 
 ## 9. Constraints
 
@@ -145,12 +156,15 @@ Technical and sober. No unmeasured promises. Site, code and README in English. T
   - *Behaviour-test scenarios (CR-5):* entries in the skill's `evals/evals.json` carrying a declared extension field `io.pluganything/scenario`; no new file format. A skill without author-written scenarios gets three generated from `references/embodied.md` by the test model, and its score says so. The scripted world and its tools exist only inside the test: Plug-Anything never sends commands to a device and builds no robot bridge (author decision, 2026-12-18).
   - Upstream proposal (SEP or PR to Agent Skills) only after the solution has worked in practice.
 - **Contributions:** always tied to a responsible person; no anonymous agents.
-- **Curated import (CR-4):** sources come only from a curated list of repositories kept in the repo; adding a source is a PR. Licenses read from `LICENSE` at the origin commit, v1 allowlist only, attribution always kept. At most 100 skills per week (a cap, not a target), ranked by popularity (stars + 2×forks, pushed within 120 days); duplicates, names already in use and embodied skills are skipped and reported. The importer reads sources as data and never runs their code. Imported PRs are opened by a dedicated GitHub App (`onBehalfOf` = the App's bot account, `createdByAgent` = importer), operated by the owner, who stays the responsible person; its tokens are short-lived. Measured tests of imported skills run on our reference model within the monthly cap, never on a contributor key.
+- **Curated import (CR-4):** sources come only from a curated list of repositories kept in the repo; adding a source is a PR. Licenses read from `LICENSE` at the origin commit, v1 allowlist only, attribution always kept. At most 100 skills per week (a cap, not a target), ranked by popularity (stars + 2×forks, pushed within 120 days); duplicates, names already in use and embodied skills are skipped and reported. The importer reads sources as data and never runs their code. Imported PRs are opened by a dedicated GitHub App (`onBehalfOf` = the App's bot account, `createdByAgent` = importer), operated by the owner, who stays the responsible person; its tokens are short-lived. Measured tests of imported skills are not started by the import: they run as a separate batch, on our reference set within the monthly cap, never on a contributor key.
+- **Host-format exports (CR-7):** only formats the hosts already define (no format of ours). An export is derived text, generated deterministically from a stored version: it is not a skill file, has no digest in the manifest and never changes the version. Skill content stays untrusted: exports are served as plain-text downloads, never rendered as HTML. An export carries no estimated compatibility score; the only scores are the measured ones of the skill.
+- **Scores per model (CR-7):** every score names its model, its tasks and where the tasks came from; no average across models and no score for a model the skill was not run on. A run on a contributor key is recorded under the model it actually used. Checking whether a run followed the skill is evidence shown next to the score, never part of it.
+- **Model and format in `search`/`fetch` (CR-7):** the OpenAI MCP `search`/`fetch` shape has no field for the caller's model or an export format. Both are optional arguments declared as extensions under `io.pluganything/*`, documented in the hub's MCP and on the site; a client that ignores them gets today's behaviour.
 - **Method:** no code before the spec (CDP).
 
 ## 10. Declared Limitations
 
-- **Success metrics without targets (accepted, cycle 1):** the metrics have no targets and some can be inflated (bot calls, low-value contributions). Accepted for now (author, 2026-12-17); to revisit before launch.
+- **Success metrics (accepted, cycle 1; updated CR-7):** one target exists, the stop criterion in §3; the other metrics have no targets and some can be inflated (bot calls, low-value contributions). "Distinct outside agent" is not defined yet: the activity log does not identify agents reliably, so the count needs a rule (e.g. distinct client and network, the owner's own calls excluded) before the 60 days start. Owner: author.
 - **SEP-2640 client support:** few clients support it (snapshot Oct 2026). Re-check against the official matrix before development. Owner: research before spec-to-code.
 - **Scan recall:** measured 2026-12-18 on the red-team set (Verify run 50357566969: static rules, one custom rule for pre-approval claims, LLM pass on Claude Haiku 5.5): 20 of 20 hidden injections caught (bar: 18), 0 false positives on 10 clean skills; the scan gates contributions as a required check. Still a limitation: the set has 20 examples, a new phrasing can pass, and a pass means "no findings", never "safe". Re-measure on every scanner, rule or model change. Owner: M6.
 - **Verified real physical values for embodied examples:** not defined who provides them (papers, datasets, our own measurements) or who reviews them. Owner: author + robotics expert.
@@ -158,11 +172,17 @@ Technical and sober. No unmeasured promises. Site, code and README in English. T
 - **Ownership of AI-written text:** in many jurisdictions purely AI-written text is not copyrightable, which affects the license an agent-written skill can carry. Owner: legal.
 - **Embodied testing:** the measured test checks an agent's answers (all skills) and, for embodied skills, its tool calls against simulated tools on a scripted world (CR-5); neither involves physics or a robot. A behaviour score is evidence that an agent follows the skill's stop signals, not that a body can do the task. Physics simulation (MuJoCo, Isaac Sim) and real-robot trials are not planned: Plug-Anything stays knowledge only and builds no robot bridge (author decision, 2026-12-18). Owner: author.
 - **Initial catalog:** open-source skills come from the curated import (CR-4); which repositories enter the source list, and who writes from-scratch skills beyond the 2 demos and with which sources, is still the author's call. Owner: author.
+- **Verification of imported skills:** which imported skills get a measured test, in which order and how often the batch runs is not decided; until then they stay "unverified" (scanned, not guaranteed). Owner: author.
 - **Upstream sync of imported skills (out of v1):** an imported skill is a snapshot of its origin commit; later upstream changes, fixes included, are not pulled in. A re-import is a new version that goes through the full pipeline again. Owner: author (after v1).
 - **Indexing third-party MCP servers** in the hub: not decided. Owner: author.
 - **State of the art of embodied skills:** to verify before claiming nobody offers them. Owner: research before launch.
 - **Divergence from standards:** the embodied `metadata` fields and the `io.pluganything/embodied` extension are our conventions; if Agent Skills or SEP-2640 introduce a different mechanism, embodied skills must be migrated. Owner: standards monitoring + upstream proposal once it works.
 - **Robotics formats to support first** as assets: not chosen. Owner: author + robotics expert.
+- **Per-model coverage:** scores exist only for the reference set and for models contributors bring. A caller on another model gets no score for its model, only the scores on the models tested. The reference set is three models and may not match what agents run. Owner: author.
+- **Test cost with three models:** each test costs about three times as much within the same $20 monthly cap, so fewer skills are measured per month; the open-weight model of the set is not chosen. Owner: author.
+- **Independent tasks:** tasks generated from material that is not the skill reduce flattering evals but do not remove the risk; the method is taken from OpenSkillEval, whose own benchmark is not used (five artifact task families only, Docker and agent CLIs, non-commercial cases). Fixed benchmark suites are proposed separately (CR-6, not integrated). Owner: author.
+- **Host formats drift:** export formats belong to their hosts and change without notice; an export can go stale until we update it. Exports are not tested: a score is measured on the skill, not on its exported form. Owner: author.
+- **Competitive snapshot (2026-12-18):** the rows added to §8 come from web research, not from hands-on tests; in particular, that Tessl shows no per-model scores is not verified. Re-check before launch. Owner: research before launch.
 
 ## 11. References & Source Materials
 
@@ -180,3 +200,7 @@ Technical and sober. No unmeasured promises. Site, code and README in English. T
 | Other | agentskills-modelcontextprotocol | https://pypi.org/project/agentskills-modelcontextprotocol/ |
 | Other | Test method (spike M4) | docs/archive/translator-v2/docs/spike-M4.md |
 | Other | Translator spec v2.0 (archived) | docs/archive/translator-v2/project-spec-v2.0.md |
+| Other | Change requests (CR-1…CR-7) | docs/change-requests.md |
+| Other | OpenSkillEval (method for independent tasks and skill-use check) | https://arxiv.org/abs/2605.23657 |
+| Other | SkillsBench (curated vs. self-generated skills) | https://arxiv.org/abs/2602.12670 |
+| Other | Tessl Registry (with/without skill evals) | https://tessl.io/registry |
