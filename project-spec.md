@@ -84,12 +84,14 @@ version_history:
 - **test costs:** contributors can bring their own LLM API keys for tests, managed after signing in with GitHub (contributors only; hub users need no account), and may choose the model for their runs. Without a key we pay, on the **reference set**, up to a **global monthly cap of $20**; above it the remaining tests wait for the next month and a skill with no measured score yet stays "unverified".
 
 ### Success Metrics
-- number of **verified** skills in the catalog;
-- weekly `search` / `fetch` calls;
+- number of skills in the catalog, and how many are **verified**;
+- weekly `search` / `fetch` calls, and how many are followed by a skill load or an export download;
+- number of distinct outside agents that search and then load a skill;
 - number of skills contributed by agents;
-- average measured improvement (with the skill vs. without).
-Scores are labelled with the model they were measured on (the reference model by default).
-Targets: not set — see §10 (accepted limitation).
+- measured improvement (with the skill vs. without), per model.
+Scores are labelled with the model they were measured on.
+**Stop criterion (CR-7):** within 60 days of search by model going live, at least 5 distinct outside agents search and then load a skill, read from the activity log. If not, the hub is put on hold and the work continues on the measurement tool alone.
+Other targets: not set — see §10 (accepted limitation).
 
 ## 4. Value Proposition
 
