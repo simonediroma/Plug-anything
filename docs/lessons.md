@@ -96,7 +96,6 @@ Consolidated patterns and errors to avoid. Seeded from the translator prototype 
 - **Catch intermittent failures live:** D1 only kept "failed". `wrangler tail plug-anything --format json`, running while a cheap re-test was in flight, showed `judge reply is invalid` on the third try. One retry of a malformed judge reply, metered, removes a failure that otherwise needs a whole new run. Errors name the reason (no JSON, wrong count, non-boolean), never the model's text.
 - **Generated tests are not stable:** after re-testing the whole catalog twice, the same version moved 10–30 points, and once scored worse with the skill (walk-around behaviour 60/70). Tasks and scenarios regenerated on every run measure a different thing each time. Fix them in `evals/evals.json` before reading a single score as a trend.
 
-
 ## From M16 (2026-12-19)
 
 - **Scores live in `skill_scores`, one row per (version, model, kind):** the legacy `skills.score_*` and `behaviour_*` columns are retired (migration 0007), not mirrored: a mirror of one model's score reads as "the" score, which the no-average rule forbids. Every surface reads `catalog/scores.ts` (`getScores`, `scoreCells`, `scoreLine`); `fetch` metadata carries `scores: [...]`.
