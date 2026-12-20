@@ -79,20 +79,26 @@ export async function ingestSkill(env: Env, bundle: Bundle, provenance: Provenan
   // Embed before any write: if Workers AI fails, nothing is stored and the ingest can be retried.
   const skillMdText = new TextDecoder().decode(bundle.files.find((f) => f.path === "SKILL.md")!.bytes);
   const values = await embed(env, `${meta.name}\n${meta.description}\n${skillMdText.slice(0, 2000)}`);
+  // CR-7: scores belong to their version (skill_scores is keyed by digest and every reader joins on current_version).
+  // A known version becoming current again (A → B → A) has the same bytes, so its measured scores still hold: it is
+  // verified again if it has a text score on any model. A new version starts unverified, with no score shown.
+  const verified =
+    owner === id &&
+    (await env.DB.prepare("SELECT 1 FROM skill_scores WHERE version_digest = ? AND kind = 'text' LIMIT 1").bind(digest).first()) !== null;
+  const status = verified ? "verified" : "unverified";
   const indexSkill = () =>
     env.VECTORIZE.upsert([
-      { id, values, metadata: { status: "unverified", hasEmbodied: hasEmbodied === 1, ...(meta.license ? { license: meta.license } : {}) } },
+      { id, values, metadata: { status, hasEmbodied: hasEmbodied === 1, ...(meta.license ? { license: meta.license } : {}) } },
     ]);
-  // A new current version invalidates any measured result: back to unverified, scores cleared.
+  // The retired skills.score_* / behaviour_* columns (migration 0007) are neither read nor written.
   const upsertSkill = env.DB.prepare(
     `INSERT INTO skills (id, name, description, license, status, has_embodied, current_version, created_at, updated_at,
                          on_behalf_of, created_by_agent, origin_repo, origin_commit, source_urls, on_behalf_of_id)
-     VALUES (?1, ?2, ?3, ?4, 'unverified', ?5, ?6, ?7, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
+     VALUES (?1, ?2, ?3, ?4, ?14, ?5, ?6, ?7, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
      ON CONFLICT (id) DO UPDATE SET
        name = excluded.name, description = excluded.description, license = excluded.license,
        has_embodied = excluded.has_embodied, current_version = excluded.current_version, updated_at = excluded.updated_at,
-       status = 'unverified', score_with = NULL, score_without = NULL, score_model = NULL, score_tasks = NULL,
-       behaviour_with = NULL, behaviour_without = NULL, behaviour_model = NULL, behaviour_scenarios = NULL, behaviour_source = NULL,
+       status = excluded.status,
        on_behalf_of = excluded.on_behalf_of, created_by_agent = excluded.created_by_agent, origin_repo = excluded.origin_repo,
        origin_commit = excluded.origin_commit, source_urls = excluded.source_urls, on_behalf_of_id = excluded.on_behalf_of_id`,
   ).bind(
@@ -109,14 +115,12 @@ export async function ingestSkill(env: Env, bundle: Bundle, provenance: Provenan
     provenance.origin?.commit ?? null,
     JSON.stringify(provenance.sources),
     onBehalfOfId,
+    status,
   );
-
-  // CR-7: per-model scores belong to the version that was current; a new current version starts without any.
-  const clearScores = env.DB.prepare("DELETE FROM skill_scores WHERE skill_id = ?").bind(id);
 
   if (owner === id) {
     // Known version becoming current again: no new files or rows.
-    await env.DB.batch([upsertSkill, clearScores]);
+    await upsertSkill.run();
     await indexSkill();
     await invalidateRegistryCache(env);
     return { id, version: digest, created: false };
@@ -128,7 +132,6 @@ export async function ingestSkill(env: Env, bundle: Bundle, provenance: Provenan
   await Promise.all(files.map((f) => env.SKILL_FILES.put(`files/${f.sha256}`, f.bytes)));
   await env.DB.batch([
     upsertSkill,
-    clearScores,
     env.DB.prepare("INSERT INTO skill_versions (digest, skill_id, manifest, created_at) VALUES (?, ?, ?, ?)").bind(digest, id, json, now),
     ...files.map((f) =>
       env.DB.prepare("INSERT INTO skill_files (version_digest, path, sha256, size) VALUES (?, ?, ?, ?)").bind(

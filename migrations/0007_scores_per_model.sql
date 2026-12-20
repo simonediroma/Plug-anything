@@ -1,8 +1,9 @@
 -- M16 (CR-7 Part C): scores per model of the reference set, task origin, skill use and token cost.
 
 -- One row per (version, model, kind). `model` is the `provider:model` ref the run used (a reference-set entry, or the
--- contributor's model for a BYOK run). Rows are written only while the version is current and cleared when a new
--- version becomes current (catalog/store.ts), like the M1 scores.
+-- contributor's model for a BYOK run). Rows are written only while their version is current and kept per version:
+-- every reader joins on skills.current_version, so a new current version shows none of its predecessor's scores, and
+-- a version that becomes current again (A -> B -> A, same bytes) shows its own scores again (catalog/store.ts).
 CREATE TABLE skill_scores (
   skill_id TEXT NOT NULL REFERENCES skills (id) ON DELETE RESTRICT,
   version_digest TEXT NOT NULL REFERENCES skill_versions (digest),

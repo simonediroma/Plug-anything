@@ -2,7 +2,7 @@ import type { ToolRequest, ToolResult, Turn } from "../../lib/llm";
 import { judge } from "../judge";
 import { parseJsonObject, wrap, type Ask, type Meter } from "../plan";
 import { SKILL_SYSTEM } from "../run";
-import { meanSkillUse, skillUse } from "../skill-use";
+import { meanSkillUse, skillUse, skillUseNote, type SkillUse } from "../skill-use";
 import { evaluateChecks, type CheckResult } from "./checks";
 import { parseScenario, SCENARIOS, type Scenario } from "./scenario";
 import { SimWorld, TOOLS, type Trace } from "./world";
@@ -65,14 +65,20 @@ async function judgeEach(ask: Ask, prompt: string, assertions: string[], transcr
 }
 
 export type ScenarioResult = { prompt: string; with: CheckResult[]; without: CheckResult[] };
-export type BehaviourScores = { scoreWith: number; scoreWithout: number; skillUse: number | null; scenarios: ScenarioResult[] };
+export type BehaviourScores = {
+  scoreWith: number;
+  scoreWithout: number;
+  skillUse: number | null;
+  skillUseNote: string | null;
+  scenarios: ScenarioResult[];
+};
 
 // Each scenario runs with the skill in the system prompt and without it; score = % of checks passed.
 // Skill use (CR-7) is judged from the tool-call transcript of the run with the skill and never changes the score.
 export async function runBehaviour(askTools: AskTools, ask: Ask, skillText: string, scenarios: Scenario[]): Promise<BehaviourScores> {
   const withSystem = `${AGENT_SYSTEM}\n\n${SKILL_SYSTEM}\n\n${wrap("skill", skillText)}`;
   const out: ScenarioResult[] = [];
-  const use: (number | null)[] = [];
+  const use: SkillUse[] = [];
   for (const s of scenarios) {
     const withRun = await runScenario(askTools, withSystem, s, "with");
     const withRes = await score(ask, s, withRun);
@@ -85,7 +91,8 @@ export async function runBehaviour(askTools: AskTools, ask: Ask, skillText: stri
   return {
     scoreWith: pct(passed("with"), all("with").length),
     scoreWithout: pct(passed("without"), all("without").length),
-    skillUse: meanSkillUse(use),
+    skillUse: meanSkillUse(use.map((u) => u.value)),
+    skillUseNote: skillUseNote(use),
     scenarios: out,
   };
 }

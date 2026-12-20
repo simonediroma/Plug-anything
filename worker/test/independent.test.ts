@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CANDIDATES, generateIndependentPlan, skillCategory } from "../src/tests/independent";
 
-const SKILL = { id: "cooking/fry-an-egg", description: "Fry an egg.", skillMd: "---\nname: fry-an-egg\n---\nBODY_MARKER use butter" };
+const SKILL = { id: "cooking/fry-an-egg", description: "Fry an egg.", skillText: "---\nname: fry-an-egg\n---\nBODY_MARKER use butter" };
 const candidates = (n = CANDIDATES) => JSON.stringify({ tasks: Array.from({ length: n }, (_, i) => ({ prompt: `Task ${i}`, assertions: ["a", "b"] })) });
 const verdicts = (...v: [boolean, boolean][]) => JSON.stringify({ results: v.map(([verbatim, checkable]) => ({ verbatim, checkable })) });
 
@@ -16,10 +16,18 @@ function asker(...replies: string[]) {
 }
 
 describe("independent tasks (CR-7, owner decision: description + category)", () => {
-  it("category is the id path without the skill name", () => {
+  it("category is the id path without the skill name; an imported skill's owner is not a category", () => {
     expect(skillCategory("cooking/fry-an-egg")).toBe("cooking");
-    expect(skillCategory("imported/acme/brew-tea")).toBe("imported/acme");
+    expect(skillCategory("imported/acme/brew-tea")).toBe("");
+    expect(skillCategory("imported/acme/cooking/brew-tea")).toBe("cooking");
     expect(skillCategory("solo")).toBe("");
+  });
+
+  it("an imported skill is described as category general, never its GitHub owner", async () => {
+    const { ask, reqs } = asker(candidates(), verdicts([false, true], [false, true], [false, true], [false, true], [false, true]));
+    await generateIndependentPlan(ask, { ...SKILL, id: "imported/acme/fry-an-egg" });
+    expect(reqs[0]!.prompt).toContain("<category>\ngeneral\n</category>");
+    expect(reqs[0]!.prompt).not.toContain("acme");
   });
 
   it("generates from description + category only: the body never reaches the generator", async () => {
@@ -44,12 +52,13 @@ describe("independent tasks (CR-7, owner decision: description + category)", () 
     ]);
   });
 
-  it("keeps fewer tasks when the verifier rejects most; none left is an error", async () => {
-    const one = await generateIndependentPlan(asker(candidates(), verdicts([true, true], [true, true], [true, true], [true, true], [false, true])).ask, SKILL);
-    expect(one.tasks.map((t) => t.prompt)).toEqual(["Task 4"]);
+  it("fewer than 3 tasks left is an error (the caller falls back to a full plan from the skill)", async () => {
+    await expect(
+      generateIndependentPlan(asker(candidates(), verdicts([true, true], [true, true], [true, true], [false, true], [false, true])).ask, SKILL),
+    ).rejects.toThrow(/only 2 independent tasks passed the verifier/);
     await expect(
       generateIndependentPlan(asker(candidates(), verdicts([true, true], [true, true], [true, true], [true, true], [true, true])).ask, SKILL),
-    ).rejects.toThrow(/no independent task passed the verifier/);
+    ).rejects.toThrow(/only 0 independent tasks passed the verifier/);
   });
 
   it("asks the verifier once more on an invalid reply; every call goes through the metered ask", async () => {

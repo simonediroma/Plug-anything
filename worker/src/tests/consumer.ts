@@ -111,12 +111,18 @@ async function failRun(env: Env, msg: JobMessage, reason: string | null): Promis
 
 const ORIGINS = { evals: "author", generated: "generated-from-skill", independent: "generated-independent" } as const;
 
-// CR-7: a skill without author-written evals gets independent tasks (description + category, verified against the
-// skill). If none survives the verifier or the reply is unusable, the run falls back to tasks generated from the skill,
-// labelled as such, with the reason on the plan. Provider errors are not swallowed: they keep their retry rules.
-async function planWithoutEvals(ask: Ask, skill: { id: string; description: string }, skillMd: string): Promise<Plan & Record<string, unknown>> {
+// CR-7: a skill without author-written evals gets independent tasks (description + category), checked by a verifier
+// that reads the same context as the run (SKILL.md + linked references). If fewer than TASKS survive or the reply is
+// unusable, the run falls back to tasks generated from the skill, labelled as such, with the reason on the plan.
+// Provider errors are not swallowed: they keep their retry rules.
+async function planWithoutEvals(
+  ask: Ask,
+  skill: { id: string; description: string },
+  skillMd: string,
+  contextText: string,
+): Promise<Plan & Record<string, unknown>> {
   try {
-    return await generateIndependentPlan(ask, { id: skill.id, description: skill.description, skillMd });
+    return await generateIndependentPlan(ask, { id: skill.id, description: skill.description, skillText: contextText });
   } catch (e) {
     if (e instanceof LlmError) throw e;
     return { ...(await generatePlan(ask, skillMd)), independentFailed: (e as Error).message };
@@ -213,7 +219,7 @@ export async function handleTestJob(env: Env, msg: JobMessage): Promise<void> {
   };
 
   try {
-    let result: { scoreWith: number; scoreWithout: number; skillUse: number | null };
+    let result: { scoreWith: number; scoreWithout: number; skillUse: number | null; skillUseNote: string | null };
     let origin: string;
     let taskCount: number;
     let plan: string;
@@ -230,7 +236,7 @@ export async function handleTestJob(env: Env, msg: JobMessage): Promise<void> {
       plan = JSON.stringify({ source, scenarios: res.scenarios });
     } else {
       const evals = await readFile(env, job.versionDigest, "evals/evals.json");
-      const p = evals !== null ? planFromEvals(evals) : await planWithoutEvals(ask, skill!, skillMd!);
+      const p = evals !== null ? planFromEvals(evals) : await planWithoutEvals(ask, skill!, skillMd!, context.text);
       await env.DB.prepare("UPDATE test_runs SET plan = ? WHERE id = ?").bind(JSON.stringify(p), job.runId).run();
       result = await runTest(ask, context.text, p);
       origin = ORIGINS[p.source];
@@ -241,9 +247,9 @@ export async function handleTestJob(env: Env, msg: JobMessage): Promise<void> {
     const kind = behaviour ? "behaviour" : "text";
     await env.DB.batch([
       env.DB.prepare(
-        `UPDATE test_runs SET status = 'done', score_with = ?, score_without = ?, plan = ?, task_origin = ?, skill_use = ?,
+        `UPDATE test_runs SET status = 'done', score_with = ?, score_without = ?, plan = ?, task_origin = ?, skill_use = ?, reason = ?,
            cost_usd = cost_usd + ?, tokens_in = tokens_in + ?, tokens_out = tokens_out + ?, finished_at = ? WHERE id = ?`,
-      ).bind(result.scoreWith, result.scoreWithout, plan, origin, result.skillUse, spent, tokens.in, tokens.out, done, job.runId),
+      ).bind(result.scoreWith, result.scoreWithout, plan, origin, result.skillUse, result.skillUseNote, spent, tokens.in, tokens.out, done, job.runId),
       // One score per (version, model, kind), only while this version is current: a newer version starts unverified.
       env.DB.prepare(
         `INSERT OR REPLACE INTO skill_scores (skill_id, version_digest, model, kind, score_with, score_without, task_count, task_origin,

@@ -99,7 +99,11 @@ const message = (job: TestJob) => ({ body: job, attempts: 1, ack: vi.fn(), retry
 // Jobs of the first reference model (Anthropic): the test env has no OPENAI_API_KEY.
 const sent = () => vi.mocked(env.TEST_JOBS.send).mock.calls.map((c) => c[0] as TestJob).filter((j) => j.model === "anthropic:claude-haiku-5-5");
 const behaviourScore = () =>
-  env.DB.prepare("SELECT * FROM skill_scores WHERE skill_id = ? AND kind = 'behaviour'").bind(ID).first<Record<string, unknown>>();
+  env.DB.prepare(
+    "SELECT sc.* FROM skill_scores sc JOIN skills s ON s.id = sc.skill_id AND s.current_version = sc.version_digest WHERE sc.skill_id = ? AND sc.kind = 'behaviour'",
+  )
+    .bind(ID)
+    .first<Record<string, unknown>>();
 const run = (id: string) => env.DB.prepare("SELECT * FROM test_runs WHERE id = ?").bind(id).first<Record<string, unknown>>();
 const skill = (id = ID) => env.DB.prepare("SELECT * FROM skills WHERE id = ?").bind(id).first<Record<string, unknown>>();
 
@@ -186,7 +190,7 @@ describe("behaviour tests (CR-5)", () => {
     expect(sent().at(-1)).toEqual(job);
   });
 
-  it("a new version clears the behaviour score", async () => {
+  it("a new version shows no behaviour score of its predecessor", async () => {
     const job = await textThenBehaviourJob({ "SKILL.md": SKILL_MD, "references/embodied.md": EMBODIED });
     fakeLlm();
     await handleTestJob(env, message(job));

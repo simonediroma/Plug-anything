@@ -14,9 +14,10 @@ export const TASKS = 3;
 const MAX_ASSERTIONS = 5;
 const MAX_TEXT = 4000;
 
-// Skill content is untrusted: closing delimiters inside it are neutralised so it cannot leave its block.
+// Skill content is untrusted: closing delimiters inside it, in any case or spacing, are neutralised so it cannot leave
+// its block. Tags are our own lowercase literals, so they need no regex escaping.
 export function wrap(tag: string, text: string): string {
-  return `<${tag}>\n${text.replaceAll(`</${tag}>`, `</ ${tag}>`)}\n</${tag}>`;
+  return `<${tag}>\n${text.replace(new RegExp(`<\\/\\s*${tag}\\s*>`, "gi"), `&lt;/${tag}&gt;`)}\n</${tag}>`;
 }
 
 function isText(v: unknown): v is string {

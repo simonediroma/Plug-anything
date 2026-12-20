@@ -35,7 +35,7 @@ const OPENAI_URL = "https://api.openai.com/v1/chat/completions";
 
 // Fake Anthropic Messages API (and OpenAI Chat Completions, CR-7): with-skill runs pass every assertion, baseline runs
 // pass the first only.
-function fakeLlm(opts: { status?: number; rejectAll?: boolean } = {}) {
+function fakeLlm(opts: { status?: number; rejectAll?: boolean; useInvalid?: boolean } = {}) {
   const calls: Call[] = [];
   const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const url = String(input);
@@ -71,6 +71,8 @@ function fakeLlm(opts: { status?: number; rejectAll?: boolean } = {}) {
       });
     } else if (kind === "run") {
       text = body.system ? "OUTPUT_WITH" : "OUTPUT_WITHOUT";
+    } else if (kind === "use" && opts.useInvalid) {
+      text = "SECRET_GRADER_TEXT not json";
     } else if (kind === "use") {
       text = JSON.stringify({ steps: [{ step: "use butter", followed: true }, { step: "flip", followed: false }] });
     } else {
@@ -94,7 +96,13 @@ async function queuedJob(): Promise<TestJob> {
   return sent.filter((j) => j.model === "anthropic:claude-haiku-5-5").at(-1)!;
 }
 
-const score = () => env.DB.prepare("SELECT * FROM skill_scores WHERE skill_id = ? AND kind = 'text'").bind(ID).all<Record<string, unknown>>();
+// Scores of the current version (what every surface shows).
+const score = () =>
+  env.DB.prepare(
+    "SELECT sc.* FROM skill_scores sc JOIN skills s ON s.id = sc.skill_id AND s.current_version = sc.version_digest WHERE sc.skill_id = ? AND sc.kind = 'text'",
+  )
+    .bind(ID)
+    .all<Record<string, unknown>>();
 
 const run = (id: string) => env.DB.prepare("SELECT * FROM test_runs WHERE id = ?").bind(id).first<Record<string, unknown>>();
 const skill = () => env.DB.prepare("SELECT * FROM skills WHERE id = ?").bind(ID).first<Record<string, unknown>>();
@@ -183,7 +191,46 @@ describe("measured tests", () => {
     expect(calls.slice(0, 3).map((c) => c.kind)).toEqual(["independent", "verify", "plan"]);
     const r = (await run(job.runId))!;
     expect(r).toMatchObject({ status: "done", task_origin: "generated-from-skill" });
-    expect(JSON.parse(String(r.plan))).toMatchObject({ source: "generated", independentFailed: "no independent task passed the verifier" });
+    expect(JSON.parse(String(r.plan))).toMatchObject({ source: "generated", independentFailed: "only 0 independent tasks passed the verifier" });
+  });
+
+  it("an invalid skill-use reply after the retry keeps the run and its score; skill use is not measured, with our reason", async () => {
+    const evals = { evals: [{ prompt: "Fry one egg", expectations: ["uses butter", "flips it"] }] };
+    await ingest({ "SKILL.md": SKILL_MD, "evals/evals.json": JSON.stringify(evals) });
+    const job = await queuedJob();
+    const { calls } = fakeLlm({ useInvalid: true });
+    await handleTestJob(env, message(job));
+    expect(calls.map((c) => c.kind)).toEqual(["run", "run", "judge", "judge", "use", "use"]);
+    const r = (await run(job.runId))!;
+    expect(r).toMatchObject({ status: "done", score_with: 100, score_without: 50, skill_use: null });
+    expect(r.reason).toBe("skill use not measured for 1 of 1: reply invalid (no JSON)");
+    expect(r.cost_usd).toBeCloseTo(6 * (0.0001 + 0.0001), 8); // both skill-use attempts metered
+    expect((await score()).results).toMatchObject([{ score_with: 100, skill_use: null }]);
+    expect(await skill()).toMatchObject({ status: "verified" });
+  });
+
+  it("the independent-task verifier reads the same context as the run (SKILL.md + linked references)", async () => {
+    const md = SKILL_MD + "\nSee [physics](references/physics.md).\n";
+    await ingest({ "SKILL.md": md, "references/physics.md": "PHYSICS_MARKER" });
+    const { calls } = fakeLlm();
+    await handleTestJob(env, message(await queuedJob()));
+    const verify = calls.find((c) => c.kind === "verify")!;
+    expect(verify.body.messages[0]!.content).toMatch(/<skill>[\s\S]*SKILL_MARKER[\s\S]*PHYSICS_MARKER[\s\S]*<\/skill>/);
+    expect(calls.find((c) => c.kind === "independent")!.body.messages[0]!.content).not.toContain("PHYSICS_MARKER");
+  });
+
+  it("a version that becomes current again (A → B → A) is verified again with its own scores, without a new run", async () => {
+    const a = await ingest({ "SKILL.md": SKILL_MD });
+    fakeLlm();
+    await handleTestJob(env, message(await queuedJob()));
+    await ingest({ "SKILL.md": SKILL_MD + "\nv2\n" });
+    expect(await skill()).toMatchObject({ status: "unverified" });
+    expect((await score()).results).toEqual([]); // B has no score yet
+    const sends = vi.mocked(env.TEST_JOBS.send).mock.calls.length;
+    await ingest({ "SKILL.md": SKILL_MD });
+    expect(vi.mocked(env.TEST_JOBS.send).mock.calls.length).toBe(sends);
+    expect(await skill()).toMatchObject({ status: "verified", current_version: a.version });
+    expect((await score()).results).toMatchObject([{ version_digest: a.version, score_with: 100 }]);
   });
 
   it("skill text and outputs reach the model as delimited, untrusted data", async () => {
@@ -395,7 +442,7 @@ describe("measured tests", () => {
     expect(await skill()).toMatchObject({ status: "verified" });
   });
 
-  it("a new current version clears every model's scores", async () => {
+  it("a new current version shows none of the previous version's scores and is unverified", async () => {
     await ingest({ "SKILL.md": SKILL_MD });
     fakeLlm();
     await handleTestJob(env, message(await queuedJob()));
