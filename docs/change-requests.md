@@ -302,7 +302,7 @@ Apply how LLM benchmarks are run (fixed versioned sets, repeated runs, reported 
 ## CR-8 — M16 / M17 / M8 — Lower test cost: open models via NVIDIA, benchmarks on open models, Gemini BYOK, local test app
 
 **Date:** 2026-12-19
-**Status:** PROPOSED (draft; B1-local and D1 decided 2026-12-19, other decisions open)
+**Status:** PROPOSED — owner decisions complete (2026-12-20), ready for /cdp:integrate
 **Related (added):** CR-9 (company instance: commercial models with the company's own keys).
 **Related:** CR-7 (three-model reference set, BYOK unchanged), CR-6 (suites: 5 runs × 10 items per model). M16 (in progress, `claude/plug-m16-tests-v3`) makes the reference set a config value (`REFERENCE_MODELS`, every model needs a price in `lib/llm.ts`), so parts A and C fit on top of it without changing its data contract.
 
@@ -348,10 +348,10 @@ Apply how LLM benchmarks are run (fixed versioned sets, repeated runs, reported 
 - DECIDED (with B3): Part A — NVIDIA serves the open-weight model of the reference set. OPEN: which model? (proposal: one from the Llama or Qwen family that is also on OpenRouter, so the fallback exists). The terms are read before the first production run.
 - DECIDED (2026-12-19, replaces an earlier B3 the same day): Part B — **open models only on the public hub**. The reference set we pay for contains only open-weight models (served via NVIDIA, Part A). Anthropic, OpenAI and Google models are used only in the local app (Part D) and in a company's own instance with its own keys (CR-9). This replaces CR-7's three-model set (Haiku 5.5 and GPT-5 mini leave it).
   - Consequences to resolve at integration: M16 (#56) ships `REFERENCE_MODELS` with Haiku + GPT-5 mini: the public value becomes the open model(s) once the `nvidia` provider exists. M18 "search by caller's model" can rank only callers on an open model; others see the open-model scores, declared as such. The stop criterion (§3) is unchanged.
-  - OPEN: how many open models (one, or two from different families so a score isn't one model's quirk)?
-  - OPEN: contributor BYOK on the public hub: keep it (commercial models measured by us with the contributor's key) or drop it as well (commercial models only local)?
-- Part C — depends on the BYOK question above: if BYOK stays, add Google and `nvidia`; if it goes, Google is supported only in the local app and in CR-9 instances.
-- DECIDED: Part D — build the app with **D1**: results stay on the user's machine, nothing is sent to the hub, no change to the scores policy. D2/D3 are not taken. OPEN: where it lives (`client/` in this repo or a separate repo) and how it is distributed.
+  - DECIDED (2026-12-20): **two open models from different families** (e.g. one Llama, one Qwen), both also available on OpenRouter as fallback. Exact models are chosen at implementation, after reading NVIDIA's terms.
+  - DECIDED (2026-12-20): **contributor BYOK stays** on the public hub, at the contributor's cost: a contributor's key gives a measured score on that commercial model; we never pay for commercial models.
+- DECIDED (2026-12-20): Part C — BYOK adds **Google (Gemini)** and `nvidia`.
+- DECIDED: Part D — build the app with **D1**: results stay on the user's machine, nothing is sent to the hub, no change to the scores policy. D2/D3 are not taken. DECIDED (2026-12-20): it lives in **`client/` in this repo** (shares evals and suites; CI tests it next to the Worker), distributed on PyPI.
 
 **Impact**
 - Macros affected: M16 (provider and prices; reference set is already config), M17 (which models suites run on, if B1/B2), M8 (new BYOK providers and key checks), M18 (ranking coverage if B1/B2), UI-1/UI-2 (provider/model labels, "free tier" note, docs for the app)
@@ -361,7 +361,7 @@ Apply how LLM benchmarks are run (fixed versioned sets, repeated runs, reported 
 - Risks: NVIDIA trial terms or rate limits change or forbid our use (mitigated by the OpenRouter fallback); open-only scores read as valid for commercial models (mitigated by B3, or by the per-model table that never averages); self-reported results gamed (mitigated by D1/D3); a second codebase (Python) to keep in step with the Worker's test method
 
 **Action taken**
-- [ ] Owner decisions above (open-only public hub and D1 taken; open model(s), BYOK, D location open)
+- [x] Owner decisions above (2026-12-19/20)
 - [ ] PRD sections updated (via /cdp:integrate)
 - [ ] Macro prompt(s) generated
 - [ ] Implement in dedicated PRs
@@ -373,7 +373,7 @@ Apply how LLM benchmarks are run (fixed versioned sets, repeated runs, reported 
 ## CR-9 — new — Company instance: one Plug-Anything inside a company for its own MCP servers and skills
 
 **Date:** 2026-12-19
-**Status:** PROPOSED (draft, owner decisions open)
+**Status:** PROPOSED — owner decisions complete (2026-12-20) except the code license, ready for /cdp:integrate
 **Related:** CR-8 (public hub measures on open models only; commercial models only locally or in a company instance). §10 "Indexing third-party MCP servers in the hub: not decided".
 
 **Original requirement (from PRD)**
@@ -394,12 +394,12 @@ A company runs its own Plug-Anything instance: the same code, deployed in the co
 
 *Out of scope:* multi-tenant hosting by us, paid tiers, proxying third-party tool calls, syncing a company's private skills to the public hub.
 
-**Decisions (owner) — open**
-- OPEN: is the company instance a product goal for v1, or a later direction (it changes the primary audience in §1/§4)?
-- OPEN: self-hosted only (the company deploys the code) or also hosted by us?
-- OPEN: company MCP servers: listed only (proposal) or also proxied by the hub?
-- OPEN: auth model: Cloudflare Access/SSO in front, per-agent tokens, or both.
-- OPEN: license of the code for company use (today the repo license decides).
+**Decisions (owner, 2026-12-20)**
+- DECIDED: the company instance is a **v1 goal**. Companies join agent builders as a primary audience (§1/§4); the stop criterion (§3) must be restated at integration to count company use too.
+- DECIDED: **self-hosted only**: the company deploys the code on its own Cloudflare account with a documented guide. We hold none of its data or keys; no multi-tenant hosting.
+- DECIDED: company MCP servers are **listed only** (registry), never proxied; agents connect to them directly with their own credentials.
+- DECIDED: auth = **company SSO (Cloudflare Access) for people + a revocable per-agent token on `/mcp`**, with usage logged per token.
+- DECIDED: keep the repo's current license. **Finding (2026-12-20): the repository has no license file** (GitHub reports none). Without one the code is all rights reserved, so no company may legally deploy it. OPEN, blocking CR-9 implementation: the owner adds a license before the first company deploy.
 
 **Impact**
 - Macros affected: M9 (registry lists non-skill servers from a config file), M0/router (auth middleware for instance mode), M12 (deploy docs for a company), M16/M17 (reference set from config: already done in M16), M3 (search over company skills; optionally over listed servers), UI-1/UI-2 (instance branding, private pages, noindex)
@@ -409,7 +409,7 @@ A company runs its own Plug-Anything instance: the same code, deployed in the co
 - Risks: two modes (public, private) of one codebase drift apart; an instance exposed without auth; a company's internal tool descriptions treated as trusted (they stay data, never instructions); support cost for self-hosted deployments
 
 **Action taken**
-- [ ] Owner decisions above
+- [x] Owner decisions above (2026-12-20; code license still open)
 - [ ] PRD sections updated (via /cdp:integrate)
 - [ ] Macro prompt(s) generated
 - [ ] Implement in dedicated PRs
