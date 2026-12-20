@@ -373,7 +373,7 @@ Apply how LLM benchmarks are run (fixed versioned sets, repeated runs, reported 
 ## CR-9 — new — Company instance: one Plug-Anything inside a company for its own MCP servers and skills
 
 **Date:** 2026-12-19
-**Status:** PROPOSED — owner decisions complete (2026-12-20) except the code license, ready for /cdp:integrate
+**Status:** PROPOSED — owner decisions complete (2026-12-20), ready for /cdp:integrate
 **Related:** CR-8 (public hub measures on open models only; commercial models only locally or in a company instance). §10 "Indexing third-party MCP servers in the hub: not decided".
 
 **Original requirement (from PRD)**
@@ -399,7 +399,7 @@ A company runs its own Plug-Anything instance: the same code, deployed in the co
 - DECIDED: **self-hosted only**: the company deploys the code on its own Cloudflare account with a documented guide. We hold none of its data or keys; no multi-tenant hosting.
 - DECIDED: company MCP servers are **listed only** (registry), never proxied; agents connect to them directly with their own credentials.
 - DECIDED: auth = **company SSO (Cloudflare Access) for people + a revocable per-agent token on `/mcp`**, with usage logged per token.
-- DECIDED: keep the repo's current license. **Finding (2026-12-20): the repository has no license file** (GitHub reports none). Without one the code is all rights reserved, so no company may legally deploy it. OPEN, blocking CR-9 implementation: the owner adds a license before the first company deploy.
+- DECIDED: keep the repo's current license. **Finding (2026-12-20): the repository has no license file** (GitHub reports none). Without one the code is all rights reserved, so no company may legally deploy it. DECIDED (2026-12-20): **MIT** for the code; `LICENSE` added at the repo root. It covers the code only: each skill in `skills/` keeps the license declared in its own `SKILL.md` and attribution (unchanged).
 
 **Impact**
 - Macros affected: M9 (registry lists non-skill servers from a config file), M0/router (auth middleware for instance mode), M12 (deploy docs for a company), M16/M17 (reference set from config: already done in M16), M3 (search over company skills; optionally over listed servers), UI-1/UI-2 (instance branding, private pages, noindex)
@@ -409,7 +409,7 @@ A company runs its own Plug-Anything instance: the same code, deployed in the co
 - Risks: two modes (public, private) of one codebase drift apart; an instance exposed without auth; a company's internal tool descriptions treated as trusted (they stay data, never instructions); support cost for self-hosted deployments
 
 **Action taken**
-- [x] Owner decisions above (2026-12-20; code license still open)
+- [x] Owner decisions above (2026-12-20)
 - [ ] PRD sections updated (via /cdp:integrate)
 - [ ] Macro prompt(s) generated
 - [ ] Implement in dedicated PRs
