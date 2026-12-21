@@ -23,6 +23,16 @@ const USER_KEY = `sk-ant-test-${hex(16)}`;
 
 const call = (path: string, init: RequestInit = {}, e: Env = testEnv) => handle(new Request(APP + path, init), e, routes);
 
+// NVIDIA's GET /v1/models answers 200 to any key, so its check is a 1-token completion (owner decision, M20).
+const NVIDIA_CHECK_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
+const KEY_CHECK_URLS = [
+  "https://api.anthropic.com/v1/models",
+  "https://api.openai.com/v1/models",
+  "https://openrouter.ai/api/v1/key",
+  "https://generativelanguage.googleapis.com/v1beta/models",
+  NVIDIA_CHECK_URL,
+];
+
 type Fetched = { url: string; init: RequestInit | undefined };
 
 // Fake GitHub OAuth + provider key checks; anything else fails the test.
@@ -33,7 +43,7 @@ function fakeFetch(opts: { login?: string; id?: unknown; keyStatus?: number } = 
     seen.push({ url, init });
     if (url === "https://github.com/login/oauth/access_token") return Response.json({ access_token: "gho_test", token_type: "bearer" });
     if (url === "https://api.github.com/user") return Response.json({ login: opts.login ?? "Octo-Cat", id: "id" in opts ? opts.id : 1 });
-    if (/^https:\/\/(api\.anthropic\.com\/v1\/models|api\.openai\.com\/v1\/models|openrouter\.ai\/api\/v1\/key)$/.test(url)) {
+    if (KEY_CHECK_URLS.includes(url)) {
       return new Response(opts.keyStatus ? `{"error":"bad key ${USER_KEY}"}` : "{}", { status: opts.keyStatus ?? 200 });
     }
     throw new Error(`unexpected fetch ${url}`);
@@ -61,11 +71,14 @@ const json = (body: unknown, cookie: string, extra: Record<string, string> = {})
   body: JSON.stringify(body),
 });
 
-// Also clears the per-account key-check rate limit (10/min), which every save in this file counts against.
+// Also clears the per-account key-check (10/min) and OAuth callback (30/min) rate limits, which every save and
+// sign-in in this file counts against.
 async function resetKeys() {
   await env.DB.prepare("DELETE FROM contributor_keys").run();
-  const { keys } = await env.CACHE.list({ prefix: "rl:keys:" });
-  await Promise.all(keys.map((k) => env.CACHE.delete(k.name)));
+  for (const prefix of ["rl:keys:", "rl:oauth:"]) {
+    const { keys } = await env.CACHE.list({ prefix });
+    await Promise.all(keys.map((k) => env.CACHE.delete(k.name)));
+  }
 }
 
 describe("crypto", () => {
@@ -265,13 +278,84 @@ describe("/api/keys", () => {
       expect(await res.json()).toMatchObject({ error: { code } });
     };
     await bad({ provider: "mistral", key: USER_KEY }, "unknown_provider");
-    await bad({ provider: "nvidia", key: USER_KEY }, "unknown_provider"); // project provider only until M20
+    await bad({ provider: "google", key: USER_KEY }, "unsupported_model"); // no default model on Google
+    await bad({ provider: "nvidia", key: USER_KEY }, "unsupported_model"); // nor on NVIDIA
+    await bad({ provider: "google", key: USER_KEY, model: "gpt-5-mini" }, "unsupported_model");
     await bad({ provider: "anthropic", key: "sk\nx-injected: 1" }, "invalid_key");
     await bad({ provider: "anthropic" }, "invalid_key");
     await bad({ provider: "anthropic", key: USER_KEY, model: "gpt-5-mini" }, "unsupported_model");
     await bad({ provider: "openai", key: USER_KEY }, "unsupported_model"); // no default model on OpenAI
     await bad({ provider: "anthropic", key: USER_KEY }, "forbidden", 403, { origin: "https://evil.example" });
     expect(seen).toHaveLength(0);
+  });
+
+  it("saves a Google key after one GET /v1beta/models, key in the header; bound to id:google", async () => {
+    const cookie = await signIn();
+    const seen = fakeFetch();
+    const res = await call("/api/keys", json({ provider: "google", key: USER_KEY, model: "gemini-3.5-flash-lite" }, cookie));
+    expect(res.status).toBe(201);
+    expect(await res.text()).not.toContain(USER_KEY);
+    expect(seen.map((s) => s.url)).toEqual(["https://generativelanguage.googleapis.com/v1beta/models"]);
+    expect(seen[0]!.url).not.toContain(USER_KEY);
+    expect(new Headers(seen[0]!.init!.headers).get("x-goog-api-key")).toBe(USER_KEY);
+    const row = (await env.DB.prepare("SELECT * FROM contributor_keys").first<Record<string, unknown>>())!;
+    expect(row).toMatchObject({ provider: "google", model: "gemini-3.5-flash-lite" });
+    const plain = await decryptSecret(KEK, new Uint8Array(row.ciphertext as ArrayBuffer), new Uint8Array(row.iv as ArrayBuffer), "1:google");
+    expect(plain).toBe(USER_KEY);
+  });
+
+  it("an invalid Google key (Google answers 400) or NVIDIA key is a 400 that never echoes the provider body", async () => {
+    const cookie = await signIn();
+    for (const [provider, model, status] of [
+      ["google", "gemini-3.5-flash-lite", 400],
+      ["nvidia", "qwen/qwen4-35b-a3b", 401],
+    ] as const) {
+      fakeFetch({ keyStatus: status });
+      const res = await call("/api/keys", json({ provider, key: USER_KEY, model }, cookie));
+      expect(res.status).toBe(400);
+      const text = await res.text();
+      expect(text).not.toContain(USER_KEY);
+      expect(text).not.toContain("bad key");
+      expect(JSON.parse(text)).toMatchObject({ error: { code: "key_rejected" } });
+    }
+    expect(await env.DB.prepare("SELECT count(*) AS n FROM contributor_keys").first("n")).toBe(0);
+  });
+
+  it("an NVIDIA check answering 429 or 5xx is a temporary 502: the key is not saved and not rejected", async () => {
+    const cookie = await signIn();
+    for (const status of [429, 503]) {
+      fakeFetch({ keyStatus: status });
+      const res = await call("/api/keys", json({ provider: "nvidia", key: USER_KEY, model: "qwen/qwen4-35b-a3b" }, cookie));
+      expect(res.status).toBe(502);
+      const text = await res.text();
+      expect(text).not.toContain(USER_KEY);
+      expect(JSON.parse(text)).toMatchObject({ error: { code: "provider_unavailable" } });
+    }
+    expect(await env.DB.prepare("SELECT count(*) AS n FROM contributor_keys").first("n")).toBe(0);
+  });
+
+  it("BYOK preference: anthropic → openrouter → openai → google → nvidia", async () => {
+    const cookie = await signIn();
+    fakeFetch();
+    const save = async (provider: string, model?: string) =>
+      expect((await call("/api/keys", json({ provider, key: USER_KEY, ...(model ? { model } : {}) }, cookie))).status).toBe(201);
+    const del = (provider: string) => call(`/api/keys/${provider}`, { method: "DELETE", headers: { cookie, origin: APP } });
+    await save("nvidia", "z-ai/glm-5.3-flash");
+    await save("google", "gemini-3.1-flash-lite");
+    await save("openai", "gpt-5-mini");
+    await save("openrouter");
+    await save("anthropic");
+    for (const [provider, model] of [
+      ["anthropic", "claude-haiku-5-5"],
+      ["openrouter", "anthropic/claude-haiku-5-5"],
+      ["openai", "gpt-5-mini"],
+      ["google", "gemini-3.1-flash-lite"],
+      ["nvidia", "z-ai/glm-5.3-flash"],
+    ]) {
+      expect(await contributorCredential(testEnv, 1)).toMatchObject({ provider, model, apiKey: USER_KEY });
+      expect((await del(provider!)).status).toBe(204);
+    }
+    expect(await contributorCredential(testEnv, 1)).toBeNull();
   });
 
   it("deletes a key: 204, then 404", async () => {
@@ -313,7 +397,8 @@ describe("/contribute/keys page", () => {
     expect(page).not.toContain(USER_KEY);
     expect(page).toContain(USER_KEY.slice(-4));
     expect(page).toContain("Octo-Cat");
-    expect(page).not.toContain('value="nvidia"'); // not offered until M20
+    for (const p of ["anthropic", "openai", "openrouter", "google", "nvidia"]) expect(page).toContain(`<option value="${p}">`);
+    expect(page).toContain("gemini-3.5-flash-lite");
 
     const rejected = await form("/contribute/keys", { provider: "nope", key: USER_KEY });
     expect(rejected.headers.get("location")).toBe("/contribute/keys?error=unknown_provider");
@@ -367,7 +452,17 @@ function fakeLlm() {
     if (url === "https://api.anthropic.com/v1/messages") {
       return Response.json({ content: [{ type: "text", text }], stop_reason: "end_turn", usage: { input_tokens: 1000, output_tokens: 200 } });
     }
-    if (url === "https://api.openai.com/v1/chat/completions" || url === "https://openrouter.ai/api/v1/chat/completions") {
+    if (url.startsWith("https://generativelanguage.googleapis.com/v1beta/models/")) {
+      return Response.json({
+        candidates: [{ content: { role: "model", parts: [{ text }] }, finishReason: "STOP" }],
+        usageMetadata: { promptTokenCount: 1000, candidatesTokenCount: 200 },
+      });
+    }
+    if (
+      url === "https://api.openai.com/v1/chat/completions" ||
+      url === "https://openrouter.ai/api/v1/chat/completions" ||
+      url === "https://integrate.api.nvidia.com/v1/chat/completions"
+    ) {
       return Response.json({
         choices: [{ message: { role: "assistant", content: text }, finish_reason: "stop" }],
         usage: { prompt_tokens: 1000, completion_tokens: 200 },
@@ -427,6 +522,21 @@ describe("measured tests on a contributor key", () => {
     // Recorded under the model it actually used (CR-7, §9).
     const scores = await env.DB.prepare("SELECT model FROM skill_scores WHERE skill_id = ?").bind(SKILL_ID).all<{ model: string }>();
     expect(scores.results).toEqual([{ model: "openai:gpt-5-mini" }]);
+  });
+
+  it.each([
+    ["google", "gemini-3.5-flash-lite", "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", "x-goog-api-key", USER_KEY],
+    ["nvidia", "qwen/qwen4-35b-a3b", "https://integrate.api.nvidia.com/v1/chat/completions", "authorization", `Bearer ${USER_KEY}`],
+  ])("runs on a contributor's %s key, recorded under its own model (M20)", async (provider, model, url, header, value) => {
+    await saveKey("octo-cat", provider, model);
+    const job = await ingest("octo-cat", 1);
+    const calls = fakeLlm();
+    await handleTestJob(testEnv, msgFor(job));
+    expect(new Set(calls.map((c) => c.url))).toEqual(new Set([url]));
+    for (const c of calls) expect(c.headers.get(header)).toBe(value);
+    expect(await runRow(job.runId)).toMatchObject({ status: "done", key_mode: "byok", model: `${provider}:${model}` });
+    const scores = await env.DB.prepare("SELECT model FROM skill_scores WHERE skill_id = ?").bind(SKILL_ID).all<{ model: string }>();
+    expect(scores.results).toEqual([{ model: `${provider}:${model}` }]);
   });
 
   it("with a contributor key, the other reference models' jobs are not run: we pay for the set only without a key", async () => {

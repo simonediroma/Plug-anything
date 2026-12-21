@@ -341,24 +341,31 @@ async function callGeminiTools(apiKey: string, req: ToolRequest): Promise<ToolRe
 }
 
 // One cheap authenticated call per provider, so a bad key fails when saved, not at test time.
-const KEY_CHECKS: Record<ByokProvider, (key: string) => [string, Record<string, string>]> = {
-  anthropic: (key) => ["https://api.anthropic.com/v1/models", { "x-api-key": key, "anthropic-version": "2026-10-21" }],
-  openai: (key) => ["https://api.openai.com/v1/models", { authorization: `Bearer ${key}` }],
-  openrouter: (key) => ["https://openrouter.ai/api/v1/key", { authorization: `Bearer ${key}` }],
-  google: (key) => ["https://generativelanguage.googleapis.com/v1beta/models", { "x-goog-api-key": key }],
-  nvidia: () => {
-    throw new Error("TODO M20: NVIDIA key check pending owner decision");
-  },
+// NVIDIA's GET /v1/models answers 200 to any key or none (checked 2026-12-21), so its check is a 1-token completion
+// on a priced free-tier model (owner decision, M20).
+const KEY_CHECKS: Record<ByokProvider, (key: string) => [string, RequestInit]> = {
+  anthropic: (key) => ["https://api.anthropic.com/v1/models", { headers: { "x-api-key": key, "anthropic-version": "2026-10-21" } }],
+  openai: (key) => ["https://api.openai.com/v1/models", { headers: { authorization: `Bearer ${key}` } }],
+  openrouter: (key) => ["https://openrouter.ai/api/v1/key", { headers: { authorization: `Bearer ${key}` } }],
+  google: (key) => ["https://generativelanguage.googleapis.com/v1beta/models", { headers: { "x-goog-api-key": key } }],
+  nvidia: (key) => [
+    CHAT_URLS.nvidia,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
+      body: JSON.stringify({ model: "qwen/qwen4-35b-a3b", max_tokens: 1, messages: [{ role: "user", content: "hi" }] }),
+    },
+  ],
 };
 // Google answers an invalid key with 400 API_KEY_INVALID, not 401/403.
 const REJECTED: Partial<Record<ByokProvider, readonly number[]>> = { google: [400, 401, 403] };
 
-// true = accepted, false = rejected by the provider (401/403); anything else is an LlmError.
+// true = accepted, false = rejected by the provider (401/403, Google also 400); anything else (429, 5xx) is an LlmError.
 export async function checkKey(cred: { provider: ByokProvider; apiKey: string }): Promise<boolean> {
-  const [url, headers] = KEY_CHECKS[cred.provider](cred.apiKey);
+  const [url, init] = KEY_CHECKS[cred.provider](cred.apiKey);
   let res: Response;
   try {
-    res = await fetch(url, { headers });
+    res = await fetch(url, init);
   } catch {
     throw new LlmError("provider_error", 503);
   }

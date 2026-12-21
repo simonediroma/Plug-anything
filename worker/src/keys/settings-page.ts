@@ -48,7 +48,7 @@ ${keys.map(
 <input id="key" name="key" type="password" autocomplete="off" required minlength="8" maxlength="512">
 <label for="model">Model (optional)</label>
 <input id="model" name="model" aria-describedby="model-help">
-<p id="model-help">Leave empty to use ${env.TEST_MODEL}. Supported: ${BYOK_PROVIDERS.map((p) => `${p}: ${supportedModels(p).join(", ")}`).join("; ")}.</p>
+<p id="model-help">Leave empty to use ${env.TEST_MODEL} where the provider serves it; otherwise choose one. Supported: ${BYOK_PROVIDERS.map((p) => `${p}: ${supportedModels(p).join(", ")}`).join("; ")}.</p>
 <button type="submit">Check and save key</button>
 </form>`
     : html`<h1>Contributor API keys</h1>

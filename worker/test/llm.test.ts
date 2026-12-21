@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import contributeMd from "../../docs/site/contribute.md";
 import { BYOK_PROVIDERS, callLlm, callLlmTools, checkKey, isFreeTier, LlmError, price, PROVIDERS, supportedModels } from "../src/lib/llm";
 
 const NVIDIA_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
@@ -234,5 +235,54 @@ describe("checkKey (M20)", () => {
     const err = await checkKey({ provider: "google", apiKey: "AIza-secret" }).catch((e) => e);
     expect(err).toBeInstanceOf(LlmError);
     expect(String(err.message)).not.toMatch(/secret/);
+  });
+});
+
+describe("checkKey NVIDIA (M20, owner option A)", () => {
+  function keySpy(status: number) {
+    const seen: { url: string; headers: Headers; method?: string; body: unknown }[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+      seen.push({ url: String(url), headers: new Headers(init?.headers), method: init?.method, body: init?.body ? JSON.parse(String(init.body)) : null });
+      return new Response('{"detail":"invalid nvapi-secret"}', { status });
+    });
+    return seen;
+  }
+
+  it("makes one 1-token completion on a priced model (GET /v1/models accepts any key)", async () => {
+    const seen = keySpy(200);
+    expect(await checkKey({ provider: "nvidia", apiKey: "nvapi-secret" })).toBe(true);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toMatchObject({ url: NVIDIA_URL, method: "POST" });
+    expect(seen[0]!.headers.get("authorization")).toBe("Bearer nvapi-secret");
+    const body = seen[0]!.body as { model: string; max_tokens: number; messages: unknown[] };
+    expect(body).toEqual({ model: body.model, max_tokens: 1, messages: [{ role: "user", content: "hi" }] });
+    expect(supportedModels("nvidia")).toContain(body.model);
+  });
+
+  it.each([401, 403])("NVIDIA answering %i means the key is rejected", async (status) => {
+    keySpy(status);
+    expect(await checkKey({ provider: "nvidia", apiKey: "nvapi-secret" })).toBe(false);
+  });
+
+  it.each([
+    [429, "rate_limited"],
+    [500, "provider_error"],
+    [503, "provider_error"],
+  ])("NVIDIA answering %i is a temporary error (%s), not a rejection, without the body", async (status, code) => {
+    keySpy(status);
+    const err = await checkKey({ provider: "nvidia", apiKey: "nvapi-secret" }).catch((e) => e);
+    expect(err).toBeInstanceOf(LlmError);
+    expect(err).toMatchObject({ code, status });
+    expect(String(err.message)).not.toMatch(/secret|invalid/);
+  });
+});
+
+describe("contributor key docs (M20)", () => {
+  it("docs/site/contribute.md lists every BYOK provider with each of its priced models", () => {
+    for (const p of BYOK_PROVIDERS) {
+      const row = contributeMd.split("\n").find((l) => l.startsWith(`| \`${p}\``));
+      expect(row, p).toBeDefined();
+      for (const m of supportedModels(p)) expect(row, `${p}:${m}`).toContain(`\`${m}\``);
+    }
   });
 });
