@@ -15,8 +15,8 @@ import { runTest } from "./run";
 // kind (CR-5): "behaviour" = simulated-tools test of an embodied skill; absent in jobs queued before CR-5 = "text".
 // model (CR-7): the reference-set entry (`provider:model`) this job measures; absent in jobs queued before M16 =
 // the Anthropic TEST_MODEL they were queued for.
-// fallback (CR-8): set when this job is the REFERENCE_FALLBACKS ref of a refused reference model (`from`), with our
-// reason; such a job never falls back again.
+// fallback (CR-8): set when this job is the REFERENCE_FALLBACKS ref of a refused reference model (`from`), run as its own
+// row (the refused run `fromRunId` keeps its own usage), with our reason; such a job never falls back again.
 export type TestJob = {
   runId: string;
   skillId: string;
@@ -24,7 +24,7 @@ export type TestJob = {
   keyMode: "project";
   kind?: "text" | "behaviour";
   model?: string;
-  fallback?: { from: string; reason: string };
+  fallback?: { from: string; fromRunId: string; reason: string };
 };
 type JobMessage = Pick<Message<TestJob>, "body" | "attempts" | "ack" | "retry">;
 
@@ -118,12 +118,18 @@ async function failRun(env: Env, msg: JobMessage, reason: string | null): Promis
   msg.ack();
 }
 
-// CR-8: the same run starts over, plan included, on the fallback ref, so no score mixes two providers. Sent as a new
-// message: it goes through the price, key and cap checks of its own model.
-async function fallBack(env: Env, msg: JobMessage, from: ModelRef, to: ModelRef, why: string): Promise<void> {
-  await env.TEST_JOBS.send({ ...msg.body, model: to.ref, fallback: { from: from.ref, reason: `fallback from ${from.ref}: ${why}` } });
-  await setStatus(env, msg.body.runId, "queued");
-  msg.ack();
+// CR-8: the run starts over, plan included, on the fallback ref as a new run with its own row, so neither a score nor a
+// run's usage mixes two providers. Sent as a new message: it goes through the price, key and cap checks of its own model.
+// Enqueue before recording, like every job; the caller then closes the refused run.
+async function fallBack(env: Env, job: TestJob, from: ModelRef, to: ModelRef, why: string): Promise<void> {
+  const next: TestJob = {
+    ...job,
+    runId: crypto.randomUUID(),
+    model: to.ref,
+    fallback: { from: from.ref, fromRunId: job.runId, reason: `fallback from ${from.ref}: ${why}` },
+  };
+  await env.TEST_JOBS.send(next);
+  await insertRun(env, next);
 }
 
 const ORIGINS = { evals: "author", generated: "generated-from-skill", independent: "generated-independent" } as const;
@@ -184,7 +190,7 @@ export async function handleTestJob(env: Env, msg: JobMessage): Promise<void> {
   // CR-8: project-key runs of a reference model with a configured fallback move to it on refusal or a missing key.
   const fallback = byok || job.fallback ? undefined : referenceFallbacks(env).get(ref.ref);
   const apiKey = byok ? byok.apiKey : projectKey(env, ref.provider);
-  if (apiKey === null && fallback) return fallBack(env, msg, ref, fallback, `no project key for ${ref.provider}`);
+  if (apiKey === null && fallback) await fallBack(env, job, ref, fallback, `no project key for ${ref.provider}`);
   if (apiKey === null) return failRun(env, msg, `skipped: no project key for ${ref.provider}`);
   const cred: Credential = byok ?? { provider: ref.provider, apiKey };
   const model = byok?.model ?? ref.model;
@@ -308,15 +314,18 @@ export async function handleTestJob(env: Env, msg: JobMessage): Promise<void> {
     const retry = !refused && e instanceof LlmError && e.retryable && msg.attempts < MAX_ATTEMPTS;
     // Mapped codes and our own messages only: never provider bodies or keys.
     console.error("test run failed", { runId: job.runId, error: e instanceof LlmError ? e.message : String((e as Error)?.message) });
-    const reason = refused ? `${ref.provider} refused (${(e as LlmError).status})` : null;
+    // A final provider failure says why in our words (e.g. 402 when trial credits end); never the provider's body.
+    const reason =
+      retry || !(e instanceof LlmError) ? null : refused ? `${cred.provider} refused (${e.status})` : `${cred.provider} error: ${e.code} (${e.status})`;
+    if (refused && fallback) await fallBack(env, job, ref, fallback, reason!);
+    // The refused run keeps its own usage and is finished; its fallback is a separate run.
     await env.DB.prepare(
       `UPDATE test_runs SET status = ?, reason = COALESCE(?, reason), cost_usd = cost_usd + ?, tokens_in = tokens_in + ?, tokens_out = tokens_out + ?,
          finished_at = ? WHERE id = ?`,
     )
-      .bind(retry || (refused && fallback) ? "queued" : "failed", refused ? reasons(job, reason) : null, spent, tokens.in, tokens.out, new Date().toISOString(), job.runId)
+      .bind(retry ? "queued" : "failed", reason === null ? null : reasons(job, reason), spent, tokens.in, tokens.out, new Date().toISOString(), job.runId)
       .run();
-    if (refused && fallback) await fallBack(env, msg, ref, fallback, reason!);
-    else if (retry) msg.retry({ delaySeconds: 60 });
+    if (retry) msg.retry({ delaySeconds: 60 });
     else msg.ack();
   }
 }

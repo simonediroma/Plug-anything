@@ -77,6 +77,28 @@ describe("open-weight reference set (CR-8)", () => {
     expect(referenceFallbacks({} as Env).size).toBe(0);
     vi.restoreAllMocks();
   });
+
+  it("REFERENCE_FALLBACKS: both sides must name the same model; a duplicate is dropped (first wins), never last-wins", () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const e = {
+      REFERENCE_FALLBACKS: [
+        "nvidia:qwen/qwen4-35b-a3b=openrouter:z-ai/glm-5.3-flash",
+        "nvidia:z-ai/glm-5.3-flash=openrouter:z-ai/glm-5.3-flash",
+        "nvidia:z-ai/glm-5.3-flash=openrouter:z-ai/glm-5.3-flash",
+      ].join(","),
+    } as unknown as Env;
+    const map = referenceFallbacks(e);
+    expect([...map.entries()].map(([k, v]) => `${k}=${v.ref}`)).toEqual(["nvidia:z-ai/glm-5.3-flash=openrouter:z-ai/glm-5.3-flash"]);
+    expect(log.mock.calls.map((c) => (c[1] as { error: string }).error)).toEqual([
+      "fallback must be the same model: nvidia:qwen/qwen4-35b-a3b=openrouter:z-ai/glm-5.3-flash",
+      "duplicate fallback for nvidia:z-ai/glm-5.3-flash",
+    ]);
+    vi.restoreAllMocks();
+  });
+
+  it("the test env pins REFERENCE_FALLBACKS empty, like REFERENCE_MODELS", () => {
+    expect(referenceFallbacks(env).size).toBe(0);
+  });
 });
 
 describe("callLlm tokens (CR-7)", () => {

@@ -31,8 +31,8 @@ export function referenceModels(env: Env): ModelRef[] {
 }
 
 // CR-8: REFERENCE_FALLBACKS (`ref=ref,…`) names, per reference model, the ref that runs when its provider refuses
-// or has no project key (e.g. `nvidia:<model>=openrouter:<model>`). Both sides must be priced; invalid pairs are logged
-// and left out.
+// or has no project key (e.g. `nvidia:<model>=openrouter:<model>`). Both sides must be priced and name the same model
+// (a fallback measures that model elsewhere, never another one); invalid pairs and duplicates are logged and left out.
 export function referenceFallbacks(env: Env): Map<string, ModelRef> {
   const out = new Map<string, ModelRef>();
   for (const entry of String(env.REFERENCE_FALLBACKS ?? "").split(",")) {
@@ -40,7 +40,11 @@ export function referenceFallbacks(env: Env): Map<string, ModelRef> {
     try {
       const [from, to, ...rest] = entry.split("=").map((s) => s.trim());
       if (!from || !to || rest.length > 0) throw new Error("fallback must be ref=ref");
-      out.set(parseModelRef(from).ref, parseModelRef(to));
+      const a = parseModelRef(from);
+      const b = parseModelRef(to);
+      if (a.model !== b.model) throw new Error(`fallback must be the same model: ${a.ref}=${b.ref}`);
+      if (out.has(a.ref)) throw new Error(`duplicate fallback for ${a.ref}`);
+      out.set(a.ref, b);
     } catch (e) {
       console.error("REFERENCE_FALLBACKS entry skipped", { error: (e as Error).message });
     }
