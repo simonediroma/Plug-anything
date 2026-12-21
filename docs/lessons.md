@@ -125,3 +125,11 @@ Consolidated patterns and errors to avoid. Seeded from the translator prototype 
 - **Keep untrusted files in memory when nothing needs them on disk (PR #60 review):** the Worker's path rule allows `:`, so `D%3Aevil/x` became a drive-relative path on Windows. The client never writes skill files; it refuses duplicate, case-colliding and file/directory-colliding paths, non-integer or negative sizes, and hub bodies larger than the declared size allows, all before or while reading, with exit 2.
 - **Python `re.match` with `$` accepts a trailing newline:** validate ids, digests, model names and keys with `fullmatch`.
 - **Mirror request parameters, not only prompts:** `output_config.effort` (Anthropic) and `reasoning_effort` (OpenAI) change scores and tokens on reasoning models; the client sends what `lib/llm.ts` sends, and tests assert the bodies.
+
+## From M22 (2026-12-21)
+
+- **A mode typo must fail closed (owner decision, PR #59 review):** `INSTANCE_MODE` unset or exactly `public` = public, exactly `company` = company, anything else answers `500 instance_misconfigured` on every request. This replaces the M22 data contract's "any other value = public"; the prompt is left untouched.
+- **Throttle the attempt, not the success:** a refetch limit stamped only after a successful fetch lets random `kid`s through when the certs endpoint fails or the KV entry is missing. Record the attempt (`access:certs-attempt:<host>`, TTL 60 s) before fetching, and fail closed while it holds.
+- **A global gate needs its own error mapping:** anything it throws (network, KV 429, malformed keys) must still become the central `{error}` body with the private headers and the log line, never the runtime's raw 500.
+- **Clock skew:** Access sets `nbf = iat`; `exp`/`nbf` are checked with a 60 s leeway so a Worker clock a few seconds behind does not cause sporadic 401s.
+- **Static assets are served before the Worker:** only Access (or `[assets] run_worker_first = true`) protects them, and Access never covers `*.workers.dev` or preview URLs.
