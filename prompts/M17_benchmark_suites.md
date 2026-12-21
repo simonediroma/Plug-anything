@@ -52,7 +52,7 @@ New migration only:
 
 ## Doubt-Driven Review — run before writing code
 Apply `CLAUDE.md` §6 (HIGH: cost, schema, a public ranking).
-- CLAIM: 5 × 10 × 3 models fits the cap. DOUBT: about $0.30–0.75 per skill, 25–60 skills a month (§10), and baseline reuse saves less while each suite has one or two skills. RECONCILE: measure the first suite on one model first, record the real cost, and make N and the item count configuration so the owner can shrink them (§10 allows it).
+- CLAIM: 5 × 10 runs on each model of the reference set fit the cap (CR-8, spec v4.0: the public set is two open-weight models via NVIDIA, possibly on a free tier; the $0.30–0.75 estimate below assumed three models, two commercial). DOUBT: about $0.30–0.75 per skill, 25–60 skills a month (§10), and baseline reuse saves less while each suite has one or two skills. RECONCILE: measure the first suite on one model first, record the real cost, and make N and the item count configuration so the owner can shrink them (§10 allows it).
 - CLAIM: a 95 % interval is meaningful. DOUBT: 10 items × 5 runs are not independent (runs of the same item correlate). RECONCILE: compute the interval over items (each item's mean over its runs), state that in the docs, and test the maths on known inputs.
 - CLAIM: public items are acceptable. DOUBT: authors can tune to them (§10). RECONCILE: versioning and the approval record make every change visible; keep the held-out CR on the list.
 - CLAIM: ranking is fair. DOUBT: skills measured on different suite versions or models are not comparable. RECONCILE: rank only within the same suite version and model, and show both.
