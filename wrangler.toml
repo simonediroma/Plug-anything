@@ -16,9 +16,13 @@ APP_URL = "http://localhost:8787"
 # Measured tests (M7): reference model and global monthly cap in USD.
 TEST_MODEL = "claude-haiku-5-5"
 # CR-7 reference set: every version is measured on each `provider:model` (each needs a price in worker/src/lib/llm.ts).
-# The open-weight model is added here, with its price, once the owner chooses it. Project keys: ANTHROPIC_API_KEY,
-# optional OPENAI_API_KEY / OPENROUTER_API_KEY secrets (a provider without its key is skipped, with the reason on the run).
-REFERENCE_MODELS = "anthropic:claude-haiku-5-5,openai:gpt-5-mini"
+# CR-8: two open-weight models from different families (Qwen, GLM) on NVIDIA's API, checked in both catalogs
+# (GET /v1/models) on 2026-12-21. Project keys: ANTHROPIC_API_KEY, optional NVIDIA_API_KEY / OPENROUTER_API_KEY /
+# OPENAI_API_KEY secrets (a provider without its key is skipped, with the reason on the run).
+REFERENCE_MODELS = "nvidia:qwen/qwen4-35b-a3b,nvidia:z-ai/glm-5.3-flash"
+# CR-8 fallback: when NVIDIA refuses (401/403/404, 429 after one retry) or NVIDIA_API_KEY is missing, the run starts
+# over on the same model on OpenRouter and is recorded under that ref, with the reason on test_runs.reason.
+REFERENCE_FALLBACKS = "nvidia:qwen/qwen4-35b-a3b=openrouter:qwen/qwen4-35b-a3b,nvidia:z-ai/glm-5.3-flash=openrouter:z-ai/glm-5.3-flash"
 TEST_MONTHLY_CAP_USD = "20"
 # Admin dashboard (worker/src/admin) at /admin/stats, behind HTTP Basic auth. Optional secrets (the dashboard says what
 # is missing; none blocks a deploy): ADMIN_PASSWORD, CF_ACCOUNT_ID, CF_ANALYTICS_TOKEN ("Account Analytics: Read" +

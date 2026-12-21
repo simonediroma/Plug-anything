@@ -1,5 +1,6 @@
 import { env, exports } from "cloudflare:workers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { scoreCells, scoreLine, type Score } from "../src/catalog/scores";
 import { handleTestJob, type TestJob } from "../src/tests/consumer";
 import { fakeAiAndVectorize } from "./fakes";
 
@@ -32,16 +33,24 @@ type Call = {
   headers: Headers;
 };
 const OPENAI_URL = "https://api.openai.com/v1/chat/completions";
+const NVIDIA_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
+const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
+const CHAT_URLS = [OPENAI_URL, NVIDIA_URL, OPENROUTER_URL];
 
-// Fake Anthropic Messages API (and OpenAI Chat Completions, CR-7): with-skill runs pass every assertion, baseline runs
-// pass the first only.
-function fakeLlm(opts: { status?: number; rejectAll?: boolean; useInvalid?: boolean } = {}) {
+// Fake Anthropic Messages API (and OpenAI-shaped Chat Completions: OpenAI, NVIDIA, OpenRouter): with-skill runs pass
+// every assertion, baseline runs pass the first only. statusFor fails chosen calls (n = 0-based count per URL).
+function fakeLlm(opts: { status?: number; rejectAll?: boolean; useInvalid?: boolean; statusFor?: (url: string, n: number) => number | undefined } = {}) {
   const calls: Call[] = [];
   const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const url = String(input);
-    expect(["https://api.anthropic.com/v1/messages", OPENAI_URL]).toContain(url);
+    expect(["https://api.anthropic.com/v1/messages", ...CHAT_URLS]).toContain(url);
+    const failWith = opts.statusFor?.(url, calls.filter((c) => c.url === url).length);
+    if (failWith) {
+      calls.push({ kind: "run", url, body: JSON.parse(String(init!.body)), headers: new Headers(init!.headers) });
+      return new Response(`{"error":{"message":"secret-ish provider detail"}}`, { status: failWith });
+    }
     const body = JSON.parse(String(init!.body)) as Call["body"];
-    if (url === OPENAI_URL) {
+    if (CHAT_URLS.includes(url)) {
       const sys = body.messages.find((m) => m.role === "system");
       body.system = sys?.content;
       body.messages = body.messages.filter((m) => m.role !== "system");
@@ -80,7 +89,7 @@ function fakeLlm(opts: { status?: number; rejectAll?: boolean; useInvalid?: bool
       const n = (prompt.match(/^- /gm) ?? []).length;
       text = JSON.stringify({ results: Array.from({ length: n }, (_, i) => ({ passed: all || i === 0, evidence: "e" })) });
     }
-    if (url === OPENAI_URL) return Response.json({ choices: [{ message: { content: text } }], usage: { prompt_tokens: 1000, completion_tokens: 200 } });
+    if (CHAT_URLS.includes(url)) return Response.json({ choices: [{ message: { content: text } }], usage: { prompt_tokens: 1000, completion_tokens: 200 } });
     return Response.json({ content: [{ type: "text", text }], stop_reason: "end_turn", usage: { input_tokens: 1000, output_tokens: 200 } });
   });
   return { calls, spy };
@@ -294,7 +303,7 @@ describe("measured tests", () => {
     await handleTestJob(env, msg);
     expect(msg.ack).toHaveBeenCalled();
     expect(msg.retry).not.toHaveBeenCalled();
-    expect(await run(job.runId)).toMatchObject({ status: "failed", score_with: null });
+    expect(await run(job.runId)).toMatchObject({ status: "failed", score_with: null, reason: "anthropic error: provider_error (400)" });
     expect(await skill()).toMatchObject({ status: "unverified" });
     expect((await score()).results).toEqual([]);
     const logged = JSON.stringify(log.mock.calls);
@@ -450,6 +459,185 @@ describe("measured tests", () => {
     await ingest({ "SKILL.md": SKILL_MD + "\nv2\n" });
     expect((await score()).results).toEqual([]);
     expect(await skill()).toMatchObject({ status: "unverified" });
+  });
+});
+
+describe("open-weight reference set on NVIDIA, OpenRouter fallback (CR-8)", () => {
+  const QWEN = "nvidia:qwen/qwen4-35b-a3b";
+  const QWEN_OR = "openrouter:qwen/qwen4-35b-a3b";
+  const PUBLIC_FALLBACKS = `${QWEN}=${QWEN_OR},nvidia:z-ai/glm-5.3-flash=openrouter:z-ai/glm-5.3-flash`;
+  // The public set and its fallbacks (as in wrangler.toml), with the project keys each test gives.
+  const openEnv = (keys: { NVIDIA_API_KEY?: string; OPENROUTER_API_KEY?: string }, fallbacks = PUBLIC_FALLBACKS) =>
+    Object.create(env, {
+      REFERENCE_MODELS: { value: `${QWEN},nvidia:z-ai/glm-5.3-flash` },
+      REFERENCE_FALLBACKS: { value: fallbacks },
+      ...Object.fromEntries(Object.entries(keys).map(([k, v]) => [k, { value: v }])),
+    }) as Env;
+  const KEYS = { NVIDIA_API_KEY: "nvapi-secret-test", OPENROUTER_API_KEY: "sk-or-secret-test" };
+  const sent = () => vi.mocked(env.TEST_JOBS.send).mock.calls.map((c) => c[0] as TestJob);
+  let job: TestJob;
+
+  beforeEach(async () => {
+    fakeAiAndVectorize();
+    vi.spyOn(env.VECTORIZE, "getByIds").mockResolvedValue([]);
+    await env.DB.batch(["skill_scores", "test_runs", "skill_files", "skill_versions", "skills"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+    const { version } = await ingest({ "SKILL.md": SKILL_MD });
+    vi.mocked(env.TEST_JOBS.send).mockClear();
+    job = { runId: "r-qwen", skillId: ID, versionDigest: version, keyMode: "project", model: QWEN };
+  });
+
+  // Runs the job, then the fallback job it queued (its own run row), if any.
+  async function runWithFallback(e: Env) {
+    const msg = message(job);
+    await handleTestJob(e, msg);
+    expect(msg.ack).toHaveBeenCalled();
+    const next = sent().find((j) => j.fallback?.fromRunId === job.runId);
+    if (next) await handleTestJob(e, message(next));
+    return next;
+  }
+
+  it("NVIDIA answers: the score is recorded under the nvidia ref, metered at the free-tier price", async () => {
+    const { calls } = fakeLlm();
+    await runWithFallback(openEnv(KEYS));
+    expect(calls.every((c) => c.url === NVIDIA_URL && c.headers.get("authorization") === "Bearer nvapi-secret-test")).toBe(true);
+    expect(calls.every((c) => c.body.model === "qwen/qwen4-35b-a3b")).toBe(true);
+    expect(await run(job.runId)).toMatchObject({ status: "done", model: QWEN, cost_usd: 0, reason: null });
+    expect((await score()).results.map((r) => r.model)).toEqual([QWEN]);
+    expect(sent()).toEqual([]);
+  });
+
+  it.each([401, 403, 404])("NVIDIA refuses (%i): the whole run starts over on the OpenRouter ref, recorded under it with the reason", async (status) => {
+    const { calls } = fakeLlm({ statusFor: (url, n) => (url === NVIDIA_URL && n === 0 ? status : undefined) });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const next = (await runWithFallback(openEnv(KEYS)))!;
+    expect(next).toEqual({
+      ...job,
+      runId: expect.not.stringMatching(job.runId),
+      model: QWEN_OR,
+      fallback: { from: QWEN, fromRunId: job.runId, reason: `fallback from ${QWEN}: nvidia refused (${status})` },
+    });
+    expect(calls.filter((c) => c.url === NVIDIA_URL)).toHaveLength(1);
+    expect(calls.filter((c) => c.url === OPENROUTER_URL).every((c) => c.headers.get("authorization") === "Bearer sk-or-secret-test")).toBe(true);
+    expect(await run(job.runId)).toMatchObject({ status: "failed", model: QWEN, reason: `nvidia refused (${status})` });
+    const row = (await run(next.runId))!;
+    expect(row).toMatchObject({ status: "done", model: QWEN_OR, reason: `fallback from ${QWEN}: nvidia refused (${status})` });
+    // OpenRouter is paid: 17 calls × (1000 × $0.02/M + 200 × $0.15/M)
+    expect(row.cost_usd).toBeCloseTo(17 * (0.00002 + 0.00003), 8);
+    expect((await score()).results.map((r) => r.model)).toEqual([QWEN_OR]);
+    expect(JSON.stringify(row)).not.toMatch(/secret/);
+  });
+
+  it("a refusal mid-run never mixes providers: the plan and every answer come from OpenRouter", async () => {
+    const { calls } = fakeLlm({ statusFor: (url, n) => (url === NVIDIA_URL && n === 3 ? 403 : undefined) });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const next = (await runWithFallback(openEnv(KEYS)))!;
+    const after = calls.slice(calls.findIndex((c) => c.url === OPENROUTER_URL));
+    expect(after.every((c) => c.url === OPENROUTER_URL)).toBe(true);
+    expect(after.map((c) => c.kind)).toContain("independent");
+    // Each provider's usage on its own row: 3 NVIDIA answers before the refusal, 17 on OpenRouter.
+    expect(await run(job.runId)).toMatchObject({ status: "failed", model: QWEN, tokens_in: 3000, tokens_out: 600, cost_usd: 0 });
+    const row = (await run(next.runId))!;
+    expect(row).toMatchObject({ status: "done", model: QWEN_OR, tokens_in: 17000, tokens_out: 3400 });
+    expect(row.cost_usd).toBeCloseTo(17 * (0.00002 + 0.00003), 8);
+  });
+
+  it("while the fallback waits, the refused run is finished and the fallback run is queued, not finished", async () => {
+    fakeLlm({ statusFor: (url) => (url === NVIDIA_URL ? 403 : undefined) });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await handleTestJob(openEnv(KEYS), message(job));
+    const next = sent().find((j) => j.fallback?.fromRunId === job.runId)!;
+    expect(await run(job.runId)).toMatchObject({ status: "failed", model: QWEN, finished_at: expect.any(String) });
+    expect(await run(next.runId)).toMatchObject({ status: "queued", model: QWEN_OR, finished_at: null, key_mode: "project" });
+  });
+
+  it("any other provider error records a reason too (e.g. 402 when trial credits end), without a fallback", async () => {
+    fakeLlm({ statusFor: (url) => (url === NVIDIA_URL ? 402 : undefined) });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const msg = message(job);
+    await handleTestJob(openEnv(KEYS), msg);
+    expect(sent()).toEqual([]);
+    expect(await run(job.runId)).toMatchObject({ status: "failed", reason: "nvidia error: provider_error (402)" });
+  });
+
+  it("429: one metered retry on NVIDIA first; a second 429 falls back", async () => {
+    const { calls } = fakeLlm({ statusFor: (url, n) => (url === NVIDIA_URL && n < 2 ? 429 : undefined) });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const next = (await runWithFallback(openEnv(KEYS)))!;
+    expect(calls.filter((c) => c.url === NVIDIA_URL)).toHaveLength(2);
+    expect(await run(job.runId)).toMatchObject({ status: "failed", reason: "nvidia refused (429)" });
+    expect(await run(next.runId)).toMatchObject({ status: "done", model: QWEN_OR, reason: `fallback from ${QWEN}: nvidia refused (429)` });
+  });
+
+  it("429 once: the retry answers and the run stays on NVIDIA", async () => {
+    fakeLlm({ statusFor: (url, n) => (url === NVIDIA_URL && n === 0 ? 429 : undefined) });
+    await runWithFallback(openEnv(KEYS));
+    expect(await run(job.runId)).toMatchObject({ status: "done", model: QWEN, reason: null });
+    expect(sent()).toEqual([]);
+  });
+
+  it("no NVIDIA_API_KEY: runs on the fallback from the start, with the reason", async () => {
+    const { calls } = fakeLlm();
+    const next = (await runWithFallback(openEnv({ OPENROUTER_API_KEY: KEYS.OPENROUTER_API_KEY })))!;
+    expect(calls.every((c) => c.url === OPENROUTER_URL)).toBe(true);
+    expect(await run(job.runId)).toMatchObject({ status: "failed", reason: "skipped: no project key for nvidia" });
+    expect(await run(next.runId)).toMatchObject({ status: "done", model: QWEN_OR, reason: `fallback from ${QWEN}: no project key for nvidia` });
+  });
+
+  it("no fallback configured: the run fails with the reason, as in M16", async () => {
+    fakeLlm({ statusFor: (url) => (url === NVIDIA_URL ? 403 : undefined) });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await runWithFallback(openEnv(KEYS, ""));
+    expect(sent()).toEqual([]);
+    expect(await run(job.runId)).toMatchObject({ status: "failed", reason: "nvidia refused (403)" });
+
+    await env.DB.prepare("DELETE FROM test_runs").run();
+    await runWithFallback(openEnv({ OPENROUTER_API_KEY: "k" }, ""));
+    expect(await run(job.runId)).toMatchObject({ status: "failed", reason: "skipped: no project key for nvidia" });
+  });
+
+  it("the fallback without its own key fails with both reasons; a fallback never falls back again", async () => {
+    const { calls } = fakeLlm();
+    const next = (await runWithFallback(openEnv({}, `${QWEN}=${QWEN_OR},${QWEN_OR}=${QWEN}`)))!;
+    expect(calls).toHaveLength(0);
+    expect(sent()).toHaveLength(1);
+    expect(await run(next.runId)).toMatchObject({
+      status: "failed",
+      reason: `fallback from ${QWEN}: no project key for nvidia; skipped: no project key for openrouter`,
+    });
+  });
+
+  it("a 5xx is not a refusal: no fallback, the queue retries on NVIDIA", async () => {
+    fakeLlm({ statusFor: (url) => (url === NVIDIA_URL ? 503 : undefined) });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const msg = message(job);
+    await handleTestJob(openEnv(KEYS), msg);
+    expect(msg.retry).toHaveBeenCalled();
+    expect(sent()).toEqual([]);
+    expect(await run(job.runId)).toMatchObject({ status: "queued", model: QWEN });
+  });
+
+  it("neither key appears in logs or reasons", async () => {
+    fakeLlm({ statusFor: () => 403 });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const next = (await runWithFallback(openEnv(KEYS)))!;
+    const rows = [await run(job.runId), await run(next.runId)];
+    expect(rows.map((r) => r!.status)).toEqual(["failed", "failed"]);
+    expect(JSON.stringify([rows, log.mock.calls])).not.toMatch(/nvapi|sk-or|secret/);
+  });
+});
+
+describe("free-tier label (CR-8)", () => {
+  const base: Score = { model: "", kind: "text", with: 90, without: 40, tasks: 3, taskOrigin: "author", skillUse: null, tokensWith: 1200, tokensWithout: 800 };
+
+  it("a free-tier model shows 'free tier' next to its token cost, on every surface", () => {
+    const s = { ...base, model: "nvidia:qwen/qwen4-35b-a3b", freeTier: true as const };
+    expect(scoreCells(s).tokens).toBe("1200 with / 800 without (free tier)");
+    expect(scoreLine(s)).toContain("tokens 1200 with / 800 without (free tier))");
+    expect(scoreCells({ ...s, tokensWith: null }).tokens).toBe("not measured (free tier)");
+  });
+
+  it("a paid model shows no label", () => {
+    expect(scoreCells({ ...base, model: "openrouter:qwen/qwen4-35b-a3b" }).tokens).toBe("1200 with / 800 without");
   });
 });
 
