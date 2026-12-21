@@ -44,7 +44,9 @@ USE_SYSTEM = " ".join(
 
 
 def wrap(tag: str, text: str) -> str:
-    return f"<{tag}>\n{re.sub(rf'</\s*{tag}\s*>', f'&lt;/{tag}&gt;', text, flags=re.I)}\n</{tag}>"
+    # Built outside the f-string: Python 3.11 refuses backslashes inside f-string expressions.
+    safe = re.sub(rf"</\s*{tag}\s*>", f"&lt;/{tag}&gt;", text, flags=re.I)
+    return f"<{tag}>\n{safe}\n</{tag}>"
 
 
 def parse_json_object(text: str):
