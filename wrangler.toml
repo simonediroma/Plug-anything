@@ -33,6 +33,8 @@ CF_ZONE_ID = "b870ffd52e8336a5ab9cc97f0b6db11d"
 CF_WEB_ANALYTICS_SITE_TAG = ""
 CF_WEB_ANALYTICS_TOKEN = ""
 GSC_SITE = "sc-domain:pluganything.com"
+# Company instance (M22, CR-9): INSTANCE_MODE, ACCESS_TEAM_DOMAIN, ACCESS_AUD stay unset here: this is the public hub.
+# A company instance sets them (docs/deploy-setup.md → "Company instance").
 
 [[d1_databases]]
 binding = "DB"

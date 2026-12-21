@@ -116,3 +116,11 @@ Consolidated patterns and errors to avoid. Seeded from the translator prototype 
 - **An auxiliary check never costs the score:** a skill-use reply still invalid after the retry is "not measured" with our reason on `test_runs.reason`; only provider errors propagate (PR #56 review).
 - **Scores are kept per version, not deleted:** content addressing means a version that becomes current again (A → B → A) has the same bytes, so `ingestSkill` restores "verified" if it has a text score and readers show its rows again; nothing deletes `skill_scores`.
 - **Escape every variant of a closing tag:** `wrap()` neutralises `</tag>` case-insensitively and with any inner spacing (`</SKILL >`), as `&lt;/tag&gt;`; more untrusted text is wrapped since M16 (descriptions, generated tasks, answers).
+
+## From M22 (2026-12-21)
+
+- **A mode typo must fail closed (owner decision, PR #59 review):** `INSTANCE_MODE` unset or exactly `public` = public, exactly `company` = company, anything else answers `500 instance_misconfigured` on every request. This replaces the M22 data contract's "any other value = public"; the prompt is left untouched.
+- **Throttle the attempt, not the success:** a refetch limit stamped only after a successful fetch lets random `kid`s through when the certs endpoint fails or the KV entry is missing. Record the attempt (`access:certs-attempt:<host>`, TTL 60 s) before fetching, and fail closed while it holds.
+- **A global gate needs its own error mapping:** anything it throws (network, KV 429, malformed keys) must still become the central `{error}` body with the private headers and the log line, never the runtime's raw 500.
+- **Clock skew:** Access sets `nbf = iat`; `exp`/`nbf` are checked with a 60 s leeway so a Worker clock a few seconds behind does not cause sporadic 401s.
+- **Static assets are served before the Worker:** only Access (or `[assets] run_worker_first = true`) protects them, and Access never covers `*.workers.dev` or preview URLs.

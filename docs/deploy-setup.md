@@ -128,6 +128,25 @@ Changing a model: add its price to `PRICES` in `worker/src/lib/llm.ts` (a model 
 
 After the M16 deploy (migration 0007 moves existing scores to `skill_scores` under `anthropic:claude-haiku-5-5`): set `OPENAI_API_KEY`, run Re-test on the 3 embodied skills, check the spend per model (`SELECT model, SUM(cost_usd) FROM test_runs WHERE finished_at >= date('now','start of month') GROUP BY model`), then the rest of the catalog. Re-ingesting an already-tested version does not start runs on new models; only Re-test does.
 
+## Company instance (M22, CR-9)
+
+The same Worker runs as a self-hosted company instance. Three Worker variables turn it on; the public hub leaves them unset:
+
+| Variable | Value |
+|----------|-------|
+| `INSTANCE_MODE` | `company`. Unset or exactly `public` = the open public hub. Any other value (`Company`, `company `, a typo) answers `500 instance_misconfigured` on every request, so a typo never opens the instance |
+| `ACCESS_TEAM_DOMAIN` | The Zero Trust team domain, e.g. `acme.cloudflareaccess.com` (or `https://acme.cloudflareaccess.com`; `http` or a path is refused) |
+| `ACCESS_AUD` | The Access application's Audience (AUD) tag |
+
+- **The Access application must cover the whole hostname** (path empty, every subdomain the Worker serves). Static assets (`site/assets`) are served before the Worker runs, so only Access protects them, and a path-limited application would leave routes reachable from outside Access.
+- Every request, `/health` included, must carry a valid `Cf-Access-Jwt-Assertion`: RS256 against `https://<ACCESS_TEAM_DOMAIN>/cdn-cgi/access/certs` (cached in KV ≤ 1 h; on a missing entry or an unknown `kid` at most one fetch a minute, failed or not, and 401 meanwhile), `aud` contains `ACCESS_AUD`, `exp`/`nbf` hold with a 60 s clock-skew leeway, `iss` is the team domain. Otherwise `401 unauthorized`. A missing or invalid `ACCESS_TEAM_DOMAIN`/`ACCESS_AUD` fails closed: every request answers `500 instance_misconfigured`. Any other failure in the check (network, KV) answers `500 internal` in the central error format.
+- In the company's `wrangler.toml`:
+  - keep `workers_dev = false` and `preview_urls = false`: Access does not cover `*.workers.dev` or preview URLs, so the static assets (and anything Access alone protects) would be public there;
+  - set `run_worker_first = true` under `[assets]`, so the Worker's gate also covers the static files. This is the recommended default for company instances: defence in depth if the Access application is ever path-limited. The public hub keeps assets first.
+- Agents, CI (`/admin/ingest`, Re-test) and health checks reach the instance with an Access **service token** (`CF-Access-Client-Id` + `CF-Access-Client-Secret` headers; add a Service Auth policy to the application). Per-agent tokens on `/mcp` come with M23.
+- The site is private: every response is `X-Robots-Tag: noindex` and `Cache-Control: private, no-store`, `robots.txt` is `Disallow: /`, `sitemap.xml` and `llms.txt` answer 404, and the edge cache (`caches.default`) is never used.
+- `/admin/stats` keeps its Basic auth on top of Access.
+
 ## Cost check
 
 - Estimated cost at current scale: Workers Paid base ($5/mo) + LLM test spend up to `TEST_MONTHLY_CAP_USD`.
