@@ -109,12 +109,15 @@ The same Worker runs as a self-hosted company instance. Three Worker variables t
 
 | Variable | Value |
 |----------|-------|
-| `INSTANCE_MODE` | `company`. Unset, `public` or any other value = the open public hub (an unknown value logs one line) |
+| `INSTANCE_MODE` | `company`. Unset or exactly `public` = the open public hub. Any other value (`Company`, `company `, a typo) answers `500 instance_misconfigured` on every request, so a typo never opens the instance |
 | `ACCESS_TEAM_DOMAIN` | The Zero Trust team domain, e.g. `acme.cloudflareaccess.com` (or `https://acme.cloudflareaccess.com`; `http` or a path is refused) |
 | `ACCESS_AUD` | The Access application's Audience (AUD) tag |
 
 - **The Access application must cover the whole hostname** (path empty, every subdomain the Worker serves). Static assets (`site/assets`) are served before the Worker runs, so only Access protects them, and a path-limited application would leave routes reachable from outside Access.
-- Every request, `/health` included, must carry a valid `Cf-Access-Jwt-Assertion`: RS256 against `https://<ACCESS_TEAM_DOMAIN>/cdn-cgi/access/certs` (cached in KV ≤ 1 h, refetched at most once a minute on an unknown `kid`), `aud` contains `ACCESS_AUD`, `exp`/`nbf` hold, `iss` is the team domain. Otherwise `401 unauthorized`. A missing or invalid `ACCESS_TEAM_DOMAIN`/`ACCESS_AUD` fails closed: every request answers `500 instance_misconfigured`.
+- Every request, `/health` included, must carry a valid `Cf-Access-Jwt-Assertion`: RS256 against `https://<ACCESS_TEAM_DOMAIN>/cdn-cgi/access/certs` (cached in KV ≤ 1 h; on a missing entry or an unknown `kid` at most one fetch a minute, failed or not, and 401 meanwhile), `aud` contains `ACCESS_AUD`, `exp`/`nbf` hold with a 60 s clock-skew leeway, `iss` is the team domain. Otherwise `401 unauthorized`. A missing or invalid `ACCESS_TEAM_DOMAIN`/`ACCESS_AUD` fails closed: every request answers `500 instance_misconfigured`. Any other failure in the check (network, KV) answers `500 internal` in the central error format.
+- In the company's `wrangler.toml`:
+  - keep `workers_dev = false` and `preview_urls = false`: Access does not cover `*.workers.dev` or preview URLs, so the static assets (and anything Access alone protects) would be public there;
+  - set `run_worker_first = true` under `[assets]`, so the Worker's gate also covers the static files. This is the recommended default for company instances: defence in depth if the Access application is ever path-limited. The public hub keeps assets first.
 - Agents, CI (`/admin/ingest`, Re-test) and health checks reach the instance with an Access **service token** (`CF-Access-Client-Id` + `CF-Access-Client-Secret` headers; add a Service Auth policy to the application). Per-agent tokens on `/mcp` come with M23.
 - The site is private: every response is `X-Robots-Tag: noindex` and `Cache-Control: private, no-store`, `robots.txt` is `Disallow: /`, `sitemap.xml` and `llms.txt` answer 404, and the edge cache (`caches.default`) is never used.
 - `/admin/stats` keeps its Basic auth on top of Access.

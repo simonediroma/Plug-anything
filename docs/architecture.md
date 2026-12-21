@@ -30,8 +30,9 @@ Single Worker, routed by path; the catalog of skills lives as files in the repo 
 plug-anything/
 ├── worker/
 │   ├── src/
-│   │   ├── index.ts         # fetch (router), queue
-│   │   ├── lib/             # router, errors, sql, storage, crypto, ratelimit
+│   │   ├── index.ts         # fetch (Access gate in company mode, then router), queue
+│   │   ├── routes.ts        # the route table (every module's routes)
+│   │   ├── lib/             # router, errors, sql, storage, crypto, ratelimit, access (M22 Access JWT gate)
 │   │   ├── catalog/         # ingest, manifest, skill store (M1)
 │   │   ├── skills/          # SEP-2640 per-skill servers (M2), proxy (M4)
 │   │   ├── hub/             # search/fetch (M3), registry + well-known (M9)
