@@ -1,5 +1,6 @@
 import { getSkill, getVersionFiles } from "../catalog/store";
 import { ownerIdForName } from "../hub/registry/registry-api";
+import { isCompany } from "../lib/access";
 import { AppError } from "../lib/errors";
 import { enforceRateLimit } from "../lib/ratelimit";
 import type { Params, Route } from "../lib/router";
@@ -28,8 +29,10 @@ async function exportHandler(request: Request, env: Env, params: Params): Promis
   const row = await getSkill(env, id);
   if (!row) throw new AppError("not_found", `No skill with id ${JSON.stringify(id)}`, 404);
 
+  // A company instance (M22) never uses the shared edge cache.
+  const edge = isCompany(env) ? null : caches.default;
   const key = new URL(`/__export/${row.current_version}/${format}`, env.APP_URL);
-  const hit = await caches.default.match(key);
+  const hit = await edge?.match(key);
   if (hit) return hit;
   await enforceRateLimit(env.CACHE, `export:${request.headers.get("cf-connecting-ip") ?? "unknown"}`, RATE_LIMIT_PER_MINUTE);
 
@@ -66,7 +69,7 @@ async function exportHandler(request: Request, env: Env, params: Params): Promis
       ...(out.warnings.length ? { "x-export-warnings": [...new Set(out.warnings.map((w) => w.code))].join(", ") } : {}),
     },
   });
-  await caches.default.put(key, res.clone());
+  await edge?.put(key, res.clone());
   return res;
 }
 

@@ -1,35 +1,30 @@
-import { routes as adminRoutes } from "./admin/routes";
 import { logRequest, mcpCalls } from "./admin/log";
-import { ingestHandler } from "./catalog/admin";
-import { routes as registryRoutes } from "./hub/registry/routes";
-import { routes as exportRoutes } from "./exports/routes";
-import { mcpHandler } from "./hub/mcp";
-import { routes as keyRoutes } from "./keys/routes";
-import { handle, type Route } from "./lib/router";
-import { routes as siteRoutes } from "./site/routes";
-import { routes as skillRoutes } from "./skills/routes";
+import { accessGate, isCompany } from "./lib/access";
+import { AppError, errorResponse } from "./lib/errors";
+import { handle } from "./lib/router";
+import { routes } from "./routes";
 import { handleTestJob, type TestJob } from "./tests/consumer";
-import { routes as testRoutes } from "./tests/routes";
-
-// Each module owns its route list, so parallel macros never edit this file for routes.
-const routes: Route[] = [
-  { method: "GET", path: "/health", handler: () => Response.json({ ok: true }) },
-  { method: "POST", path: "/admin/ingest", handler: ingestHandler },
-  { method: "POST", path: "/mcp", handler: mcpHandler },
-  ...skillRoutes,
-  ...registryRoutes,
-  ...keyRoutes,
-  ...exportRoutes, // before siteRoutes: /skills/:id+ would match export paths
-  ...siteRoutes,
-  ...adminRoutes,
-  ...testRoutes,
-];
 
 export default {
   async fetch(request, env, ctx) {
     const start = Date.now();
-    const mcp = request.method === "POST" && /^\/(mcp|s\/.+\/mcp)$/.test(new URL(request.url).pathname) ? await mcpCalls(request) : null;
-    const res = await handle(request, env, routes);
+    // Company mode (M22): the Access check runs before routing, so no route can forget it. Fails closed.
+    let res: Response;
+    let mcp: Awaited<ReturnType<typeof mcpCalls>> | null = null;
+    try {
+      const identity = await accessGate(request, env);
+      mcp = request.method === "POST" && /^\/(mcp|s\/.+\/mcp)$/.test(new URL(request.url).pathname) ? await mcpCalls(request) : null;
+      res = await handle(request, env, routes, identity);
+    } catch (err) {
+      if (!(err instanceof AppError)) throw err;
+      res = errorResponse(err.code, err.message, err.status);
+    }
+    if (isCompany(env)) {
+      // Private instance: nothing indexed, nothing stored by a shared cache.
+      res = new Response(res.body, res);
+      res.headers.set("x-robots-tag", "noindex");
+      res.headers.set("cache-control", "private, no-store");
+    }
     // Admin dashboard log (admin/log.ts): after the response, never in its way.
     ctx.waitUntil(logRequest(env, request, res, Date.now() - start, mcp));
     return res;
