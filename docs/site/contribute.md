@@ -16,7 +16,7 @@ Only permissive licenses are accepted: `MIT`, `Apache-2.0`, `BSD-2-Clause`, `BSD
 
 ## Measured tests
 
-After merge, a skill is tested with and without its content on each model of a declared **reference set** — today Claude Haiku 5.5 (`anthropic:claude-haiku-5-5`) and GPT-5 mini (`openai:gpt-5-mini`); one small open-weight model will join it. Every score is stored and shown **per model**, one row each: we never average models together, and a model the skill was not run on has no score. A measured text score on any model makes the skill **verified**. Only measured scores are shown.
+After merge, a skill is tested with and without its content on each model of a declared **reference set**: two open-weight models from different families, Qwen4 35B-A3B (`nvidia:qwen/qwen4-35b-a3b`) and GLM-5.3 Flash (`nvidia:z-ai/glm-5.3-flash`), called through NVIDIA's API. When NVIDIA refuses a run or is unavailable, the run starts over on the same model through OpenRouter and its score is shown under that name (`openrouter:qwen/qwen4-35b-a3b`, `openrouter:z-ai/glm-5.3-flash`): the same model on two providers is two rows, never merged. Scores measured earlier on Claude Haiku 5.5 and GPT-5 mini stay, each under its model. Every score is stored and shown **per model**, one row each: we never average models together, and a model the skill was not run on has no score. A measured text score on any model makes the skill **verified**. Only measured scores are shown.
 
 How the score is measured:
 
@@ -25,7 +25,7 @@ How the score is measured:
 3. **Judge.** A strict LLM judge checks every assertion against each answer; when in doubt, the assertion fails.
 4. **Score.** The share of assertions passed: "**92** with the skill / **17** without" means 92 % of the assertions passed with the skill and 17 % without. The page shows the model, the number of tasks and their origin next to it.
 5. **Skill use.** For each answer with the skill, the judge lists the skill's steps that apply to the task and checks which ones the answer follows. "Skill use 67 %" means two of three applicable steps were followed. It is evidence shown next to the score and never changes it; when the check cannot be read, skill use shows "not measured" and the score stands.
-6. **Tokens.** The tokens the model spent answering with the skill and without it (input + output, judge calls excluded), so you can weigh the gain against its cost.
+6. **Tokens.** The tokens the model spent answering with the skill and without it (input + output, judge calls excluded), so you can weigh the gain against its cost. A model we run on a provider's free tier (NVIDIA) is marked "free tier" next to its tokens.
 
 What the score does not tell you:
 
@@ -47,7 +47,7 @@ An embodied skill also gets a **behaviour score**. It shows whether an agent *ac
 
 A behaviour score shows that an agent follows the skill in a scripted world. It never shows that a body can do the task.
 
-Tests we pay for run on the reference set within a monthly budget; skills from the curated import are measured as a separate batch, not when they are published. Optionally, to get your skills tested on your own API key and the model you choose (recorded under that model), sign in with GitHub on the [contributor keys page](/contribute/keys) and add it there: keys are stored encrypted and never shown again. You don't need a key to contribute.
+Tests we pay for run on the reference set within a monthly budget, on our own project keys (the Worker secrets `NVIDIA_API_KEY` and, for the fallback, `OPENROUTER_API_KEY`). Runs on the open-weight set start once the project owner has read NVIDIA's API terms, confirmed the two models and set both keys; until then, the scores shown are the earlier ones. Skills from the curated import are measured as a separate batch, not when they are published. Optionally, to get your skills tested on your own API key and the model you choose (recorded under that model), sign in with GitHub on the [contributor keys page](/contribute/keys) and add it there: keys are stored encrypted and never shown again. You don't need a key to contribute.
 
 ## Publish to the MCP Registry
 
