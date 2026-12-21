@@ -1,6 +1,8 @@
 import { IMPORTER_LOGIN } from "../catalog/provenance";
-import { behaviourScore } from "../catalog/scores";
+import { getScores, scoreCells, type Score } from "../catalog/scores";
 import { getSkill, type SkillRow } from "../catalog/store";
+import { EXPORTS_DOCS, exportPath, FORMAT_LABELS } from "../exports/routes";
+import { FORMATS } from "../exports/index";
 import { skillUri } from "../hub/search";
 import { AppError } from "../lib/errors";
 import type { Params } from "../lib/router";
@@ -8,17 +10,26 @@ import { html, type SafeHtml } from "./html";
 import { cachedPage, htmlPage, statusBadge } from "./layout";
 import { SITE_NAME, skillPath, sourceCode } from "./seo";
 
-// Only measured scores, always with model and task count (same rule as the hub's search).
-function score(row: SkillRow): SafeHtml | null {
-  if (row.score_with === null || row.score_without === null || !row.score_model || !row.score_tasks) return null;
-  return html`<p class="score">Measured score: <strong>${row.score_with}</strong> with the skill / <strong>${row.score_without}</strong> without
-(model <code>${row.score_model}</code>, ${row.score_tasks} tasks)</p>`;
-}
-
-function behaviour(row: SkillRow): SafeHtml | null {
-  const b = behaviourScore(row);
-  return b && html`<p class="score">Behaviour score: <strong>${b.with}</strong> with the skill / <strong>${b.without}</strong> without
-(model <code>${b.model}</code>, ${b.detail})</p>`;
+// Only measured scores, one row per model and kind (CR-7), each with its tasks and their origin; no average.
+// A table with a caption and header cells, so screen readers announce model and column for each value.
+function scores(list: Score[]): SafeHtml | null {
+  if (list.length === 0) return null;
+  return html`<table class="scores">
+<caption>Measured scores per model, with and without the skill (0–100) — no average across models</caption>
+<thead><tr><th scope="col">Model</th><th scope="col">Kind</th><th scope="col">With the skill</th><th scope="col">Without</th><th scope="col">Tasks</th><th scope="col">Skill use</th><th scope="col">Tokens</th></tr></thead>
+<tbody>
+${list.map((s) => {
+  const c = scoreCells(s);
+  return html`<tr><th scope="row"><code>${c.model}</code></th>
+<td>${c.kind}</td>
+<td>${c.with}</td>
+<td>${c.without}</td>
+<td>${c.tasks}</td>
+<td>${c.skillUse}</td>
+<td>${c.tokens}</td></tr>
+`;
+})}</tbody>
+</table>`;
 }
 
 // A GitHub App's bot account (the M13 importer) has its page under /apps/<slug>.
@@ -47,20 +58,23 @@ export function skillPageHandler(_request: Request, env: Env, params: Params): P
   return cachedPage(env, `/skills/${encodeURIComponent(id)}`, async () => {
     const row = await getSkill(env, id);
     if (!row) throw new AppError("not_found", `No skill with id ${JSON.stringify(id)}`, 404);
+    const measured = (await getScores(env, [row.id])).get(row.id) ?? [];
     // Built as a string: the per-skill server is M2's, mounted at /s/<id>/mcp.
     const serverUrl = `${env.APP_URL}/s/${row.id}/mcp`;
     const main = html`<p><a href="/">← All skills</a></p>
 <h1>${row.name}</h1>
 <p class="lead">${row.description}</p>
 <p class="meta">${statusBadge(row)} <code>${row.id}</code></p>
-${score(row)}
-${behaviour(row)}
+${scores(measured)}
 <h2>Load it over MCP</h2>
 <p>MCP server (Streamable HTTP, SEP-2640): <code>${serverUrl}</code></p>
 <p>Skill URI: <code>${skillUri(row.id)}</code></p>
 <p>Install in Claude Code:</p>
 <pre><code>claude mcp add --transport http ${row.name} ${serverUrl}</code></pre>
 <p>Other hosts: add a remote MCP server with the URL above, or install the hub at <code>${env.APP_URL}/mcp</code> to search all skills.</p>
+<h2>Use it in other tools</h2>
+<p>Download the skill in a host's own rule format (generated from this version, links resolved; not tested separately). <a href="${EXPORTS_DOCS}">Where each file goes</a>.</p>
+<ul class="exports">${FORMATS.map((f) => html`<li><a href="${exportPath(row.id, f)}" download>${FORMAT_LABELS[f]}</a></li>`)}</ul>
 <h2>License and provenance</h2>
 ${provenance(row)}`;
     return htmlPage(

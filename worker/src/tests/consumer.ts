@@ -1,34 +1,47 @@
 import { getSkill, getVersionFiles } from "../catalog/store";
 import { contributorCredential } from "../keys/store";
-import { callLlm, callLlmTools, LlmError, type Credential } from "../lib/llm";
+import { callLlm, callLlmTools, LlmError, type Credential, type Usage } from "../lib/llm";
 import { generateScenarios, runBehaviour, type AskTools } from "./behaviour/loop";
 import { SCENARIOS, scenariosFromEvals } from "./behaviour/scenario";
 import { deferDelaySeconds, estimateBehaviourCost, estimateCost, monthlyCap, spentThisMonth } from "./budget";
-import { generatePlan, planFromEvals, TASKS, type Ask } from "./plan";
+import { parseModelRef, projectKey, referenceModels, type ModelRef } from "./models";
+import { generateIndependentPlan } from "./independent";
+import { generatePlan, planFromEvals, TASKS, type Ask, type Meter, type Plan } from "./plan";
 import { buildSkillContext, type FileReaders, type SkillContext } from "./context";
 import { runTest } from "./run";
 
 // keyMode is the mode requested at enqueue; the consumer picks the key at run time (a contributor key may be added or
 // deleted meanwhile) and records the mode actually used on test_runs. Keys are never in queue messages.
 // kind (CR-5): "behaviour" = simulated-tools test of an embodied skill; absent in jobs queued before CR-5 = "text".
-export type TestJob = { runId: string; skillId: string; versionDigest: string; keyMode: "project"; kind?: "text" | "behaviour" };
+// model (CR-7): the reference-set entry (`provider:model`) this job measures; absent in jobs queued before M16 =
+// the Anthropic TEST_MODEL they were queued for.
+export type TestJob = {
+  runId: string;
+  skillId: string;
+  versionDigest: string;
+  keyMode: "project";
+  kind?: "text" | "behaviour";
+  model?: string;
+};
 type JobMessage = Pick<Message<TestJob>, "body" | "attempts" | "ack" | "retry">;
 
 const MAX_ATTEMPTS = 4; // wrangler.toml max_retries = 3
+
+const jobModel = (env: Env, job: TestJob) => job.model ?? `anthropic:${env.TEST_MODEL}`;
 
 function insertRun(env: Env, job: TestJob) {
   return env.DB.prepare(
     `INSERT OR IGNORE INTO test_runs (id, skill_id, version_digest, model, key_mode, status, created_at, kind)
      VALUES (?, ?, ?, ?, ?, 'queued', ?, ?)`,
   )
-    .bind(job.runId, job.skillId, job.versionDigest, env.TEST_MODEL, job.keyMode, new Date().toISOString(), job.kind ?? "text")
+    .bind(job.runId, job.skillId, job.versionDigest, jobModel(env, job), job.keyMode, new Date().toISOString(), job.kind ?? "text")
     .run();
 }
 
 // Same order as text jobs: a failed send leaves no row, so nothing claims a test that never ran.
-async function enqueueBehaviour(env: Env, skillId: string, versionDigest: string): Promise<void> {
+async function enqueueBehaviour(env: Env, skillId: string, versionDigest: string, model: string): Promise<void> {
   try {
-    const job: TestJob = { runId: crypto.randomUUID(), skillId, versionDigest, keyMode: "project", kind: "behaviour" };
+    const job: TestJob = { runId: crypto.randomUUID(), skillId, versionDigest, keyMode: "project", kind: "behaviour", model };
     await env.TEST_JOBS.send(job);
     await insertRun(env, job);
   } catch {
@@ -36,14 +49,21 @@ async function enqueueBehaviour(env: Env, skillId: string, versionDigest: string
   }
 }
 
-// Enqueue before recording: if the send fails no row exists, so the next ingest of this version enqueues again.
-export async function enqueueTest(env: Env, skillId: string, versionDigest: string): Promise<string> {
-  const job: TestJob = { runId: crypto.randomUUID(), skillId, versionDigest, keyMode: "project" };
-  await env.TEST_JOBS.send(job);
-  await insertRun(env, job);
-  return job.runId;
+// One text job per model of the reference set (CR-7), each its own run, checked against the cap when it starts.
+// Enqueue before recording: a failed send leaves no row, so nothing claims a test that never ran.
+export async function enqueueTest(env: Env, skillId: string, versionDigest: string): Promise<string[]> {
+  const runIds: string[] = [];
+  for (const m of referenceModels(env)) {
+    const job: TestJob = { runId: crypto.randomUUID(), skillId, versionDigest, keyMode: "project", model: m.ref };
+    await env.TEST_JOBS.send(job);
+    await insertRun(env, job);
+    runIds.push(job.runId);
+  }
+  return runIds;
 }
 
+// Only a version with no text run at all is enqueued: re-ingesting a version measured before a model joined the set
+// does not start paid runs (those go through /admin/retest). A send that failed mid-set is also left to a re-test.
 export async function enqueueTestIfNew(env: Env, skillId: string, versionDigest: string): Promise<void> {
   const known = await env.DB.prepare("SELECT 1 FROM test_runs WHERE version_digest = ? AND kind = 'text' LIMIT 1").bind(versionDigest).first();
   if (!known) await enqueueTest(env, skillId, versionDigest);
@@ -81,6 +101,34 @@ async function refreshIndex(env: Env, skillId: string) {
   }
 }
 
+// A run that cannot start, with the reason in our own words (never a provider body); no LLM call is made.
+async function failRun(env: Env, msg: JobMessage, reason: string | null): Promise<void> {
+  await env.DB.prepare("UPDATE test_runs SET status = 'failed', reason = ?, finished_at = ? WHERE id = ?")
+    .bind(reason, new Date().toISOString(), msg.body.runId)
+    .run();
+  msg.ack();
+}
+
+const ORIGINS = { evals: "author", generated: "generated-from-skill", independent: "generated-independent" } as const;
+
+// CR-7: a skill without author-written evals gets independent tasks (description + category), checked by a verifier
+// that reads the same context as the run (SKILL.md + linked references). If fewer than TASKS survive or the reply is
+// unusable, the run falls back to tasks generated from the skill, labelled as such, with the reason on the plan.
+// Provider errors are not swallowed: they keep their retry rules.
+async function planWithoutEvals(
+  ask: Ask,
+  skill: { id: string; description: string },
+  skillMd: string,
+  contextText: string,
+): Promise<Plan & Record<string, unknown>> {
+  try {
+    return await generateIndependentPlan(ask, { id: skill.id, description: skill.description, skillText: contextText });
+  } catch (e) {
+    if (e instanceof LlmError) throw e;
+    return { ...(await generatePlan(ask, skillMd)), independentFailed: (e as Error).message };
+  }
+}
+
 export async function handleTestJob(env: Env, msg: JobMessage): Promise<void> {
   const job = msg.body;
   await insertRun(env, job);
@@ -88,6 +136,14 @@ export async function handleTestJob(env: Env, msg: JobMessage): Promise<void> {
     .bind(job.runId)
     .first<{ status: string; key_mode: "project" | "byok"; cost_usd: number }>();
   if (run?.status === "done" || run?.status === "failed") return msg.ack(); // redelivery
+
+  // CR-7: a model without a price (or no longer a known provider) is never run: its spend could not be metered.
+  let ref: ModelRef;
+  try {
+    ref = parseModelRef(jobModel(env, job));
+  } catch (e) {
+    return failRun(env, msg, (e as Error).message);
+  }
 
   const skill = await getSkill(env, job.skillId);
   const readers = skill?.current_version === job.versionDigest ? await versionReaders(env, job.versionDigest) : null;
@@ -97,23 +153,31 @@ export async function handleTestJob(env: Env, msg: JobMessage): Promise<void> {
     skillMd !== null && (!behaviour || skill?.has_embodied === 1)
       ? await buildSkillContext(skillMd, readers!, behaviour ? ["references/embodied.md"] : [])
       : null;
+  // Superseded version, or a behaviour job for a skill that is no longer embodied.
+  if (context === null) return failRun(env, msg, null);
   // BYOK (M8): the key of the contributor the skill was submitted on behalf of; their runs are outside our monthly cap.
   // Looked up by GitHub id (CR-3): a skill without one (ingested before CR-3) runs on the project key, within the cap.
   // A retry that already spent on the project key stays on it: switching modes would move that spend out of the cap.
+  // CR-7: a contributor's run is recorded under the model it actually used, once: the job of the first reference model
+  // takes it, the other models' jobs are not run (we pay for the reference set only without a contributor key).
   const pinnedProject = run?.key_mode === "project" && (run.cost_usd ?? 0) > 0;
-  const byok =
-    skill?.on_behalf_of_id && skillMd !== null && !pinnedProject ? await contributorCredential(env, skill.on_behalf_of_id) : null;
-  const cred: Credential = byok ?? { provider: "anthropic", apiKey: env.ANTHROPIC_API_KEY };
-  const model = byok?.model ?? env.TEST_MODEL;
+  const byok = skill?.on_behalf_of_id && !pinnedProject ? await contributorCredential(env, skill.on_behalf_of_id) : null;
+  const first = !job.model || job.model === referenceModels(env)[0]?.ref;
+  if (byok && !first) return failRun(env, msg, "skipped: the contributor's key runs on its own model only");
+  const apiKey = byok ? byok.apiKey : projectKey(env, ref.provider);
+  if (apiKey === null) return failRun(env, msg, `skipped: no project key for ${ref.provider}`);
+  const cred: Credential = byok ?? { provider: ref.provider, apiKey };
+  const model = byok?.model ?? ref.model;
+  const modelRef = `${cred.provider}:${model}`;
   const now = new Date();
-  // Project-key estimates only (Anthropic prices): BYOK runs are outside our cap.
-  const estimate =
-    context && !byok ? (behaviour ? estimateBehaviourCost(model, context.text.length) : estimateCost(model, context.text.length, TASKS)) : 0;
-  // Superseded version (or a behaviour job for a skill that is no longer embodied), or a test that could never fit under the cap.
-  if (context === null || (!byok && estimate > monthlyCap(env))) {
-    await env.DB.prepare("UPDATE test_runs SET status = 'failed', finished_at = ? WHERE id = ?").bind(now.toISOString(), job.runId).run();
-    return msg.ack();
-  }
+  // Project-key estimates only, on the job's own provider prices: BYOK runs are outside our cap.
+  const estimate = byok
+    ? 0
+    : behaviour
+      ? estimateBehaviourCost(model, context.text.length, SCENARIOS, undefined, ref.provider)
+      : estimateCost(model, context.text.length, TASKS, ref.provider);
+  if (estimate > monthlyCap(env)) return failRun(env, msg, "a run on this model could never fit under the monthly cap");
+  // Checked per model run: over the cap this model waits, models already measured keep their scores.
   if (!byok && (await spentThisMonth(env, now)) + estimate > monthlyCap(env)) {
     await setStatus(env, job.runId, "deferred_cap");
     await env.TEST_JOBS.send(job, { delaySeconds: deferDelaySeconds(now) });
@@ -122,24 +186,31 @@ export async function handleTestJob(env: Env, msg: JobMessage): Promise<void> {
 
   const contextFiles = JSON.stringify({ included: context.included, omitted: context.omitted });
   await env.DB.prepare("UPDATE test_runs SET status = 'running', key_mode = ?, model = ?, context_files = ? WHERE id = ?")
-    .bind(byok ? "byok" : "project", model, contextFiles, job.runId)
+    .bind(byok ? "byok" : "project", modelRef, contextFiles, job.runId)
     .run();
+  // Every call is metered, failures included (lesson M7); agent calls also count their tokens with/without the skill.
   let spent = 0;
-  const ask: Ask = async (req) => {
+  const tokens = { in: 0, out: 0, with: 0, without: 0 };
+  const meter = (u: Usage, tag?: Meter) => {
+    spent += u.costUsd;
+    tokens.in += u.inputTokens;
+    tokens.out += u.outputTokens;
+    if (tag) tokens[tag] += u.inputTokens + u.outputTokens;
+  };
+  const ask: Ask = async ({ meter: tag, ...req }) => {
     try {
       const res = await callLlm(cred, { ...req, model });
-      spent += res.costUsd;
+      meter(res, tag);
       return res.text;
     } catch (e) {
       if (e instanceof LlmError) spent += e.costUsd;
       throw e;
     }
   };
-
-  const askTools: AskTools = async (req) => {
+  const askTools: AskTools = async ({ meter: tag, ...req }) => {
     try {
       const res = await callLlmTools(cred, { ...req, model });
-      spent += res.costUsd;
+      meter(res, tag);
       return res;
     } catch (e) {
       if (e instanceof LlmError) spent += e.costUsd;
@@ -148,50 +219,63 @@ export async function handleTestJob(env: Env, msg: JobMessage): Promise<void> {
   };
 
   try {
+    let result: { scoreWith: number; scoreWithout: number; skillUse: number | null; skillUseNote: string | null };
+    let origin: string;
+    let taskCount: number;
+    let plan: string;
     if (behaviour) {
       const evalsJson = await readFile(env, job.versionDigest, "evals/evals.json");
       const fromEvals = evalsJson !== null ? scenariosFromEvals(evalsJson) : [];
       const source = fromEvals.length > 0 ? "evals" : "generated";
       const embodiedMd = await readFile(env, job.versionDigest, "references/embodied.md");
       const scenarios = fromEvals.length > 0 ? fromEvals : await generateScenarios(ask, embodiedMd ?? context.text);
-      const result = await runBehaviour(askTools, ask, context.text, scenarios);
-      const done = new Date().toISOString();
-      await env.DB.batch([
-        env.DB.prepare(
-          "UPDATE test_runs SET status = 'done', score_with = ?, score_without = ?, plan = ?, cost_usd = cost_usd + ?, finished_at = ? WHERE id = ?",
-        ).bind(result.scoreWith, result.scoreWithout, JSON.stringify({ source, scenarios: result.scenarios }), spent, done, job.runId),
-        // Shown apart from the text score and never changes skills.status (CR-5). updated_at refreshes cached pages.
-        env.DB.prepare(
-          `UPDATE skills SET behaviour_with = ?, behaviour_without = ?, behaviour_model = ?, behaviour_scenarios = ?, behaviour_source = ?,
-             updated_at = ? WHERE id = ? AND current_version = ?`,
-        ).bind(result.scoreWith, result.scoreWithout, model, Math.min(scenarios.length, SCENARIOS), source, done, job.skillId, job.versionDigest),
-      ]);
-      return msg.ack();
+      const res = await runBehaviour(askTools, ask, context.text, scenarios);
+      result = res;
+      origin = ORIGINS[source];
+      taskCount = Math.min(scenarios.length, SCENARIOS);
+      plan = JSON.stringify({ source, scenarios: res.scenarios });
+    } else {
+      const evals = await readFile(env, job.versionDigest, "evals/evals.json");
+      const p = evals !== null ? planFromEvals(evals) : await planWithoutEvals(ask, skill!, skillMd!, context.text);
+      await env.DB.prepare("UPDATE test_runs SET plan = ? WHERE id = ?").bind(JSON.stringify(p), job.runId).run();
+      result = await runTest(ask, context.text, p);
+      origin = ORIGINS[p.source];
+      taskCount = p.tasks.length;
+      plan = JSON.stringify(p);
     }
-    const evals = await readFile(env, job.versionDigest, "evals/evals.json");
-    const plan = evals !== null ? planFromEvals(evals) : await generatePlan(ask, skillMd!);
-    await env.DB.prepare("UPDATE test_runs SET plan = ? WHERE id = ?").bind(JSON.stringify(plan), job.runId).run();
-    const { scoreWith, scoreWithout } = await runTest(ask, context.text, plan);
     const done = new Date().toISOString();
+    const kind = behaviour ? "behaviour" : "text";
     await env.DB.batch([
       env.DB.prepare(
-        "UPDATE test_runs SET status = 'done', score_with = ?, score_without = ?, cost_usd = cost_usd + ?, finished_at = ? WHERE id = ?",
-      ).bind(scoreWith, scoreWithout, spent, done, job.runId),
-      // Only if this version is still current: a newer version starts unverified.
+        `UPDATE test_runs SET status = 'done', score_with = ?, score_without = ?, plan = ?, task_origin = ?, skill_use = ?, reason = ?,
+           cost_usd = cost_usd + ?, tokens_in = tokens_in + ?, tokens_out = tokens_out + ?, finished_at = ? WHERE id = ?`,
+      ).bind(result.scoreWith, result.scoreWithout, plan, origin, result.skillUse, result.skillUseNote, spent, tokens.in, tokens.out, done, job.runId),
+      // One score per (version, model, kind), only while this version is current: a newer version starts unverified.
       env.DB.prepare(
-        `UPDATE skills SET status = 'verified', score_with = ?, score_without = ?, score_model = ?, score_tasks = ?, updated_at = ?
-         WHERE id = ? AND current_version = ?`,
-      ).bind(scoreWith, scoreWithout, model, plan.tasks.length, done, job.skillId, job.versionDigest),
+        `INSERT OR REPLACE INTO skill_scores (skill_id, version_digest, model, kind, score_with, score_without, task_count, task_origin,
+           skill_use, tokens_with, tokens_without, run_id, measured_at)
+         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13 FROM skills WHERE id = ?1 AND current_version = ?2`,
+      ).bind(job.skillId, job.versionDigest, modelRef, kind, result.scoreWith, result.scoreWithout, taskCount, origin, result.skillUse,
+        tokens.with, tokens.without, job.runId, done),
+      // "Verified" keeps its meaning (CR-7): a measured text score on any model. Behaviour never changes status (CR-5).
+      // updated_at refreshes cached pages.
+      env.DB.prepare(
+        `UPDATE skills SET status = CASE WHEN ?1 = 'text' THEN 'verified' ELSE status END, updated_at = ?2 WHERE id = ?3 AND current_version = ?4`,
+      ).bind(kind, done, job.skillId, job.versionDigest),
     ]);
-    await refreshIndex(env, job.skillId);
-    if (skill?.has_embodied === 1) await enqueueBehaviour(env, job.skillId, job.versionDigest);
+    if (!behaviour) {
+      await refreshIndex(env, job.skillId);
+      if (skill?.has_embodied === 1) await enqueueBehaviour(env, job.skillId, job.versionDigest, jobModel(env, job));
+    }
     msg.ack();
   } catch (e) {
     const retry = e instanceof LlmError && e.retryable && msg.attempts < MAX_ATTEMPTS;
     // Mapped codes and our own messages only: never provider bodies or keys.
     console.error("test run failed", { runId: job.runId, error: e instanceof LlmError ? e.message : String((e as Error)?.message) });
-    await env.DB.prepare("UPDATE test_runs SET status = ?, cost_usd = cost_usd + ?, finished_at = ? WHERE id = ?")
-      .bind(retry ? "queued" : "failed", spent, new Date().toISOString(), job.runId)
+    await env.DB.prepare(
+      "UPDATE test_runs SET status = ?, cost_usd = cost_usd + ?, tokens_in = tokens_in + ?, tokens_out = tokens_out + ?, finished_at = ? WHERE id = ?",
+    )
+      .bind(retry ? "queued" : "failed", spent, tokens.in, tokens.out, new Date().toISOString(), job.runId)
       .run();
     if (retry) msg.retry({ delaySeconds: 60 });
     else msg.ack();

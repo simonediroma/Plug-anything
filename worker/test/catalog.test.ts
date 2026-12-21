@@ -1,8 +1,9 @@
 import { env, exports } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { parseSkillMd } from "../src/catalog/frontmatter";
+import { getScores } from "../src/catalog/scores";
 import { getSkill, getVersionFiles } from "../src/catalog/store";
-import { fakeAiAndVectorize } from "./fakes";
+import { fakeAiAndVectorize, seedScore } from "./fakes";
 
 type File = { path: string; content: string | Uint8Array };
 
@@ -65,7 +66,7 @@ describe("parseSkillMd", () => {
 describe("POST /admin/ingest", () => {
   beforeEach(async () => {
     fakeAiAndVectorize();
-    await env.DB.batch([env.DB.prepare("DELETE FROM test_runs"), env.DB.prepare("DELETE FROM skill_files"), env.DB.prepare("DELETE FROM skill_versions"), env.DB.prepare("DELETE FROM skills")]);
+    await env.DB.batch([env.DB.prepare("DELETE FROM skill_scores"), env.DB.prepare("DELETE FROM test_runs"), env.DB.prepare("DELETE FROM skill_files"), env.DB.prepare("DELETE FROM skill_versions"), env.DB.prepare("DELETE FROM skills")]);
     const { objects } = await env.SKILL_FILES.list();
     if (objects.length) await env.SKILL_FILES.delete(objects.map((o) => o.key));
   });
@@ -129,11 +130,9 @@ describe("POST /admin/ingest", () => {
     expect(list.objects.length).toBe(3); // SKILL.md v1, SKILL.md v2, common.md once
   });
 
-  it("a new version resets status and measured scores", async () => {
+  it("a new version resets status; its predecessor's scores are no longer shown (M16: scores are per version)", async () => {
     const v1 = (await (await ingest("cooking/fry-an-egg", egg())).json()) as { version: string };
-    await env.DB.prepare("UPDATE skills SET status = 'verified', score_with = 80, score_without = 40, score_model = 'm', score_tasks = 3 WHERE id = ?")
-      .bind("cooking/fry-an-egg")
-      .run();
+    await seedScore("cooking/fry-an-egg");
     const same = await ingest("cooking/fry-an-egg", egg());
     expect(same.status).toBe(200);
     expect((await getSkill(env, "cooking/fry-an-egg"))?.status).toBe("verified");
@@ -142,8 +141,9 @@ describe("POST /admin/ingest", () => {
     changed[0]!.content += "x";
     await ingest("cooking/fry-an-egg", changed);
     const skill = await getSkill(env, "cooking/fry-an-egg");
-    expect(skill).toMatchObject({ status: "unverified", score_with: null, score_without: null, score_model: null, score_tasks: null });
+    expect(skill).toMatchObject({ status: "unverified" });
     expect(skill?.current_version).not.toBe(v1.version);
+    expect((await getScores(env, ["cooking/fry-an-egg"])).get("cooking/fry-an-egg")).toBeUndefined();
   });
 
   async function expect400(id: string, files: File[], code: string): Promise<void> {

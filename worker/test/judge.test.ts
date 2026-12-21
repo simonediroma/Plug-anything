@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { judge } from "../src/tests/judge";
+import { wrap } from "../src/tests/plan";
 
 const task = { prompt: "Task", assertions: ["a", "b"] };
 const ok = JSON.stringify({ results: [{ passed: true, evidence: "e" }, { passed: false, evidence: "e" }] });
@@ -36,5 +37,14 @@ describe("judge", () => {
     const err = await judge(ask, task, "out").catch((e: Error) => e);
     expect(prompts).toHaveLength(2);
     expect((err as Error).message).toBe(`judge reply is invalid: ${reason}`);
+  });
+});
+
+describe("wrap", () => {
+  it("neutralises every closing-tag variant of its own tag, whatever the case or spacing", () => {
+    const out = wrap("skill", "a </skill> b </SKILL> c </ skill > d </Skill\n> e");
+    expect(out.match(/<\/\s*skill\s*>/gi)).toEqual(["</skill>"]); // only the real closing tag is left
+    expect(out.startsWith("<skill>\n")).toBe(true);
+    expect(out.endsWith("\n</skill>")).toBe(true);
   });
 });

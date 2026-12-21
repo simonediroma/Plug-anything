@@ -1,26 +1,30 @@
 import type { LlmRequest } from "../lib/llm";
 import { SCENARIO_KEY } from "./behaviour/scenario";
 
-// One metered LLM call: the runner adds each call's cost to the run, failures included.
-export type Ask = (req: Omit<LlmRequest, "model">) => Promise<string>;
+// One metered LLM call: the runner adds each call's cost to the run, failures included. `meter` marks the agent calls
+// with and without the skill, whose tokens are shown next to the score (CR-7); judge and planning calls have none.
+export type Meter = "with" | "without";
+export type Ask = (req: Omit<LlmRequest, "model"> & { meter?: Meter }) => Promise<string>;
 
 export type Task = { prompt: string; assertions: string[] };
-export type Plan = { source: "evals" | "generated"; tasks: Task[] };
+// "independent" (CR-7): generated from material that is not the skill body (tests/independent.ts).
+export type Plan = { source: "evals" | "generated" | "independent"; tasks: Task[] };
 
 export const TASKS = 3;
 const MAX_ASSERTIONS = 5;
 const MAX_TEXT = 4000;
 
-// Skill content is untrusted: closing delimiters inside it are neutralised so it cannot leave its block.
+// Skill content is untrusted: closing delimiters inside it, in any case or spacing, are neutralised so it cannot leave
+// its block. Tags are our own lowercase literals, so they need no regex escaping.
 export function wrap(tag: string, text: string): string {
-  return `<${tag}>\n${text.replaceAll(`</${tag}>`, `</ ${tag}>`)}\n</${tag}>`;
+  return `<${tag}>\n${text.replace(new RegExp(`<\\/\\s*${tag}\\s*>`, "gi"), `&lt;/${tag}&gt;`)}\n</${tag}>`;
 }
 
 function isText(v: unknown): v is string {
   return typeof v === "string" && v.trim() !== "" && v.length <= MAX_TEXT;
 }
 
-function toTask(v: unknown): Task | null {
+export function toTask(v: unknown): Task | null {
   const o = (v ?? {}) as { prompt?: unknown; assertions?: unknown; expectations?: unknown };
   const list = Array.isArray(o.assertions) ? o.assertions : o.expectations;
   if (!isText(o.prompt) || !Array.isArray(list) || list.length === 0 || !list.every(isText)) return null;

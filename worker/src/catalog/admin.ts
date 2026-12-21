@@ -3,6 +3,8 @@ import { enqueueTestIfNew } from "../tests/consumer";
 import { parseProvenance } from "./provenance";
 import { ingestSkill, MAX_BYTES } from "./store";
 
+export const IMPORTED_PREFIX = "imported/";
+
 // base64 inflates by 4/3; leave room for JSON framing.
 const MAX_BODY_BYTES = Math.ceil((MAX_BYTES * 4) / 3) + 1024 * 1024;
 
@@ -66,7 +68,9 @@ export async function ingestHandler(request: Request, env: Env): Promise<Respons
     throw bad("onBehalfOfId must be a positive integer (GitHub user id)");
   }
   const result = await ingestSkill(env, { id, files: bundleFiles }, parseProvenance(provenance), (onBehalfOfId as number | undefined) ?? null);
-  // One measured test per version (M7); also retries an enqueue that failed on a previous ingest.
-  await enqueueTestIfNew(env, result.id, result.version);
+  // One measured test per version (M7); also retries an enqueue that failed on a previous ingest. Skills from the
+  // curated import (skills/imported/, ids under imported/) are published unverified and measured as a separate
+  // batch through /admin/retest (CR-7), never on ingest.
+  if (!result.id.startsWith(IMPORTED_PREFIX)) await enqueueTestIfNew(env, result.id, result.version);
   return Response.json(result);
 }
