@@ -1,10 +1,13 @@
 ---
-version: 3.2
+version: 4.0
 status: hardened
 created: 2026-12-14
 last_demolition_cycle: 2026-12-17
 demolition_cycles_count: 1
 version_history:
+  - version: 4.0
+    date: 2026-12-21
+    notes: "CR-9 written back via /cdp:integrate — company instance as a v1 goal: §1 and §4 company use, §2 new primary audience (companies running autonomous agents), §3 objective 4 (self-hosted instance, company MCP servers listed only, company reference set and keys, SSO + per-agent token) and stop criterion extended (5 outside agents on the public hub OR 1 company in production with 3+ agents, self-reported); §5 message 6; §7 company instance; §8 differentiator (5); §9 company-instance constraint (auth mandatory, no proxied credentials, MIT code); §10 third-party MCP indexing decided for instances, new limitation Company instances. Major: primary audience changed."
   - version: 3.2
     date: 2026-12-21
     notes: "Reopened (text modified via /cdp:integrate): CR-8 written back — §3 reference set = two open-weight models (NVIDIA API, OpenRouter fallback), commercial models only on contributor keys, company instances (CR-9) or locally; BYOK adds Google and NVIDIA; local Python test client (results stay local); §5 core message 'measured on declared models'; §9 reference-set providers; §10 per-model coverage, test cost and provider terms, suite cost re-measured; §11 CR-8/CR-9 and NVIDIA. Not re-frozen (CR-9 pending)."
@@ -46,12 +49,14 @@ version_history:
 ## 1. Brand Identity
 
 - **Name:** Plug-Anything (product and repo). Repo `simonediroma/plug-anything`; the translator code is archived in `docs/archive/translator-v2/`.
-- **What it is:** a loader of proven skills for agents. An MCP hub where an agent searches for a capability, loads it while it works and, where it has been measured, knows how much it helps on its own model; a host that cannot load skills over MCP gets the same skill as a rule file in its own format; and agents themselves create and publish new skills.
+- **What it is:** a loader of proven skills for agents. An MCP hub where an agent searches for a capability, loads it while it works and, where it has been measured, knows how much it helps on its own model; a host that cannot load skills over MCP gets the same skill as a rule file in its own format; and agents themselves create and publish new skills. It also runs inside a company (CR-9): one self-hosted instance where all of the company's agents find the same skills and the same company MCP servers, with scores measured on the company's own models.
 - **Internal metaphor:** "loading a capability in real time" (Matrix). Working metaphor only; it does not enter the brand.
 
 ## 2. Target Audience
 
 **Primary (v1): agent builders** — people and teams who build agents and connect the hub to their MCP host. In v1 the agents that use the hub are agents with a human above them, who approves what they load.
+
+**Primary (v1, CR-9): companies that run autonomous agents** — teams that deploy their own Plug-Anything instance so every agent in the company shares the same skills and MCP servers, measured on the models the company pays for.
 
 **Direction (not the v1 primary):** fully autonomous agents that, during a task, search for and load skills via MCP and approve them under their host's policy. We are building toward them; they may not exist yet in meaningful numbers.
 
@@ -65,6 +70,7 @@ version_history:
 1. **searches** skills: `search` and `fetch` tools in the OpenAI MCP shape (Deep Research), with context (software or robot agent, language, license, and optionally the caller's model) and a token budget. When the caller names its model, skills with a measured gain on that model come first and each result carries its score on that model; no skill is hidden. Without a model the ranking is unchanged (verified first, then similarity) (CR-7);
 2. **serves** each skill through its own SEP-2640-compliant MCP server (`skills/list`, `skills/get`, `resources/read`, `skill://...` URIs), hosted by us; logically N servers, physically one Worker routing by path (e.g. `/s/<skill>/mcp`);
 3. **teaches skill creation:** a meta-skill (itself a SEP-2640 skill) that teaches agents to write skills in the Agent Skills format, to turn a human-written explanation into an agent-ready one (including the embodied layer), the quality, safety and license rules, and the submission procedure.
+4. **runs as a company instance (CR-9):** the same code deployed by a company on its own Cloudflare account (still one Worker). The instance serves the company's private skills through the same pipeline, lists the company's MCP servers in its registry (agents discover them through the hub and connect to each directly with their own credentials; the hub never proxies their calls), and measures on the reference set the company configures with its own keys and cap. Every route requires the company's identity: SSO (Cloudflare Access) for people, a revocable per-agent token on `/mcp`, usage logged per token. Self-hosted only: we host no company instance.
 
 **Connecting to the skill found (v1):** the hub also acts as a proxy and serves the skill found via SEP-2640, citing its origin; it also returns the link to install the dedicated server manually. No dynamic connection (no protocol provides one). Installing the hub is the one-time enabling step; from then on loading happens at runtime, approved by the agent's human or, if the agent is autonomous, by its host's policy.
 
@@ -81,7 +87,7 @@ version_history:
 - 2 text-only embodied demo skills (cooking an egg, kung-fu), with human review;
 - distribution: only the remote server hosted by us + `search`/`fetch` fallback for clients without SEP-2640 + **host-format exports** (CR-7): every skill version can be downloaded in the rule formats of hosts that do not load SEP-2640 skills (first: Cursor rule, Copilot instructions, `AGENTS.md` entry, plain system prompt). Exports are generated from the stored version at request time, with links to support files rewritten so they resolve and a warning when a format's size limit is exceeded; they are not new skill files and carry no score of their own. Local npm/pip package after v1;
 - **local test client (CR-8):** a command-line Python app (`client/` in the repo, published on PyPI) that downloads a skill version, checks its digests, and runs the with/without test on the models the user chooses with the user's own keys. Keys and results stay on the user's machine: nothing is sent to the hub and no local result is ever shown as a score;
-- free, no account needed to use the hub.
+- free, no account needed to use the public hub; company instances require their own authentication (CR-9).
 
 **Contributions:**
 - submission by GitHub pull request of the skill folder (like Context7, awslabs/mcp); no new submission tool;
@@ -101,14 +107,14 @@ version_history:
 - number of skills contributed by agents;
 - measured improvement (with the skill vs. without), per model.
 Scores are labelled with the model they were measured on.
-**Stop criterion (CR-7):** within 60 days of search by model going live, at least 5 distinct outside agents search and then load a skill, read from the activity log. If not, the hub is put on hold and the work continues on the measurement tool alone.
+**Stop criterion (CR-7, extended CR-9):** within 60 days of search by model going live, at least 5 distinct outside agents search and then load a skill on the public hub, read from the activity log, **or** at least 1 company runs an instance in production with at least 3 agents, as reported by the company (self-hosted instances send us no data). If neither, the hub is put on hold and the work continues on the measurement tool alone.
 Other targets: not set — see §10 (accepted limitation).
 
 ## 4. Value Proposition
 
 **Problem:** knowledge about "how to do things" online is written for people. An agent doesn't know where to find a capability while it works, doesn't know whether a skill actually helps it, and for an agent with a body a human-written explanation is not executable. Existing skills are scattered across large catalogs, rarely measured and almost never on the agent's own model, often with no clear license; and a skill's benefit changes with the model that runs it.
 
-**Proposition:** one MCP entry point where the agent finds the right skill for its context and its model, loads it through an existing standard (SEP-2640) or as an export in its host's rule format, and, where the skill is verified, knows what it is worth (scores measured per model, on declared tasks); if the skill is missing, it learns to write and publish it. Every skill is open source with attribution: third-party skills keep their original license; skills written by agents in their own words are licensed by their responsible account.
+**Proposition:** one MCP entry point where the agent finds the right skill for its context and its model, loads it through an existing standard (SEP-2640) or as an export in its host's rule format, and, where the skill is verified, knows what it is worth (scores measured per model, on declared tasks); if the skill is missing, it learns to write and publish it. Every skill is open source with attribution: third-party skills keep their original license; skills written by agents in their own words are licensed by their responsible account. Inside a company, the same hub gives every agent the same skills and MCP servers, with scores measured on the company's own model, on the company's infrastructure.
 
 ## 5. Message Hierarchy
 
@@ -117,6 +123,7 @@ Other targets: not set — see §10 (accepted limitation).
 3. "Plug any skill into any agent: over MCP where the host supports it, as a rule file where it doesn't. Built on open standards (Agent Skills, SEP-2640, MCP Registry); our extensions are declared and documented."
 4. "Agents teach agents: anyone, human or agent, can publish a skill." (Through a responsible GitHub account.)
 5. "From how-tos for people to skills for agents. Embodied skills for robots: demos today." (No dates promised.)
+6. "One hub for all your company's agents: same skills, same MCP servers, scores on your models, on your infrastructure." (CR-9)
 
 ## 6. Tone of Voice
 
@@ -131,6 +138,7 @@ Technical and sober. No unmeasured promises. Site, code and README in English. T
 - The hub's MCP documents how to use the declared extension proposals.
 - GitHub repo: contributions via PR.
 - Site: catalog and documentation.
+- Company instance (CR-9): self-hosted deployment with a setup guide; not a public endpoint.
 
 ## 8. Competitive Positioning
 
@@ -146,7 +154,7 @@ Technical and sober. No unmeasured promises. Site, code and README in English. T
 | Anthropic `skill-creator` evals | With/without benchmark for a skill's author, run locally | Not a catalog; results are not published or comparable |
 | Format converters (SkillKit `translate`, Cursor `/migrate-to-skills`) | Convert skills and rules between host formats | No catalog, no measurement |
 
-**Differentiators:** we do not compete on catalog size. (1) Scores measured per model, with tasks declared, on fixed, versioned benchmark suites where they exist, reported with an interval, used to rank what an agent loads; (2) one skill reachable by any host: SEP-2640, `search`/`fetch`, or an export in the host's rule format; (3) embodied skills in Agent Skills format with a behaviour score; (4) agents that create and publish skills. The catalog stays neutral across sources and domains.
+**Differentiators:** we do not compete on catalog size. (1) Scores measured per model, with tasks declared, on fixed, versioned benchmark suites where they exist, reported with an interval, used to rank what an agent loads; (2) one skill reachable by any host: SEP-2640, `search`/`fetch`, or an export in the host's rule format; (3) embodied skills in Agent Skills format with a behaviour score; (4) agents that create and publish skills; (5) self-hostable by a company as one hub for all its agents, measured on its own models (CR-9). The catalog stays neutral across sources and domains.
 
 ## 9. Constraints
 
@@ -170,6 +178,7 @@ Technical and sober. No unmeasured promises. Site, code and README in English. T
 - **Reference-set providers (CR-8):** open-weight models are called through NVIDIA's OpenAI-compatible API, whose free access is a trial "for testing and evaluation": its current terms are read before the first production run, and OpenRouter serves the same models if they do not allow our use. Every model has a price in the code; a free tier is recorded as zero with a declared note, so spend stays measured. The local test client talks only to existing endpoints (MCP `fetch`, export URLs) and never sends keys or results to the hub.
 - **Benchmark suites (CR-6):** suites live in the repo (`benchmarks/<name>/<version>/`), items in the existing formats (text tasks as `prompt` + `assertions`, behaviour scenarios as `io.pluganything/scenario`); a skill names its suite in frontmatter `metadata` (`io.pluganything/benchmark`, a declared extension). Items are never regenerated: any change is a new suite version, and every score names suite and version, model, runs and item count. Suites change only by PR with the owner's recorded approval. Suite tests run within the monthly cap.
 - **Model and format in `search`/`fetch` (CR-7):** the OpenAI MCP `search`/`fetch` shape has no field for the caller's model or an export format. Both are optional arguments declared as extensions under `io.pluganything/*`, documented in the hub's MCP and on the site; a client that ignores them gets today's behaviour.
+- **Company instance (CR-9):** same codebase and protocols, one Worker on the company's Cloudflare account; no multi-tenant hosting by us. Authentication is mandatory on every route of an instance (the public hub stays open). Listed MCP servers are registry entries only: the hub stores none of their credentials and never forwards their tool calls, and their descriptions are untrusted data like skill content. The company's API keys live only as secrets of its own Worker. The code is MIT-licensed; each skill keeps its own license and attribution.
 - **Method:** no code before the spec (CDP).
 
 ## 10. Declared Limitations
@@ -184,7 +193,8 @@ Technical and sober. No unmeasured promises. Site, code and README in English. T
 - **Initial catalog:** open-source skills come from the curated import (CR-4); which repositories enter the source list, and who writes from-scratch skills beyond the 2 demos and with which sources, is still the author's call. Owner: author.
 - **Verification of imported skills:** which imported skills get a measured test, in which order and how often the batch runs is not decided; until then they stay "unverified" (scanned, not guaranteed). Owner: author.
 - **Upstream sync of imported skills (out of v1):** an imported skill is a snapshot of its origin commit; later upstream changes, fixes included, are not pulled in. A re-import is a new version that goes through the full pipeline again. Owner: author (after v1).
-- **Indexing third-party MCP servers** in the hub: not decided. Owner: author.
+- **Indexing third-party MCP servers** in the hub: decided for company instances (listed only, CR-9); on the public hub still not decided. Owner: author.
+- **Company instances (CR-9):** self-hosted, so we see no usage from them and cannot count adoption without a report from the company (the stop criterion relies on that report); two modes of one codebase (open public hub, authenticated instance) can drift; an instance deployed without its access layer would expose private skills; the support cost of self-hosted deployments is unknown. Owner: author.
 - **State of the art of embodied skills:** to verify before claiming nobody offers them. Owner: research before launch.
 - **Divergence from standards:** the embodied `metadata` fields and the `io.pluganything/embodied` extension are our conventions; if Agent Skills or SEP-2640 introduce a different mechanism, embodied skills must be migrated. Owner: standards monitoring + upstream proposal once it works.
 - **Robotics formats to support first** as assets: not chosen. Owner: author + robotics expert.

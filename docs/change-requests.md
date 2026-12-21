@@ -373,7 +373,7 @@ Apply how LLM benchmarks are run (fixed versioned sets, repeated runs, reported 
 ## CR-9 — new — Company instance: one Plug-Anything inside a company for its own MCP servers and skills
 
 **Date:** 2026-12-19
-**Status:** PROPOSED — owner decisions complete (2026-12-20), ready for /cdp:integrate
+**Status:** APPLIED (spec v4.0, 2026-12-21) — implementation pending
 **Related:** CR-8 (public hub measures on open models only; commercial models only locally or in a company instance). §10 "Indexing third-party MCP servers in the hub: not decided".
 
 **Original requirement (from PRD)**
@@ -410,7 +410,7 @@ A company runs its own Plug-Anything instance: the same code, deployed in the co
 
 **Action taken**
 - [x] Owner decisions above (2026-12-20)
-- [ ] PRD sections updated (via /cdp:integrate)
+- [x] PRD sections updated (via /cdp:integrate; spec v4.0, 2026-12-21). Stop criterion extended (owner, 2026-12-21): 5 outside agents on the public hub OR 1 company instance in production with 3+ agents, self-reported
 - [ ] Macro prompt(s) generated
 - [ ] Implement in dedicated PRs
 
