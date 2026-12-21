@@ -363,7 +363,7 @@ Apply how LLM benchmarks are run (fixed versioned sets, repeated runs, reported 
 **Action taken**
 - [x] Owner decisions above (2026-12-19/20)
 - [x] PRD sections updated (via /cdp:integrate; spec v3.2, 2026-12-21, not re-frozen)
-- [ ] Macro prompt(s) generated
+- [x] Macro prompts generated (`prompts/M19_open_reference_set.md`, `M20_byok_google_nvidia.md`, `M21_local_test_client.md`; 2026-12-21)
 - [ ] Implement in dedicated PRs
 
 **Jira:** not connected — this entry is authoritative
@@ -411,7 +411,7 @@ A company runs its own Plug-Anything instance: the same code, deployed in the co
 **Action taken**
 - [x] Owner decisions above (2026-12-20)
 - [x] PRD sections updated (via /cdp:integrate; spec v4.0, 2026-12-21). Stop criterion extended (owner, 2026-12-21): 5 outside agents on the public hub OR 1 company instance in production with 3+ agents, self-reported
-- [ ] Macro prompt(s) generated
+- [x] Macro prompts generated (`prompts/M22_instance_mode.md`, `M23_agent_tokens.md`, `M24_company_server_listing.md`, `M25_company_deploy_guide.md`; 2026-12-21)
 - [ ] Implement in dedicated PRs
 
 **Jira:** not connected — this entry is authoritative
