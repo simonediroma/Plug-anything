@@ -52,3 +52,20 @@ jobs:
           status=0
           while IFS= read -r dir; do skill-scanner scan "$dir" --use-behavioral --fail-on-severity high || status=1; done < "$RUNNER_TEMP/skills.txt"
           exit $status
+
+  # Local test client (M21): no network beyond package installs, no secrets.
+  client:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e '.[test]' build
+      - run: python -m pytest
+      - run: python -m build
