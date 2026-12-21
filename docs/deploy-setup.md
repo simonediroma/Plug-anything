@@ -143,7 +143,14 @@ The same Worker runs as a self-hosted company instance. Three Worker variables t
 - In the company's `wrangler.toml`:
   - keep `workers_dev = false` and `preview_urls = false`: Access does not cover `*.workers.dev` or preview URLs, so the static assets (and anything Access alone protects) would be public there;
   - set `run_worker_first = true` under `[assets]`, so the Worker's gate also covers the static files. This is the recommended default for company instances: defence in depth if the Access application is ever path-limited. The public hub keeps assets first.
-- Agents, CI (`/admin/ingest`, Re-test) and health checks reach the instance with an Access **service token** (`CF-Access-Client-Id` + `CF-Access-Client-Secret` headers; add a Service Auth policy to the application). Per-agent tokens on `/mcp` come with M23.
+- Agents, CI (`/admin/ingest`, Re-test) and health checks reach the instance with an Access **service token** (`CF-Access-Client-Id` + `CF-Access-Client-Secret` headers; add a Service Auth policy to the application).
+- **Per-agent tokens (M23).** Give each autonomous agent its own revocable token, so one agent can be seen and cut off without touching the others:
+  - Issue: a person signed in through Access opens `/admin/agents`, enters the agent's name (1–80 characters) and copies the token shown (`pa_agt_…`). It is shown once: only its SHA-256 hash is stored. Access service tokens and agent tokens cannot open `/admin/agents`.
+  - Send: the agent adds `Authorization: Bearer pa_agt_…` to every request on `/mcp` and `/s/<id>/mcp`. Since the Access application covers the whole hostname, the agent also sends a shared service token (`CF-Access-Client-Id` + `CF-Access-Client-Secret`) so the request gets past Access. On the MCP routes the agent token then decides: valid → served; unknown, revoked or malformed → `401 unauthorized`. It opens no other route.
+  - Revoke: **Revoke** on `/admin/agents`. It takes effect on the next request (checked in D1 every time). Revoked rows stay for audit; there is no delete.
+  - Usage: every MCP request made with a token is logged in Analytics Engine `plug_anything_activity` with the token id in `blob11` (never the token) and the MCP methods in `blob7`; `last_used_at` is updated at most once a minute.
+  - An Access Bypass application on the MCP paths would let agents skip the service token, but the agent token (or an Access JWT) is then the only check on those paths.
+  - The public hub ignores `Authorization` and has no `/admin/agents` (404).
 - The site is private: every response is `X-Robots-Tag: noindex` and `Cache-Control: private, no-store`, `robots.txt` is `Disallow: /`, `sitemap.xml` and `llms.txt` answer 404, and the edge cache (`caches.default`) is never used.
 - `/admin/stats` keeps its Basic auth on top of Access.
 

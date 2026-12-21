@@ -1,11 +1,16 @@
+import { verifyAgentToken } from "../agents/store";
 import { AppError } from "./errors";
 
 // Company instance mode (M22, CR-9): every request needs a Cloudflare Access JWT (`Cf-Access-Jwt-Assertion`).
 // Public mode (unset or exactly "public") changes nothing. Any other value than "company" is a misconfiguration that
 // answers 500 on every request (owner decision, PR #59 review): a typo must never fail open.
 export type InstanceEnv = Env & { INSTANCE_MODE?: string; ACCESS_TEAM_DOMAIN?: string; ACCESS_AUD?: string };
-// From verified claims only; handlers get it for M23 logging.
-export type AccessIdentity = { sub: string; email?: string; serviceToken: boolean };
+// From verified claims only; handlers get it for M23 logging. A request authenticated by an agent token (M23) carries
+// `agentTokenId` (sub "agent:<id>", serviceToken true): it is never a person.
+export type AccessIdentity = { sub: string; email?: string; serviceToken: boolean; agentTokenId?: string };
+
+// The MCP routes: the only ones an agent token opens (M23), and the ones whose calls index.ts logs.
+export const MCP_PATH = /^\/(mcp|s\/.+\/mcp)$/;
 
 const CERTS_TTL_S = 3600; // KV keeps the team's keys at most 1 h
 const ATTEMPT_TTL_S = 60; // at most one certs fetch a minute, failed or not (key rotation, random kids)
@@ -111,6 +116,12 @@ export async function accessGate(request: Request, env: Env): Promise<AccessIden
   const token = request.headers.get("cf-access-jwt-assertion");
   const e = env as InstanceEnv;
   if (mode === "invalid" || !teamHost(e) || !e.ACCESS_AUD) throw new AppError("instance_misconfigured", "Instance misconfigured", 500);
+  // M23: on the MCP routes only, an Authorization header means an agent token, and it alone decides (valid or 401).
+  const authorization = request.headers.get("authorization");
+  if (authorization !== null && MCP_PATH.test(new URL(request.url).pathname)) {
+    const id = await verifyAgentToken(env, authorization);
+    return { sub: `agent:${id}`, serviceToken: true, agentTokenId: id };
+  }
   if (!token) throw unauthorized();
   return verifyAccessJwt(env, token);
 }
