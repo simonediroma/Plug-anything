@@ -296,3 +296,122 @@ Apply how LLM benchmarks are run (fixed versioned sets, repeated runs, reported 
 - [ ] Implement in dedicated PRs
 
 **Jira:** not connected — this entry is authoritative
+
+---
+
+## CR-8 — M16 / M17 / M8 — Lower test cost: open models via NVIDIA, benchmarks on open models, Gemini BYOK, local test app
+
+**Date:** 2026-12-19
+**Status:** APPLIED (spec v3.2, 2026-12-21) — implementation pending
+**Related (added):** CR-9 (company instance: commercial models with the company's own keys).
+**Related:** CR-7 (three-model reference set, BYOK unchanged), CR-6 (suites: 5 runs × 10 items per model). M16 (in progress, `claude/plug-m16-tests-v3`) makes the reference set a config value (`REFERENCE_MODELS`, every model needs a price in `lib/llm.ts`), so parts A and C fit on top of it without changing its data contract.
+
+**Original requirement (from PRD)**
+- §3 (CR-7): every skill version is tested on a reference set of three models (Claude Haiku 5.5, GPT-5 mini, one small open-weight model not chosen yet), paid by us within the $20 monthly cap. Contributors may bring their own keys (BYOK: Anthropic, OpenAI, OpenRouter).
+- §3 (CR-6): a skill on a benchmark suite runs 5 × 10 items with and without the skill on each model of the reference set.
+- §5 / constraints: only measured scores are shown, always with model and tasks declared; tests run in our queue (`TEST_JOBS`), never on a user's machine.
+
+**Problem**
+- **Cost.** Suites cost about $0.30–0.75 per skill on three models, roughly 25–60 skills a month within the cap (§10), while the import (CR-4) can add up to 100 skills a week. Most of that spend goes to the two commercial models.
+- **Open-weight model not chosen**, and no provider for it is priced in `lib/llm.ts` (OpenRouter is priced only for Claude Haiku).
+- **Coverage.** A caller on Gemini, or on a larger Claude/GPT model, gets no score for its model (§10 "Per-model coverage"). BYOK has no Google provider.
+- **Users want to try a skill on their own model before adopting it**, which today needs a contributor account and a merged skill.
+
+**Changed requirement (proposal, four parts)**
+
+*Part A — NVIDIA API for open models.* Add `nvidia` as a provider: build.nvidia.com serves open-weight models (Llama, Qwen, Mistral, Kimi and others) over an OpenAI-compatible API (`integrate.api.nvidia.com/v1`), so the provider is a base URL and a price table in `lib/llm.ts`, no SDK. The open-weight model of the reference set is served from it.
+- **Condition:** NVIDIA's API trial is reported as "for testing and evaluation, not production", with unpublished per-model rate limits (forum reports: about 40 requests/minute); production use needs an NVIDIA AI Enterprise license (NIM FAQ, forums.developer.nvidia.com). Our tests are evaluation, but they are run by a public service and their results are published. The owner reads the current terms before any production run. If they do not allow it, the same models run through OpenRouter (already a provider) or a paid NVIDIA plan.
+- **Cost model:** a free tier has no price, while the constraint says every LLM call is metered. The price table records the provider's list price, or 0 with a declared "free tier" note, so spend stays measurable. The rate limit becomes a consumer setting (the queue already runs with `max_concurrency = 1`).
+
+*Part B — benchmarks paid only on open models.* What we pay for runs on the open model(s) only, for every skill and every suite. Scores on commercial models (Claude, GPT, Gemini) come only from keys someone brings (BYOK, Part C). This replaces the paid three-model reference set of CR-7.
+- **Trade-off:** a gain measured on an open model does not predict the gain on Claude or GPT (OpenSkillEval, SkillsBench, cited in CR-7). Agents run mostly on commercial models, so most catalog skills would have no score for the caller's model, and M18's "search by model" would have little to rank. Options for the owner:
+  - B1: open models only, commercial scores only from BYOK (lowest cost, weakest for M18);
+  - B2: open models for every skill, plus Haiku 5.5 paid for verified or most-searched skills only (middle);
+  - B3: keep CR-7's three models and use NVIDIA only for the open one (Part A alone; no change to §3).
+
+*Part C — BYOK adds Google (Gemini).* Contributors can save a Google AI key next to Anthropic, OpenAI and OpenRouter, checked on save like the others, priced in `lib/llm.ts`, stored AES-GCM encrypted as today (keys belong to the GitHub numeric id, CR-3). Optionally also `nvidia`, so a contributor can use their own NVIDIA quota.
+
+*Part D — local test app (Python, downloadable).* A small command-line Python app that a user runs on their own machine, with their own API keys, kept only locally:
+1. downloads a skill version from the hub (`fetch`, or a host-format export from M15), checking file digests against the manifest;
+2. runs the with/without test on the models the user chooses (any provider they hold a key for), with the same tasks the hub uses (suite items or the skill's `evals/evals.json`);
+3. prints the result with model, tasks, task origin, token cost and skill-use check, as the hub does.
+- Keys never leave the user's machine and are never sent to us. The app talks to existing endpoints only (MCP `fetch`, export URLs); no new protocol.
+- **Trust:** a result computed on someone else's machine is not measured by us and can be edited before it is shared. Options:
+  - D1: results stay local, nothing is sent to the hub (no spec change to scores);
+  - D2: users may submit a result, shown apart as "self-reported, not verified by Plug-Anything" and never used for ranking or "verified" (needs a change to the scores policy, §5);
+  - D3: as D1, and a self-reported result can trigger a hub run on that model via the user's BYOK key, so the shown score is still measured by us.
+- **Where it lives:** a `client/` folder in this repo or a separate repo; distribution via PyPI or a GitHub release.
+
+*Out of scope:* running models locally inside the Worker; a hosted UI for local results; paid tiers.
+
+**Decisions (owner, 2026-12-19)**
+- DECIDED (with B3): Part A — NVIDIA serves the open-weight model of the reference set. OPEN: which model? (proposal: one from the Llama or Qwen family that is also on OpenRouter, so the fallback exists). The terms are read before the first production run.
+- DECIDED (2026-12-19, replaces an earlier B3 the same day): Part B — **open models only on the public hub**. The reference set we pay for contains only open-weight models (served via NVIDIA, Part A). Anthropic, OpenAI and Google models are used only in the local app (Part D) and in a company's own instance with its own keys (CR-9). This replaces CR-7's three-model set (Haiku 5.5 and GPT-5 mini leave it).
+  - Consequences to resolve at integration: M16 (#56) ships `REFERENCE_MODELS` with Haiku + GPT-5 mini: the public value becomes the open model(s) once the `nvidia` provider exists. M18 "search by caller's model" can rank only callers on an open model; others see the open-model scores, declared as such. The stop criterion (§3) is unchanged.
+  - DECIDED (2026-12-20): **two open models from different families** (e.g. one Llama, one Qwen), both also available on OpenRouter as fallback. Exact models are chosen at implementation, after reading NVIDIA's terms.
+  - DECIDED (2026-12-20): **contributor BYOK stays** on the public hub, at the contributor's cost: a contributor's key gives a measured score on that commercial model; we never pay for commercial models.
+- DECIDED (2026-12-20): Part C — BYOK adds **Google (Gemini)** and `nvidia`.
+- DECIDED: Part D — build the app with **D1**: results stay on the user's machine, nothing is sent to the hub, no change to the scores policy. D2/D3 are not taken. DECIDED (2026-12-20): it lives in **`client/` in this repo** (shares evals and suites; CI tests it next to the Worker), distributed on PyPI.
+
+**Impact**
+- Macros affected: M16 (provider and prices; reference set is already config), M17 (which models suites run on, if B1/B2), M8 (new BYOK providers and key checks), M18 (ranking coverage if B1/B2), UI-1/UI-2 (provider/model labels, "free tier" note, docs for the app)
+- New macro if Part D is taken: local test client
+- Migration: none for A/C (providers are strings; models live in `skill_scores`); D2 needs storage for self-reported results
+- PRD sections to update: §3 reference set and test costs, §9 constraints (providers, keys, client app), §10 limitations (per-model coverage, test cost, NVIDIA terms), §5 if D2
+- Risks: NVIDIA trial terms or rate limits change or forbid our use (mitigated by the OpenRouter fallback); open-only scores read as valid for commercial models (mitigated by B3, or by the per-model table that never averages); self-reported results gamed (mitigated by D1/D3); a second codebase (Python) to keep in step with the Worker's test method
+
+**Action taken**
+- [x] Owner decisions above (2026-12-19/20)
+- [x] PRD sections updated (via /cdp:integrate; spec v3.2, 2026-12-21, not re-frozen)
+- [ ] Macro prompt(s) generated
+- [ ] Implement in dedicated PRs
+
+**Jira:** not connected — this entry is authoritative
+
+---
+
+## CR-9 — new — Company instance: one Plug-Anything inside a company for its own MCP servers and skills
+
+**Date:** 2026-12-19
+**Status:** APPLIED (spec v4.0, 2026-12-21) — implementation pending
+**Related:** CR-8 (public hub measures on open models only; commercial models only locally or in a company instance). §10 "Indexing third-party MCP servers in the hub: not decided".
+
+**Original requirement (from PRD)**
+- One public hub (`pluganything.com`) for agent builders and skill creators: public catalog, no auth to use it, tests paid by us within a $20 monthly cap or by contributors' keys.
+- The hub serves skills only; indexing other MCP servers is not decided (§10).
+
+**Problem / opportunity**
+- Inside a company, autonomous agents (support, sales, ops, coding) each get their own hand-wired list of MCP servers and prompts. They don't share the same tools and procedures, and nobody measures whether a procedure helps the model the company actually pays for.
+- The public hub cannot measure on commercial models at our cost (CR-8). A company can, with its own keys and its own model.
+
+**Changed requirement (proposal)**
+A company runs its own Plug-Anything instance: the same code, deployed in the company's own Cloudflare account (still one Worker, routed by path). Every agent in the company connects to that one hub and sees the same resources:
+1. **Company skills.** A private catalog (`skills/` in the company's own repo), with the same pipeline (format, licenses, scans) and the same SEP-2640 per-skill servers. Optional: import selected skills from the public hub, with their digests and attribution.
+2. **Company MCP servers.** The instance lists the company's MCP servers in its registry (M9 already serves the MCP Registry OpenAPI `/v0.1/servers` and `server.json`), so an agent discovers them through the hub and then connects to each server directly with its own credentials. The hub only lists servers. It does not proxy their tool calls and holds none of their credentials (no new protocol, no secrets in the hub). Proxying is a possible later CR.
+3. **The company's benchmark model.** `REFERENCE_MODELS` is set by the company (e.g. the Claude, GPT or Gemini model its agents run, or an open model), with the company's own API keys stored as Worker secrets. Scores on that instance are measured on that model, declared as everywhere else. The company's cap replaces ours.
+4. **Access control.** Unlike the public hub, an instance must not be open: every route requires the company's identity (proposal: Cloudflare Access / the company's SSO in front of the Worker, plus a per-agent token for `/mcp`). Admin and ingest routes stay token-protected.
+5. **Deployment.** A documented setup (wrangler config, required secrets, migrations, GitHub Actions) that a company runs once; no multi-tenant SaaS in this CR.
+
+*Out of scope:* multi-tenant hosting by us, paid tiers, proxying third-party tool calls, syncing a company's private skills to the public hub.
+
+**Decisions (owner, 2026-12-20)**
+- DECIDED: the company instance is a **v1 goal**. Companies join agent builders as a primary audience (§1/§4); the stop criterion (§3) must be restated at integration to count company use too.
+- DECIDED: **self-hosted only**: the company deploys the code on its own Cloudflare account with a documented guide. We hold none of its data or keys; no multi-tenant hosting.
+- DECIDED: company MCP servers are **listed only** (registry), never proxied; agents connect to them directly with their own credentials.
+- DECIDED: auth = **company SSO (Cloudflare Access) for people + a revocable per-agent token on `/mcp`**, with usage logged per token.
+- DECIDED: keep the repo's current license. **Finding (2026-12-20): the repository has no license file** (GitHub reports none). Without one the code is all rights reserved, so no company may legally deploy it. DECIDED (2026-12-20): **MIT** for the code; `LICENSE` added at the repo root. It covers the code only: each skill in `skills/` keeps the license declared in its own `SKILL.md` and attribution (unchanged).
+
+**Impact**
+- Macros affected: M9 (registry lists non-skill servers from a config file), M0/router (auth middleware for instance mode), M12 (deploy docs for a company), M16/M17 (reference set from config: already done in M16), M3 (search over company skills; optionally over listed servers), UI-1/UI-2 (instance branding, private pages, noindex)
+- New macros expected: instance mode (auth + config); company MCP server listing; company deploy guide
+- Migration: a table for listed MCP servers (if not a repo file)
+- PRD sections to update: §1/§4 audience and positioning, §3 (instance mode), §9 constraints (auth for instances, no proxied credentials), §10 (third-party MCP indexing decided), §11
+- Risks: two modes (public, private) of one codebase drift apart; an instance exposed without auth; a company's internal tool descriptions treated as trusted (they stay data, never instructions); support cost for self-hosted deployments
+
+**Action taken**
+- [x] Owner decisions above (2026-12-20)
+- [x] PRD sections updated (via /cdp:integrate; spec v4.0, 2026-12-21). Stop criterion extended (owner, 2026-12-21): 5 outside agents on the public hub OR 1 company instance in production with 3+ agents, self-reported
+- [ ] Macro prompt(s) generated
+- [ ] Implement in dedicated PRs
+
+**Jira:** not connected — this entry is authoritative
