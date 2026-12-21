@@ -2,6 +2,8 @@
 // skill page, its Markdown twin, `search` and `fetch` (lesson M14), so no surface can show a number without its
 // model, tasks and their origin, or a behaviour score without its declaration. No average across models, anywhere.
 
+import { isFreeTier } from "../lib/llm";
+
 // CR-5: the behaviour score is never shown without its declaration, so it cannot read as a robot test.
 export const BEHAVIOUR_NOTE = "simulated tools — no physics, no robot";
 
@@ -69,6 +71,7 @@ export function originLabel(origin: string): string {
 // The cells of one row, in display order: every surface renders these strings and only these.
 export function scoreCells(s: Score) {
   const unit = s.kind === "behaviour" ? "scenario" : "task";
+  const tokens = s.tokensWith === null || s.tokensWithout === null ? "not measured" : `${s.tokensWith} with / ${s.tokensWithout} without`;
   return {
     model: s.model,
     kind: s.kind === "behaviour" ? `behaviour (${BEHAVIOUR_NOTE})` : "text",
@@ -76,7 +79,8 @@ export function scoreCells(s: Score) {
     without: String(s.without),
     tasks: `${s.tasks} ${unit}${s.tasks === 1 ? "" : "s"}, ${originLabel(s.taskOrigin)}`,
     skillUse: s.skillUse === null ? "not measured" : `${Math.round(s.skillUse * 100)}%`,
-    tokens: s.tokensWith === null || s.tokensWithout === null ? "not measured" : `${s.tokensWith} with / ${s.tokensWithout} without`,
+    // CR-8: a model priced 0 on a free tier says so next to its token cost.
+    tokens: tokens + (isFreeTier(s.model) ? " (free tier)" : ""),
   };
 }
 

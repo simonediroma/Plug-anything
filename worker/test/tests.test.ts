@@ -1,5 +1,6 @@
 import { env, exports } from "cloudflare:workers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { scoreCells, scoreLine, type Score } from "../src/catalog/scores";
 import { handleTestJob, type TestJob } from "../src/tests/consumer";
 import { fakeAiAndVectorize } from "./fakes";
 
@@ -591,6 +592,21 @@ describe("open-weight reference set on NVIDIA, OpenRouter fallback (CR-8)", () =
     const row = (await run(job.runId))!;
     expect(row).toMatchObject({ status: "failed" });
     expect(JSON.stringify([row, log.mock.calls])).not.toMatch(/nvapi|sk-or|secret/);
+  });
+});
+
+describe("free-tier label (CR-8)", () => {
+  const base: Score = { model: "", kind: "text", with: 90, without: 40, tasks: 3, taskOrigin: "author", skillUse: null, tokensWith: 1200, tokensWithout: 800 };
+
+  it("a free-tier model shows 'free tier' next to its token cost, on every surface", () => {
+    const s = { ...base, model: "nvidia:qwen/qwen4-35b-a3b" };
+    expect(scoreCells(s).tokens).toBe("1200 with / 800 without (free tier)");
+    expect(scoreLine(s)).toContain("tokens 1200 with / 800 without (free tier))");
+    expect(scoreCells({ ...s, tokensWith: null }).tokens).toBe("not measured (free tier)");
+  });
+
+  it("a paid model shows no label", () => {
+    expect(scoreCells({ ...base, model: "openrouter:qwen/qwen4-35b-a3b" }).tokens).toBe("1200 with / 800 without");
   });
 });
 
