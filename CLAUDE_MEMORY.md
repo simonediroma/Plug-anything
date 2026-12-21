@@ -42,7 +42,7 @@
 
 **Last session:** 2026-12-21
 **Branch:** `claude/plug-m22-instance-mode`
-**Current PR:** M22 company instance mode (PR on `claude/plug-m22-instance-mode`, not merged)
+**Current PR:** #59 (M22 company instance mode, not merged)
 
 **Next session — start here:**
 M22 implemented 2026-12-21 (PR open, do not merge without review). Next after merge: M23 (per-agent tokens, needs M22) → M24 → M25. M22 decisions: `INSTANCE_MODE=company` gate in `index.ts` before `handle()` (`lib/access.ts`: RS256 Access JWT, certs in KV `access:certs:<host>` TTL 1 h, refetch on unknown `kid` at most once a minute; `aud`/`exp`/`nbf`/`iss` required; missing/invalid `ACCESS_TEAM_DOMAIN`/`ACCESS_AUD` → 500 `instance_misconfigured`); every company response gets `x-robots-tag: noindex` + `cache-control: private, no-store` in `index.ts`; `cachedPage` and the export route skip `caches.default`; `robots.txt` `Disallow: /`, `sitemap.xml`/`llms.txt` 404. Route table moved to `worker/src/routes.ts` (test walks every route). Handlers get `AccessIdentity | null` as 4th arg (for M23). Static assets are served before the Worker, so only Access protects them: the Access app must cover the whole hostname (documented). `/admin/stats` Basic auth stays on top of Access.
