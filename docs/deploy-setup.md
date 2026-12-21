@@ -103,6 +103,22 @@ Adding the open-weight model: add its price to `PRICES` in `worker/src/lib/llm.t
 
 After the M16 deploy (migration 0007 moves existing scores to `skill_scores` under `anthropic:claude-haiku-5-5`): set `OPENAI_API_KEY`, run Re-test on the 3 embodied skills, check the spend per model (`SELECT model, SUM(cost_usd) FROM test_runs WHERE finished_at >= date('now','start of month') GROUP BY model`), then the rest of the catalog. Re-ingesting an already-tested version does not start runs on new models; only Re-test does.
 
+## Company instance (M22, CR-9)
+
+The same Worker runs as a self-hosted company instance. Three Worker variables turn it on; the public hub leaves them unset:
+
+| Variable | Value |
+|----------|-------|
+| `INSTANCE_MODE` | `company`. Unset, `public` or any other value = the open public hub (an unknown value logs one line) |
+| `ACCESS_TEAM_DOMAIN` | The Zero Trust team domain, e.g. `acme.cloudflareaccess.com` (or `https://acme.cloudflareaccess.com`; `http` or a path is refused) |
+| `ACCESS_AUD` | The Access application's Audience (AUD) tag |
+
+- **The Access application must cover the whole hostname** (path empty, every subdomain the Worker serves). Static assets (`site/assets`) are served before the Worker runs, so only Access protects them, and a path-limited application would leave routes reachable from outside Access.
+- Every request, `/health` included, must carry a valid `Cf-Access-Jwt-Assertion`: RS256 against `https://<ACCESS_TEAM_DOMAIN>/cdn-cgi/access/certs` (cached in KV ≤ 1 h, refetched at most once a minute on an unknown `kid`), `aud` contains `ACCESS_AUD`, `exp`/`nbf` hold, `iss` is the team domain. Otherwise `401 unauthorized`. A missing or invalid `ACCESS_TEAM_DOMAIN`/`ACCESS_AUD` fails closed: every request answers `500 instance_misconfigured`.
+- Agents, CI (`/admin/ingest`, Re-test) and health checks reach the instance with an Access **service token** (`CF-Access-Client-Id` + `CF-Access-Client-Secret` headers; add a Service Auth policy to the application). Per-agent tokens on `/mcp` come with M23.
+- The site is private: every response is `X-Robots-Tag: noindex` and `Cache-Control: private, no-store`, `robots.txt` is `Disallow: /`, `sitemap.xml` and `llms.txt` answer 404, and the edge cache (`caches.default`) is never used.
+- `/admin/stats` keeps its Basic auth on top of Access.
+
 ## Cost check
 
 - Estimated cost at current scale: Workers Paid base ($5/mo) + LLM test spend up to `TEST_MONTHLY_CAP_USD`.
