@@ -77,7 +77,7 @@ async function search(query: string): Promise<string[]> {
 let fakes: ReturnType<typeof fakeAiAndVectorize>;
 
 beforeEach(async () => {
-  await env.DB.batch([env.DB.prepare("DELETE FROM test_runs"), env.DB.prepare("DELETE FROM skill_files"), env.DB.prepare("DELETE FROM skill_versions"), env.DB.prepare("DELETE FROM skills")]);
+  await env.DB.batch([env.DB.prepare("DELETE FROM skill_scores"), env.DB.prepare("DELETE FROM test_runs"), env.DB.prepare("DELETE FROM skill_files"), env.DB.prepare("DELETE FROM skill_versions"), env.DB.prepare("DELETE FROM skills")]);
   fakes = fakeAiAndVectorize();
 });
 

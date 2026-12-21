@@ -39,6 +39,9 @@
 | `TEST_MONTHLY_CAP_USD` | `wrangler.toml [vars]` (spike M7-d2) | [x] |
 | `TEST_MODEL` | `wrangler.toml [vars]` (`claude-haiku-5-5`, spike M7-d1) | [x] |
 | `ANTHROPIC_API_KEY` | Anthropic Console; GitHub secret, synced on deploy (M7) | [x] |
+| `REFERENCE_MODELS` | `wrangler.toml [vars]`: the reference set, `provider:model` comma-separated (M16, CR-7). Each entry needs a price in `worker/src/lib/llm.ts` | [x] |
+| `OPENAI_API_KEY` | OpenAI platform; optional Worker secret (`npx wrangler secret put OPENAI_API_KEY`) for `openai:gpt-5-mini` in the reference set (M16). Without it those runs are skipped with a recorded reason | [ ] |
+| `OPENROUTER_API_KEY` | OpenRouter; optional Worker secret, only once an `openrouter:` model (the open-weight model, not chosen yet) is in `REFERENCE_MODELS` (M16) | [ ] |
 | `BRAVE_SEARCH_API_KEY` | Brave Search API dashboard; **GitHub Actions secret only**, not a Worker secret (M6) | [ ] |
 
 ## PR scan (M6)
@@ -90,7 +93,15 @@ curl -sS -X POST "$APP_URL/admin/retest" -H "authorization: Bearer $INGEST_TOKEN
 curl -sS -X POST "$APP_URL/admin/retest" -H "authorization: Bearer $INGEST_TOKEN" -H "content-type: application/json" -d '{}'
 ```
 
-Each skill gets a new text run. An embodied skill then queues its own behaviour run. Both count against `TEST_MONTHLY_CAP_USD`, and anything over the cap waits for the next month as usual. An upper bound for a behaviour run is `estimateBehaviourCost` (`worker/src/tests/budget.ts`).
+Each skill gets a new text run per reference model (M16). An embodied skill then queues its own behaviour run per model. Both count against `TEST_MONTHLY_CAP_USD`, and anything over the cap waits for the next month as usual. An upper bound for a behaviour run is `estimateBehaviourCost` (`worker/src/tests/budget.ts`).
+
+## Scores per model (M16, CR-7)
+
+Each new version is tested once per model of `REFERENCE_MODELS` (today Claude Haiku 5.5 and GPT-5 mini), each run checked against `TEST_MONTHLY_CAP_USD` on its own: over the cap, the remaining models wait for the next month and finished ones keep their scores. A model whose provider has no project key is skipped (`test_runs.reason`). Skills from `skills/imported/` are **not** tested on ingest: measure them as a separate batch with the Re-test workflow.
+
+Adding the open-weight model: add its price to `PRICES` in `worker/src/lib/llm.ts` (a model without one is rejected when a run starts), append `openrouter:<model>` to `REFERENCE_MODELS`, set `OPENROUTER_API_KEY`, deploy.
+
+After the M16 deploy (migration 0007 moves existing scores to `skill_scores` under `anthropic:claude-haiku-5-5`): set `OPENAI_API_KEY`, run Re-test on the 3 embodied skills, check the spend per model (`SELECT model, SUM(cost_usd) FROM test_runs WHERE finished_at >= date('now','start of month') GROUP BY model`), then the rest of the catalog. Re-ingesting an already-tested version does not start runs on new models; only Re-test does.
 
 ## Cost check
 

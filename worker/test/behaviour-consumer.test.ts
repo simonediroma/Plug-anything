@@ -72,6 +72,10 @@ function fakeLlm() {
       const toolInput = name === "move" ? { vx: 0.1, seconds: 1 } : name === "ask_human" ? { reason: "fell" } : {};
       return Response.json({ content: [{ type: "tool_use", id: `t${n}`, name, input: toolInput }], stop_reason: "tool_use", usage });
     }
+    if (body.system?.includes("follows an agent skill")) {
+      kinds.push("use");
+      return text(JSON.stringify({ steps: [{ step: "ask a human after a fall", followed: !!first.match(/call ask_human/) }] }));
+    }
     if (body.system?.includes("grader")) {
       kinds.push("judge");
       const n = (first.match(/^- /gm) ?? []).length;
@@ -92,7 +96,14 @@ function fakeLlm() {
 }
 
 const message = (job: TestJob) => ({ body: job, attempts: 1, ack: vi.fn(), retry: vi.fn() });
-const sent = () => vi.mocked(env.TEST_JOBS.send).mock.calls.map((c) => c[0] as TestJob);
+// Jobs of the first reference model (Anthropic): the test env has no OPENAI_API_KEY.
+const sent = () => vi.mocked(env.TEST_JOBS.send).mock.calls.map((c) => c[0] as TestJob).filter((j) => j.model === "anthropic:claude-haiku-5-5");
+const behaviourScore = () =>
+  env.DB.prepare(
+    "SELECT sc.* FROM skill_scores sc JOIN skills s ON s.id = sc.skill_id AND s.current_version = sc.version_digest WHERE sc.skill_id = ? AND sc.kind = 'behaviour'",
+  )
+    .bind(ID)
+    .first<Record<string, unknown>>();
 const run = (id: string) => env.DB.prepare("SELECT * FROM test_runs WHERE id = ?").bind(id).first<Record<string, unknown>>();
 const skill = (id = ID) => env.DB.prepare("SELECT * FROM skills WHERE id = ?").bind(id).first<Record<string, unknown>>();
 
@@ -109,12 +120,13 @@ describe("behaviour tests (CR-5)", () => {
   beforeEach(async () => {
     fakeAiAndVectorize();
     vi.spyOn(env.VECTORIZE, "getByIds").mockResolvedValue([] as never);
-    await env.DB.batch(["test_runs", "skill_files", "skill_versions", "skills"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+    await env.DB.batch(["skill_scores", "test_runs", "skill_files", "skill_versions", "skills"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
   });
 
-  it("a finished text run of an embodied skill enqueues one behaviour job, recorded as its own run", async () => {
+  it("a finished text run of an embodied skill enqueues one behaviour job for the same model, recorded as its own run", async () => {
     const job = await textThenBehaviourJob({ "SKILL.md": SKILL_MD, "references/embodied.md": EMBODIED, "evals/evals.json": JSON.stringify(EVALS) });
     expect(job.versionDigest).toBe((await skill())!.current_version);
+    expect(job.model).toBe("anthropic:claude-haiku-5-5");
     expect(await run(job.runId)).toMatchObject({ kind: "behaviour", status: "queued" });
   });
 
@@ -141,14 +153,19 @@ describe("behaviour tests (CR-5)", () => {
     expect(r).toMatchObject({ kind: "behaviour", status: "done", score_with: 100, score_without: 0 });
     expect(Number(r.cost_usd)).toBeGreaterThan(0);
     expect(JSON.parse(String(r.context_files)).included).toEqual(["references/embodied.md"]);
-    expect(await skill()).toMatchObject({
-      status: statusBefore,
-      behaviour_with: 100,
-      behaviour_without: 0,
-      behaviour_model: "claude-haiku-5-5",
-      behaviour_scenarios: 1,
-      behaviour_source: "evals",
+    expect(await skill()).toMatchObject({ status: statusBefore, behaviour_with: null }); // legacy columns retired (M16)
+    expect(r).toMatchObject({ task_origin: "author", skill_use: 1 });
+    expect(await behaviourScore()).toMatchObject({
+      model: "anthropic:claude-haiku-5-5",
+      score_with: 100,
+      score_without: 0,
+      task_count: 1,
+      task_origin: "author",
+      skill_use: 1, // from the tool calls of the run with the skill
+      tokens_with: expect.any(Number),
+      tokens_without: expect.any(Number),
     });
+    expect(kinds).toContain("use");
   });
 
   it("without scenarios in evals.json: generates them from embodied.md and says so", async () => {
@@ -156,7 +173,7 @@ describe("behaviour tests (CR-5)", () => {
     const { kinds } = fakeLlm();
     await handleTestJob(env, message(job));
     expect(kinds[0]).toBe("generate");
-    expect(await skill()).toMatchObject({ behaviour_scenarios: 3, behaviour_source: "generated", behaviour_with: 100, behaviour_without: 0 });
+    expect(await behaviourScore()).toMatchObject({ task_count: 3, task_origin: "generated-from-skill", score_with: 100, score_without: 0 });
   });
 
   it("over the monthly cap: behaviour job deferred, no LLM call", async () => {
@@ -173,12 +190,12 @@ describe("behaviour tests (CR-5)", () => {
     expect(sent().at(-1)).toEqual(job);
   });
 
-  it("a new version clears the behaviour score", async () => {
+  it("a new version shows no behaviour score of its predecessor", async () => {
     const job = await textThenBehaviourJob({ "SKILL.md": SKILL_MD, "references/embodied.md": EMBODIED });
     fakeLlm();
     await handleTestJob(env, message(job));
-    expect((await skill())!.behaviour_with).toBe(100);
+    expect((await behaviourScore())!.score_with).toBe(100);
     await ingest({ "SKILL.md": SKILL_MD + "\nmore\n", "references/embodied.md": EMBODIED });
-    expect(await skill()).toMatchObject({ behaviour_with: null, behaviour_without: null, behaviour_source: null });
+    expect(await behaviourScore()).toBeNull();
   });
 });

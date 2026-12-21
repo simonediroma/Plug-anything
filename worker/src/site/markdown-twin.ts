@@ -1,4 +1,4 @@
-import { behaviourScore } from "../catalog/scores";
+import { getScores, scoreCells, type Score } from "../catalog/scores";
 import { getSkill, type SkillRow } from "../catalog/store";
 import { FORMATS } from "../exports/index";
 import { EXPORTS_DOCS, exportPath, FORMAT_LABELS } from "../exports/routes";
@@ -23,14 +23,22 @@ function mdUrl(url: string): string {
   return url.replace(/[\s()<>[\]]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`);
 }
 
-function score(row: SkillRow): string | null {
-  if (row.score_with === null || row.score_without === null || !row.score_model || !row.score_tasks) return null;
-  return `Measured score: **${row.score_with}** with the skill / **${row.score_without}** without (model \`${row.score_model}\`, ${row.score_tasks} tasks)`;
-}
-
-function behaviour(row: SkillRow): string | null {
-  const b = behaviourScore(row);
-  return b && `Behaviour score: **${b.with}** with the skill / **${b.without}** without (model \`${b.model}\`, ${b.detail})`;
+// Same table as the skill page (CR-7): one row per model and kind, no average. Model refs come from our config or a
+// contributor's validated choice; they are still kept inside a code span with backticks and pipes removed.
+function scores(list: Score[]): string[] {
+  if (list.length === 0) return [];
+  const rows = list.map((s) => {
+    const c = scoreCells(s);
+    return `| \`${c.model.replace(/[`|]/g, "")}\` | ${c.kind} | ${c.with} | ${c.without} | ${c.tasks} | ${c.skillUse} | ${c.tokens} |`;
+  });
+  return [
+    "Measured scores per model, with and without the skill (0–100) — no average across models:",
+    "",
+    "| Model | Kind | With the skill | Without | Tasks | Skill use | Tokens |",
+    "| --- | --- | --- | --- | --- | --- | --- |",
+    ...rows,
+    "",
+  ];
 }
 
 function provenance(row: SkillRow): string[] {
@@ -52,6 +60,7 @@ export function skillTwinHandler(_request: Request, env: Env, params: Params): P
   return cachedPage(env, `/skills/${encodeURIComponent(id)}.md`, async () => {
     const row = await getSkill(env, id);
     if (!row) throw new AppError("not_found", `No skill with id ${JSON.stringify(id)}`, 404);
+    const measured = (await getScores(env, [row.id])).get(row.id) ?? [];
     const serverUrl = `${env.APP_URL}/s/${row.id}/mcp`;
     const lines = [
       `# ${mdText(row.name)}`,
@@ -60,8 +69,7 @@ export function skillTwinHandler(_request: Request, env: Env, params: Params): P
       "",
       `${statusLabel(row)} · \`${row.id}\``,
       "",
-      ...(score(row) ? [score(row)!, ""] : []),
-      ...(behaviour(row) ? [behaviour(row)!, ""] : []),
+      ...scores(measured),
       "## Load it over MCP",
       "",
       `MCP server (Streamable HTTP, SEP-2640): \`${serverUrl}\``,

@@ -47,7 +47,7 @@ function withoutMeta(e: Entry): Entry {
 }
 
 beforeEach(async () => {
-  await env.DB.batch([env.DB.prepare("DELETE FROM test_runs"), env.DB.prepare("DELETE FROM skill_files"), env.DB.prepare("DELETE FROM skill_versions"), env.DB.prepare("DELETE FROM skills")]);
+  await env.DB.batch([env.DB.prepare("DELETE FROM skill_scores"), env.DB.prepare("DELETE FROM test_runs"), env.DB.prepare("DELETE FROM skill_files"), env.DB.prepare("DELETE FROM skill_versions"), env.DB.prepare("DELETE FROM skills")]);
   const listed = await env.SKILL_FILES.list();
   await Promise.all(listed.objects.map((o) => env.SKILL_FILES.delete(o.key)));
   fakes = fakeAiAndVectorize();

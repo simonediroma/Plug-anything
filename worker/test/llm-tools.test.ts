@@ -33,7 +33,7 @@ describe("callLlmTools — Anthropic", () => {
       { provider: "anthropic", apiKey: "k" },
       { model: "claude-haiku-5-5", system: "S", turns, tools, maxTokens: 500 },
     );
-    expect(res).toEqual({ text: "ok", calls: [{ id: "c2", name: "stop", input: {} }], costUsd: (1000 * 0.1 + 200 * 0.5) / 1e6 });
+    expect(res).toEqual({ text: "ok", calls: [{ id: "c2", name: "stop", input: {} }], costUsd: (1000 * 0.1 + 200 * 0.5) / 1e6, inputTokens: 1000, outputTokens: 200 });
     const b = bodies[0]!;
     expect(b.system).toBe("S");
     expect(b.tools).toEqual([{ name: "stop", description: "Stop.", input_schema: { type: "object", properties: {} } }]);

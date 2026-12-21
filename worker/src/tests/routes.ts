@@ -7,7 +7,8 @@ const MAX_IDS = 500;
 const MAX_BODY_BYTES = 64 * 1024;
 
 // CR-5: one-off re-test of current versions (e.g. after the test method changes). Admin only, never automatic.
-// Each job is a normal text run: cap, deferral and BYOK rules apply, and embodied skills then get their behaviour job.
+// Each job is a normal text run, one per model of the reference set (CR-7): cap, deferral and BYOK rules apply, and
+// embodied skills then get their behaviour job per model. The way to measure the imported batch (not tested on ingest).
 async function retestHandler(request: Request, env: Env): Promise<Response> {
   await requireIngestToken(request, env);
   const raw = await request.arrayBuffer();
@@ -25,8 +26,8 @@ async function retestHandler(request: Request, env: Env): Promise<Response> {
   const { results } = await env.DB.prepare("SELECT id, current_version FROM skills ORDER BY id").all<{ id: string; current_version: string }>();
   const wanted = ids.ids as string[] | undefined;
   const rows = wanted ? results.filter((r) => wanted.includes(r.id)) : results;
-  const enqueued: { id: string; runId: string }[] = [];
-  for (const r of rows) enqueued.push({ id: r.id, runId: await enqueueTest(env, r.id, r.current_version) });
+  const enqueued: { id: string; runIds: string[] }[] = [];
+  for (const r of rows) enqueued.push({ id: r.id, runIds: await enqueueTest(env, r.id, r.current_version) });
   const skipped = wanted ? wanted.filter((id) => !rows.some((r) => r.id === id)) : [];
   return Response.json({ enqueued, skipped });
 }
