@@ -1,5 +1,5 @@
 import { logRequest, mcpCalls } from "./admin/log";
-import { accessGate, isCompany } from "./lib/access";
+import { accessGate, instanceMode } from "./lib/access";
 import { AppError, errorResponse } from "./lib/errors";
 import { handle } from "./lib/router";
 import { routes } from "./routes";
@@ -16,10 +16,14 @@ export default {
       mcp = request.method === "POST" && /^\/(mcp|s\/.+\/mcp)$/.test(new URL(request.url).pathname) ? await mcpCalls(request) : null;
       res = await handle(request, env, routes, identity);
     } catch (err) {
-      if (!(err instanceof AppError)) throw err;
-      res = errorResponse(err.code, err.message, err.status);
+      // Gate failures (network, KV, malformed keys) still answer in the central format, never the runtime's raw 500.
+      if (err instanceof AppError) res = errorResponse(err.code, err.message, err.status);
+      else {
+        console.error("unhandled error", err instanceof Error ? err.name : typeof err);
+        res = errorResponse("internal", "Internal error", 500);
+      }
     }
-    if (isCompany(env)) {
+    if (instanceMode(env) !== "public") {
       // Private instance: nothing indexed, nothing stored by a shared cache.
       res = new Response(res.body, res);
       res.headers.set("x-robots-tag", "noindex");

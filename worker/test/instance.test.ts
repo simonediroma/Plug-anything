@@ -54,6 +54,7 @@ beforeEach(async () => {
   published = [main];
   certFetches = 0;
   await env.CACHE.delete(`access:certs:${TEAM}`);
+  await env.CACHE.delete(`access:certs-attempt:${TEAM}`);
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
     const url = input instanceof Request ? input.url : String(input);
     if (url !== CERTS) throw new Error(`unexpected fetch ${url}`);
@@ -82,13 +83,18 @@ describe("verifyAccessJwt", () => {
   });
 
   it.each([
-    ["expired", { exp: Math.floor(Date.now() / 1000) - 1 }],
-    ["not yet valid", { nbf: Math.floor(Date.now() / 1000) + 60 }],
+    ["expired beyond the 60 s leeway", { exp: Math.floor(Date.now() / 1000) - 61 }],
+    ["not yet valid beyond the 60 s leeway", { nbf: Math.floor(Date.now() / 1000) + 61 }],
     ["wrong aud", { aud: ["someone-else"] }],
     ["wrong iss", { iss: "https://evil.cloudflareaccess.com" }],
     ["no exp", { exp: undefined }],
   ])("rejects a token that is %s", async (_name, claims) => {
     await expect(verifyAccessJwt(company, await sign(main, claims))).rejects.toMatchObject({ code: "unauthorized", status: 401 });
+  });
+
+  it("accepts exp and nbf within a 60 s clock-skew leeway", async () => {
+    const now = Math.floor(Date.now() / 1000);
+    await expect(verifyAccessJwt(company, await sign(main, { exp: now - 30, nbf: now + 30 }))).resolves.toMatchObject({ sub: "user-1" });
   });
 
   it("accepts aud as a string", async () => {
@@ -111,10 +117,23 @@ describe("verifyAccessJwt", () => {
     published = [main, other];
     await expect(verifyAccessJwt(company, await sign(other, {}))).rejects.toMatchObject({ code: "unauthorized" });
     expect(certFetches).toBe(1);
-    // A minute later the unknown kid triggers one refetch.
-    const cached = JSON.parse((await env.CACHE.get(`access:certs:${TEAM}`))!) as { fetchedAt: number };
-    await env.CACHE.put(`access:certs:${TEAM}`, JSON.stringify({ ...cached, fetchedAt: cached.fetchedAt - 61_000 }));
+    // A minute later (the attempt marker has expired) the unknown kid triggers one refetch.
+    await env.CACHE.delete(`access:certs-attempt:${TEAM}`);
     await expect(verifyAccessJwt(company, await sign(other, {}))).resolves.toMatchObject({ sub: "user-1" });
+    expect(certFetches).toBe(2);
+  });
+
+  it("keeps the once-a-minute refetch limit when the fetch fails or the KV entry is missing (fails closed meanwhile)", async () => {
+    await verifyAccessJwt(company, await sign(main, {}));
+    await env.CACHE.delete(`access:certs-attempt:${TEAM}`);
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => (certFetches++, new Response("down", { status: 503 })));
+    for (let i = 0; i < 5; i++) {
+      const k = await keyPair(`rand${i}`);
+      await expect(verifyAccessJwt(company, await sign(k, {}))).rejects.toMatchObject({ code: "unauthorized" });
+    }
+    expect(certFetches).toBe(2); // the first fetch, then one failed refetch
+    await env.CACHE.delete(`access:certs:${TEAM}`);
+    for (let i = 0; i < 5; i++) await expect(verifyAccessJwt(company, await sign(main, {}))).rejects.toMatchObject({ code: "unauthorized" });
     expect(certFetches).toBe(2);
   });
 
@@ -164,6 +183,27 @@ describe("company mode gate", () => {
     expect(res.status).toBe(200);
   });
 
+  it.each([
+    ["a network error", () => Promise.reject(new TypeError("network"))],
+    ["malformed keys", async () => Response.json({ keys: [null, 7, "x"] })],
+  ])("answers in the central error format, with private headers, when the gate meets %s", async (_name, impl) => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(impl as never);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await call(company, "/health", { headers: { "cf-access-jwt-assertion": await sign(main, {}) } });
+    expect([401, 500]).toContain(res.status);
+    expect(await res.json()).toEqual({ error: { code: expect.any(String), message: expect.any(String) } });
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
+  });
+
+  it("maps any unexpected gate error to 500 internal in the central format", async () => {
+    vi.spyOn(env.CACHE, "get").mockRejectedValue(new Error("KV 429"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await call(company, "/health", { headers: { "cf-access-jwt-assertion": await sign(main, {}) } });
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: { code: "internal", message: "Internal error" } });
+    expect(res.headers.get("x-robots-tag")).toBe("noindex");
+  });
+
   it("no route in the route table answers 2xx without a verified JWT", async () => {
     for (const r of routes) {
       const path = r.path.replace(/:(\w+)\+?/g, "a");
@@ -171,6 +211,17 @@ describe("company mode gate", () => {
         const res = await call(company, path, { method: r.method, headers });
         expect(res.status, `${r.method} ${r.path}`).toBe(401);
       }
+    }
+    // Variants around the table: other methods, trailing slash, percent-encoding, twins, unknown paths.
+    const variants: [string, string][] = [
+      ["HEAD", "/health"], ["OPTIONS", "/health"], ["GET", "/health/"], ["GET", "//health"], ["GET", "/%68ealth"],
+      ["GET", "/index.md"], ["GET", "/skills/a.md"], ["GET", "/docs/connect.md"], ["GET", "/nope"], ["PUT", "/mcp"],
+      ["DELETE", "/s/a/mcp"], ["GET", "/styles.css"],
+    ];
+    for (const [method, path] of variants) {
+      const res = await call(company, path, { method });
+      expect(res.status, `${method} ${path}`).toBe(401);
+      expect(res.headers.get("cache-control"), `${method} ${path}`).toBe("private, no-store");
     }
   });
 });
@@ -209,10 +260,21 @@ describe("public mode (default)", () => {
     expect(res.status).toBe(200);
   });
 
-  it("an unknown INSTANCE_MODE behaves as public", async () => {
-    vi.spyOn(console, "log").mockImplementation(() => {});
-    const res = await call(withVars({ INSTANCE_MODE: "Company " }), "/health");
+  it("INSTANCE_MODE exactly 'public' is public", async () => {
+    const res = await call(withVars({ INSTANCE_MODE: "public" }), "/health");
     expect(res.status).toBe(200);
     expect(res.headers.get("x-robots-tag")).toBeNull();
   });
+
+  it.each(["Company ", "COMPANY", " company", "Public", "private"])(
+    "any other INSTANCE_MODE (%j) answers 500 instance_misconfigured on every request (owner decision: a typo never fails open)",
+    async (mode) => {
+      for (const vars of [{ INSTANCE_MODE: mode }, { ...COMPANY, INSTANCE_MODE: mode }]) {
+        const res = await call(withVars(vars), "/health", { headers: { "cf-access-jwt-assertion": await sign(main, {}) } });
+        expect(res.status).toBe(500);
+        expect(((await res.json()) as { error: { code: string } }).error.code).toBe("instance_misconfigured");
+        expect(res.headers.get("cache-control")).toBe("private, no-store");
+      }
+    },
+  );
 });
