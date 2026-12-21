@@ -302,7 +302,7 @@ Apply how LLM benchmarks are run (fixed versioned sets, repeated runs, reported 
 ## CR-8 — M16 / M17 / M8 — Lower test cost: open models via NVIDIA, benchmarks on open models, Gemini BYOK, local test app
 
 **Date:** 2026-12-19
-**Status:** PROPOSED — owner decisions complete (2026-12-20), ready for /cdp:integrate
+**Status:** APPLIED (spec v3.2, 2026-12-21) — implementation pending
 **Related (added):** CR-9 (company instance: commercial models with the company's own keys).
 **Related:** CR-7 (three-model reference set, BYOK unchanged), CR-6 (suites: 5 runs × 10 items per model). M16 (in progress, `claude/plug-m16-tests-v3`) makes the reference set a config value (`REFERENCE_MODELS`, every model needs a price in `lib/llm.ts`), so parts A and C fit on top of it without changing its data contract.
 
@@ -362,7 +362,7 @@ Apply how LLM benchmarks are run (fixed versioned sets, repeated runs, reported 
 
 **Action taken**
 - [x] Owner decisions above (2026-12-19/20)
-- [ ] PRD sections updated (via /cdp:integrate)
+- [x] PRD sections updated (via /cdp:integrate; spec v3.2, 2026-12-21, not re-frozen)
 - [ ] Macro prompt(s) generated
 - [ ] Implement in dedicated PRs
 
