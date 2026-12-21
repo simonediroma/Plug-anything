@@ -1,0 +1,118 @@
+"""The five providers, called over HTTPS with httpx and the user's own keys. No SDKs (as in the Worker's lib/llm.ts)."""
+
+import os
+import re
+from dataclasses import dataclass
+from typing import Mapping
+
+import httpx
+
+# Keys are read from these variables only: never from the command line, never printed or written.
+KEY_ENV = {
+    "anthropic": "ANTHROPIC_API_KEY",
+    "openai": "OPENAI_API_KEY",
+    "google": "GEMINI_API_KEY",
+    "openrouter": "OPENROUTER_API_KEY",
+    "nvidia": "NVIDIA_API_KEY",
+}
+
+CHAT_URLS = {
+    "openai": "https://api.openai.com/v1/chat/completions",
+    "openrouter": "https://openrouter.ai/api/v1/chat/completions",
+    "nvidia": "https://integrate.api.nvidia.com/v1/chat/completions",
+}
+ANTHROPIC_URL = "https://api.anthropic.com/v1/messages"
+GOOGLE_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+
+# Model names as each provider writes them. Google's goes into the URL path, so it has no "/".
+MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$")
+GOOGLE_MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.-]{0,127}$")
+
+
+@dataclass
+class Reply:
+    text: str
+    input_tokens: int
+    output_tokens: int
+
+
+class ProviderError(Exception):
+    """A failed call: provider, code and HTTP status only, never the provider's body or the key."""
+
+    def __init__(self, provider: str, code: str, status: int):
+        super().__init__(f"{provider} call failed: {code} ({status})")
+        self.status = status
+
+
+def parse_ref(ref: str) -> tuple[str, str]:
+    provider, sep, model = ref.partition(":")
+    if not sep or provider not in KEY_ENV:
+        raise ValueError(f"model must be provider:model with provider in {', '.join(KEY_ENV)}: {ref!r}")
+    pattern = GOOGLE_MODEL_RE if provider == "google" else MODEL_RE
+    if not pattern.match(model) or ".." in model:
+        raise ValueError(f"invalid model name: {ref!r}")
+    return provider, model
+
+
+def key_for(provider: str, environ: Mapping[str, str] = os.environ) -> str | None:
+    return environ.get(KEY_ENV[provider]) or None
+
+
+def post(client: httpx.Client, provider: str, url: str, headers: dict, body: dict) -> dict:
+    try:
+        res = client.post(url, headers=headers, json=body)
+    except httpx.HTTPError:
+        raise ProviderError(provider, "provider_error", 503) from None
+    if res.status_code != 200:
+        raise ProviderError(provider, "rate_limited" if res.status_code == 429 else "provider_error", res.status_code)
+    try:
+        return res.json()
+    except ValueError:
+        raise ProviderError(provider, "bad_response", 502) from None
+
+
+def call(client: httpx.Client, provider: str, model: str, key: str, *, system: str | None, prompt: str, max_tokens: int) -> Reply:
+    try:
+        if provider == "anthropic":
+            data = post(
+                client,
+                provider,
+                ANTHROPIC_URL,
+                {"x-api-key": key, "anthropic-version": "2026-10-21"},
+                {"model": model, "max_tokens": max_tokens, **({"system": system} if system else {}), "messages": [{"role": "user", "content": prompt}]},
+            )
+            if data.get("stop_reason") == "refusal":
+                raise ProviderError(provider, "refusal", 200)
+            text = "".join(b.get("text", "") for b in data["content"] if b.get("type") == "text")
+            return Reply(text, int(data["usage"]["input_tokens"]), int(data["usage"]["output_tokens"]))
+        if provider == "google":
+            data = post(
+                client,
+                provider,
+                GOOGLE_URL.format(model=model),
+                {"x-goog-api-key": key},
+                {
+                    **({"systemInstruction": {"parts": [{"text": system}]}} if system else {}),
+                    "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                    "generationConfig": {"maxOutputTokens": max_tokens},
+                },
+            )
+            usage = data["usageMetadata"]
+            parts = data["candidates"][0].get("content", {}).get("parts", [])
+            # Thinking tokens are billed as output.
+            out = int(usage.get("candidatesTokenCount", 0)) + int(usage.get("thoughtsTokenCount", 0))
+            return Reply("".join(p.get("text", "") for p in parts), int(usage["promptTokenCount"]), out)
+        limit = {"max_completion_tokens": max_tokens} if provider == "openai" else {"max_tokens": max_tokens}
+        data = post(
+            client,
+            provider,
+            CHAT_URLS[provider],
+            {"authorization": f"Bearer {key}"},
+            {"model": model, **limit, "messages": [*([{"role": "system", "content": system}] if system else []), {"role": "user", "content": prompt}]},
+        )
+        message = data["choices"][0]["message"]
+        if message.get("refusal"):
+            raise ProviderError(provider, "refusal", 200)
+        return Reply(message.get("content") or "", int(data["usage"]["prompt_tokens"]), int(data["usage"]["completion_tokens"]))
+    except (KeyError, IndexError, TypeError, ValueError, AttributeError):
+        raise ProviderError(provider, "bad_response", 502) from None
