@@ -1,11 +1,11 @@
 import { decryptSecret, encryptSecret } from "../lib/crypto";
 import { AppError } from "../lib/errors";
 import { enforceRateLimit } from "../lib/ratelimit";
-import { checkKey, defaultModel, isProvider, PROVIDERS, supportedModels, type Credential, type Provider } from "../lib/llm";
+import { BYOK_PROVIDERS, checkKey, defaultModel, isByokProvider, supportedModels, type ByokProvider, type Credential } from "../lib/llm";
 import type { SessionUser } from "./oauth";
 
-export type KeyInfo = { provider: Provider; last4: string; createdAt: string };
-type KeyRow = { github_id: number; provider: Provider; ciphertext: ArrayBuffer; iv: ArrayBuffer; model: string | null };
+export type KeyInfo = { provider: ByokProvider; last4: string; createdAt: string };
+type KeyRow = { github_id: number; provider: ByokProvider; ciphertext: ArrayBuffer; iv: ArrayBuffer; model: string | null };
 
 // Printable ASCII, no spaces: the key ends up in an HTTP header.
 const KEY_RE = /^[\x21-\x7e]{8,512}$/;
@@ -14,14 +14,14 @@ const CHECKS_PER_MINUTE = 10; // each save makes one provider call
 const PREFERENCE = "CASE provider WHEN 'anthropic' THEN 0 WHEN 'openrouter' THEN 1 ELSE 2 END";
 
 // Binds a ciphertext to its row: the account's immutable GitHub id (CR-3), never the login, which can change hands.
-const aad = (githubId: number, provider: Provider) => `${githubId}:${provider}`;
+const aad = (githubId: number, provider: ByokProvider) => `${githubId}:${provider}`;
 
-export function parseProvider(v: unknown): Provider {
-  if (!isProvider(v)) throw new AppError("unknown_provider", `provider must be one of ${PROVIDERS.join(", ")}`, 400);
+export function parseProvider(v: unknown): ByokProvider {
+  if (!isByokProvider(v)) throw new AppError("unknown_provider", `provider must be one of ${BYOK_PROVIDERS.join(", ")}`, 400);
   return v;
 }
 
-function parseModel(env: Env, provider: Provider, v: unknown): string | null {
+function parseModel(env: Env, provider: ByokProvider, v: unknown): string | null {
   const model = v === undefined || v === null || v === "" ? null : v;
   const ok = model === null ? defaultModel(provider, env.TEST_MODEL) !== null : typeof model === "string" && supportedModels(provider).includes(model);
   if (!ok) throw new AppError("unsupported_model", `model must be one of ${supportedModels(provider).join(", ")} for ${provider}`, 400);
@@ -66,7 +66,7 @@ export async function listKeys(env: Env, githubId: number): Promise<KeyInfo[]> {
   return results;
 }
 
-export async function deleteKey(env: Env, githubId: number, provider: Provider): Promise<boolean> {
+export async function deleteKey(env: Env, githubId: number, provider: ByokProvider): Promise<boolean> {
   const res = await env.DB.prepare("DELETE FROM contributor_keys WHERE github_id = ? AND provider = ?").bind(githubId, provider).run();
   return res.meta.changes > 0;
 }

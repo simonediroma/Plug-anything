@@ -265,6 +265,7 @@ describe("/api/keys", () => {
       expect(await res.json()).toMatchObject({ error: { code } });
     };
     await bad({ provider: "mistral", key: USER_KEY }, "unknown_provider");
+    await bad({ provider: "nvidia", key: USER_KEY }, "unknown_provider"); // project provider only until M20
     await bad({ provider: "anthropic", key: "sk\nx-injected: 1" }, "invalid_key");
     await bad({ provider: "anthropic" }, "invalid_key");
     await bad({ provider: "anthropic", key: USER_KEY, model: "gpt-5-mini" }, "unsupported_model");
@@ -312,6 +313,7 @@ describe("/contribute/keys page", () => {
     expect(page).not.toContain(USER_KEY);
     expect(page).toContain(USER_KEY.slice(-4));
     expect(page).toContain("Octo-Cat");
+    expect(page).not.toContain('value="nvidia"'); // not offered until M20
 
     const rejected = await form("/contribute/keys", { provider: "nope", key: USER_KEY });
     expect(rejected.headers.get("location")).toBe("/contribute/keys?error=unknown_provider");

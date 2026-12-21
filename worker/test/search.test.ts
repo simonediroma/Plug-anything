@@ -127,6 +127,17 @@ describe("search", () => {
     ]);
   });
 
+  it("CR-8: a free-tier score says so in search and in fetch metadata, through the one helper", async () => {
+    await addSkill("cooking/fry-an-egg");
+    await seedScore("cooking/fry-an-egg", { model: "nvidia:qwen/qwen4-35b-a3b" });
+    matches(["cooking/fry-an-egg", 0.9]);
+    const { results } = await search({ query: "egg" });
+    expect(results[0]!.text).toContain("tokens 3600 with / 3000 without (free tier))");
+    const { result } = await call("fetch", { id: "cooking/fry-an-egg" });
+    const doc = JSON.parse((result as { content: { text: string }[] }).content[0]!.text);
+    expect(doc.metadata.scores[0]).toMatchObject({ model: "nvidia:qwen/qwen4-35b-a3b", freeTier: true });
+  });
+
   it("every verified result precedes every unverified one; similarity within a group", async () => {
     await addSkill("t/a");
     await addSkill("t/b", { verified: true });

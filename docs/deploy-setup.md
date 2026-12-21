@@ -39,9 +39,11 @@
 | `TEST_MONTHLY_CAP_USD` | `wrangler.toml [vars]` (spike M7-d2) | [x] |
 | `TEST_MODEL` | `wrangler.toml [vars]` (`claude-haiku-5-5`, spike M7-d1) | [x] |
 | `ANTHROPIC_API_KEY` | Anthropic Console; GitHub secret, synced on deploy (M7) | [x] |
-| `REFERENCE_MODELS` | `wrangler.toml [vars]`: the reference set, `provider:model` comma-separated (M16, CR-7). Each entry needs a price in `worker/src/lib/llm.ts` | [x] |
+| `REFERENCE_MODELS` | `wrangler.toml [vars]`: the reference set, `provider:model` comma-separated (M16, CR-7). Each entry needs a price in `worker/src/lib/llm.ts`. Since M19 (CR-8): two open-weight models on NVIDIA, see "Scores per model" | [x] |
+| `REFERENCE_FALLBACKS` | `wrangler.toml [vars]`: `ref=ref` comma-separated (M19, CR-8), the OpenRouter ref each NVIDIA ref falls back to. Both sides need a price; invalid pairs are dropped with a log line | [x] |
+| `NVIDIA_API_KEY` | build.nvidia.com (NVIDIA API Catalog); optional Worker secret (`npx wrangler secret put NVIDIA_API_KEY`), not in `[secrets] required` (M19). Without it the reference runs go straight to their OpenRouter fallback | [ ] |
 | `OPENAI_API_KEY` | OpenAI platform; optional Worker secret (`npx wrangler secret put OPENAI_API_KEY`) for `openai:gpt-5-mini` in the reference set (M16). Without it those runs are skipped with a recorded reason | [ ] |
-| `OPENROUTER_API_KEY` | OpenRouter; optional Worker secret, only once an `openrouter:` model (the open-weight model, not chosen yet) is in `REFERENCE_MODELS` (M16) | [ ] |
+| `OPENROUTER_API_KEY` | OpenRouter; optional Worker secret (`npx wrangler secret put OPENROUTER_API_KEY`) for the fallback refs in `REFERENCE_FALLBACKS` (M19). Without it a refused NVIDIA run fails with both reasons | [ ] |
 | `BRAVE_SEARCH_API_KEY` | Brave Search API dashboard; **GitHub Actions secret only**, not a Worker secret (M6) | [ ] |
 
 ## PR scan (M6)
@@ -97,9 +99,32 @@ Each skill gets a new text run per reference model (M16). An embodied skill then
 
 ## Scores per model (M16, CR-7)
 
-Each new version is tested once per model of `REFERENCE_MODELS` (today Claude Haiku 5.5 and GPT-5 mini), each run checked against `TEST_MONTHLY_CAP_USD` on its own: over the cap, the remaining models wait for the next month and finished ones keep their scores. A model whose provider has no project key is skipped (`test_runs.reason`). Skills from `skills/imported/` are **not** tested on ingest: measure them as a separate batch with the Re-test workflow.
+Each new version is tested once per model of `REFERENCE_MODELS`, each run checked against `TEST_MONTHLY_CAP_USD` on its own: over the cap, the remaining models wait for the next month and finished ones keep their scores. A model whose provider has no project key, and no fallback, is skipped (`test_runs.reason`). Skills from `skills/imported/` are **not** tested on ingest: measure them as a separate batch with the Re-test workflow.
 
-Adding the open-weight model: add its price to `PRICES` in `worker/src/lib/llm.ts` (a model without one is rejected when a run starts), append `openrouter:<model>` to `REFERENCE_MODELS`, set `OPENROUTER_API_KEY`, deploy.
+### Open-weight reference set (M19, CR-8)
+
+The public hub no longer pays for commercial models: the reference set is two open-weight models from different families, called through NVIDIA's OpenAI-compatible API (`https://integrate.api.nvidia.com/v1/chat/completions`, secret `NVIDIA_API_KEY`):
+
+| Reference ref | Family | OpenRouter fallback | OpenRouter price (USD / M tokens, in / out) |
+|---|---|---|---|
+| `nvidia:qwen/qwen4-35b-a3b` | Qwen (Alibaba) | `openrouter:qwen/qwen4-35b-a3b` | 0.02 / 0.15 |
+| `nvidia:z-ai/glm-5.3-flash` | GLM (Z.ai) | `openrouter:z-ai/glm-5.3-flash` | 0.042 / 0.184 |
+
+Both were picked from the live catalogs (`GET https://integrate.api.nvidia.com/v1/models`, `GET https://openrouter.ai/api/v1/models`) on **2026-12-21**: each is listed on both under the same id, with tool calling on OpenRouter (behaviour tests need it). NVIDIA's API is a free trial tier, so its price is 0 with `freeTier: true` in `PRICES`, and every surface shows it: "(free tier)" next to the token cost on the skill page, its Markdown twin and `search`, `freeTier: true` on the score in `fetch` metadata (all through `catalog/scores.ts`). Known limit: the label follows today's `PRICES`, it is not stored with the run, so if NVIDIA later gets a price, older free-tier scores lose the label. Refs keep each provider's own name: the same model on NVIDIA and on OpenRouter is two refs and two score rows, never merged.
+
+**Fallback.** When NVIDIA answers 401, 403 or 404, answers 429 twice (one metered retry), or `NVIDIA_API_KEY` is missing, the run starts over, plan included, on its `REFERENCE_FALLBACKS` ref, as a **new run with its own `test_runs` row**. The refused NVIDIA run is closed as `failed` with its own reason, tokens and cost (e.g. `nvidia refused (429)`), so spend per model stays exact; the fallback run is recorded under the ref that answered, with the reason on its row (e.g. `fallback from nvidia:qwen/qwen4-35b-a3b: nvidia refused (429)`). A 5xx or a network error is not a refusal: the queue retries on NVIDIA. Any other final provider error records a reason too (e.g. `nvidia error: provider_error (402)` when trial credits end). The fallback run is checked against the cap at its own (paid) price; a fallback never falls back again. Without a fallback configured, a refused run fails with the reason, as before. `REFERENCE_FALLBACKS` accepts only pairs naming the same model id on both sides, one per reference ref (duplicates and mismatches are dropped with a log line). The queue stays serial (`max_concurrency = 1`): NVIDIA's free-tier rate limits are unpublished.
+
+Existing Claude Haiku 5.5 and GPT-5 mini scores stay, each under its model. The PR scan's LLM pass (`pipeline/scan.ts`) still uses Claude Haiku 5.5: it is not the reference set.
+
+**Owner step after the M19 merge, before any production re-test:**
+
+1. read NVIDIA's current API terms (the trial is "for testing and evaluation");
+2. confirm the two models above (or change both `REFERENCE_MODELS` and `REFERENCE_FALLBACKS`, with prices, in one PR);
+3. set the secrets: `npx wrangler secret put NVIDIA_API_KEY` and `npx wrangler secret put OPENROUTER_API_KEY`;
+4. run Re-test on the 3 embodied skills, then check the spend per model (query below) before the rest of the catalog;
+5. run Re-test on every skill ingested between the deploy and step 3: their runs failed with `skipped: no project key for …`, and re-ingesting does not enqueue a version that already has a run (`SELECT DISTINCT skill_id FROM test_runs WHERE reason LIKE '%no project key%' AND created_at >= '<deploy date>'`). Setting the keys before the merge avoids this step.
+
+Changing a model: add its price to `PRICES` in `worker/src/lib/llm.ts` (a model without one is rejected when a run starts), update `REFERENCE_MODELS` and `REFERENCE_FALLBACKS`, deploy.
 
 After the M16 deploy (migration 0007 moves existing scores to `skill_scores` under `anthropic:claude-haiku-5-5`): set `OPENAI_API_KEY`, run Re-test on the 3 embodied skills, check the spend per model (`SELECT model, SUM(cost_usd) FROM test_runs WHERE finished_at >= date('now','start of month') GROUP BY model`), then the rest of the catalog. Re-ingesting an already-tested version does not start runs on new models; only Re-test does.
 

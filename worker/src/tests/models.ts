@@ -30,13 +30,36 @@ export function referenceModels(env: Env): ModelRef[] {
   return out;
 }
 
-const KEYS: Record<Provider, "ANTHROPIC_API_KEY" | "OPENAI_API_KEY" | "OPENROUTER_API_KEY"> = {
+// CR-8: REFERENCE_FALLBACKS (`ref=ref,…`) names, per reference model, the ref that runs when its provider refuses
+// or has no project key (e.g. `nvidia:<model>=openrouter:<model>`). Both sides must be priced and name the same model
+// (a fallback measures that model elsewhere, never another one); invalid pairs and duplicates are logged and left out.
+export function referenceFallbacks(env: Env): Map<string, ModelRef> {
+  const out = new Map<string, ModelRef>();
+  for (const entry of String(env.REFERENCE_FALLBACKS ?? "").split(",")) {
+    if (!entry.trim()) continue;
+    try {
+      const [from, to, ...rest] = entry.split("=").map((s) => s.trim());
+      if (!from || !to || rest.length > 0) throw new Error("fallback must be ref=ref");
+      const a = parseModelRef(from);
+      const b = parseModelRef(to);
+      if (a.model !== b.model) throw new Error(`fallback must be the same model: ${a.ref}=${b.ref}`);
+      if (out.has(a.ref)) throw new Error(`duplicate fallback for ${a.ref}`);
+      out.set(a.ref, b);
+    } catch (e) {
+      console.error("REFERENCE_FALLBACKS entry skipped", { error: (e as Error).message });
+    }
+  }
+  return out;
+}
+
+const KEYS: Record<Provider, "ANTHROPIC_API_KEY" | "OPENAI_API_KEY" | "OPENROUTER_API_KEY" | "NVIDIA_API_KEY"> = {
   anthropic: "ANTHROPIC_API_KEY",
   openai: "OPENAI_API_KEY",
   openrouter: "OPENROUTER_API_KEY",
+  nvidia: "NVIDIA_API_KEY",
 };
 
-// One project key per provider; OPENAI_API_KEY and OPENROUTER_API_KEY are optional secrets.
+// One project key per provider; all but ANTHROPIC_API_KEY are optional secrets.
 export function projectKey(env: Env, provider: Provider): string | null {
   const key = (env as unknown as Record<string, unknown>)[KEYS[provider]];
   return typeof key === "string" && key !== "" ? key : null;

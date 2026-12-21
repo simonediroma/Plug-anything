@@ -1,19 +1,45 @@
-// Provider calls via fetch, no SDKs. Project key: Anthropic (M7); contributor keys (BYOK, M8): any provider below.
+// Provider calls via fetch, no SDKs. Project keys: every provider below (M7, M16, CR-8); contributor keys (BYOK, M8):
+// BYOK_PROVIDERS only (nvidia joins in M20).
 
-export const PROVIDERS = ["anthropic", "openai", "openrouter"] as const;
+export const PROVIDERS = ["anthropic", "openai", "openrouter", "nvidia"] as const;
 export type Provider = (typeof PROVIDERS)[number];
+export const BYOK_PROVIDERS = ["anthropic", "openai", "openrouter"] as const satisfies readonly Provider[];
+export type ByokProvider = (typeof BYOK_PROVIDERS)[number];
 export type Credential = { provider: Provider; apiKey: string };
-type Price = { input: number; output: number };
+// freeTier (CR-8): a zero price is allowed only for a model served on a free tier, declared next to its scores.
+type Price = { input: number; output: number; freeTier?: true };
 
 // USD per million tokens (input, output), per provider. A model without a price cannot be tested: spend must be measurable.
+// Open-weight models (CR-8), checked against GET /v1/models on NVIDIA and OpenRouter on 2026-12-21: NVIDIA's API is
+// a free trial tier; OpenRouter prices are its catalog's per-token prices × 1e6.
 const PRICES: Record<Provider, Record<string, Price>> = {
   anthropic: { "claude-haiku-5-5": { input: 0.1, output: 0.5 } },
   openai: { "gpt-5-mini": { input: 0.25, output: 2 } },
-  openrouter: { "anthropic/claude-haiku-5-5": { input: 0.1, output: 0.5 } },
+  openrouter: {
+    "anthropic/claude-haiku-5-5": { input: 0.1, output: 0.5 },
+    "qwen/qwen4-35b-a3b": { input: 0.02, output: 0.15 },
+    "z-ai/glm-5.3-flash": { input: 0.042, output: 0.184 },
+  },
+  nvidia: {
+    "qwen/qwen4-35b-a3b": { input: 0, output: 0, freeTier: true },
+    "z-ai/glm-5.3-flash": { input: 0, output: 0, freeTier: true },
+  },
 };
 
 export function isProvider(v: unknown): v is Provider {
   return typeof v === "string" && (PROVIDERS as readonly string[]).includes(v);
+}
+
+export function isByokProvider(v: unknown): v is ByokProvider {
+  return typeof v === "string" && (BYOK_PROVIDERS as readonly string[]).includes(v);
+}
+
+// A `provider:model` ref priced at 0 on a free tier; anything unknown or unpriced is not free.
+export function isFreeTier(ref: string): boolean {
+  const i = ref.indexOf(":");
+  const provider = ref.slice(0, i);
+  const model = ref.slice(i + 1);
+  return i > 0 && isProvider(provider) && supportsModel(provider, model) && PRICES[provider][model]!.freeTier === true;
 }
 
 export function supportsModel(provider: Provider, model: string): boolean {
@@ -112,12 +138,15 @@ async function callAnthropic(apiKey: string, req: LlmRequest): Promise<LlmResult
   return { text: textOf(content), ...usage };
 }
 
-const CHAT_URLS: Record<Exclude<Provider, "anthropic">, string> = {
+type ChatProvider = Exclude<Provider, "anthropic">;
+
+const CHAT_URLS: Record<ChatProvider, string> = {
   openai: "https://api.openai.com/v1/chat/completions",
   openrouter: "https://openrouter.ai/api/v1/chat/completions",
+  nvidia: "https://integrate.api.nvidia.com/v1/chat/completions",
 };
 
-// OpenAI Chat Completions shape, also served by OpenRouter.
+// OpenAI Chat Completions shape, also served by OpenRouter and NVIDIA.
 type ChatMessage = {
   content?: string | null;
   refusal?: string | null;
@@ -125,7 +154,7 @@ type ChatMessage = {
 };
 
 async function postChat(
-  provider: "openai" | "openrouter",
+  provider: ChatProvider,
   apiKey: string,
   model: string,
   maxTokens: number,
@@ -147,7 +176,7 @@ async function postChat(
   return { message, costUsd, inputTokens: usage.prompt_tokens, outputTokens: usage.completion_tokens };
 }
 
-async function callChatCompletions(provider: "openai" | "openrouter", apiKey: string, req: LlmRequest): Promise<LlmResult> {
+async function callChatCompletions(provider: ChatProvider, apiKey: string, req: LlmRequest): Promise<LlmResult> {
   const { message, ...usage } = await postChat(provider, apiKey, req.model, req.maxTokens, {
     messages: [...(req.system ? [{ role: "system", content: req.system }] : []), { role: "user", content: req.prompt }],
   });
@@ -224,14 +253,14 @@ export async function callLlmTools(cred: Credential, req: ToolRequest): Promise<
 }
 
 // One cheap authenticated call per provider, so a bad key fails when saved, not at test time.
-const KEY_CHECKS: Record<Provider, (key: string) => [string, Record<string, string>]> = {
+const KEY_CHECKS: Record<ByokProvider, (key: string) => [string, Record<string, string>]> = {
   anthropic: (key) => ["https://api.anthropic.com/v1/models", { "x-api-key": key, "anthropic-version": "2026-10-21" }],
   openai: (key) => ["https://api.openai.com/v1/models", { authorization: `Bearer ${key}` }],
   openrouter: (key) => ["https://openrouter.ai/api/v1/key", { authorization: `Bearer ${key}` }],
 };
 
 // true = accepted, false = rejected by the provider (401/403); anything else is an LlmError.
-export async function checkKey(cred: Credential): Promise<boolean> {
+export async function checkKey(cred: { provider: ByokProvider; apiKey: string }): Promise<boolean> {
   const [url, headers] = KEY_CHECKS[cred.provider](cred.apiKey);
   let res: Response;
   try {
