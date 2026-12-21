@@ -4,7 +4,7 @@ import { callLlm, callLlmTools, LlmError, type Credential, type Usage } from "..
 import { generateScenarios, runBehaviour, type AskTools } from "./behaviour/loop";
 import { SCENARIOS, scenariosFromEvals } from "./behaviour/scenario";
 import { deferDelaySeconds, estimateBehaviourCost, estimateCost, monthlyCap, spentThisMonth } from "./budget";
-import { parseModelRef, projectKey, referenceModels, type ModelRef } from "./models";
+import { parseModelRef, projectKey, referenceFallbacks, referenceModels, type ModelRef } from "./models";
 import { generateIndependentPlan } from "./independent";
 import { generatePlan, planFromEvals, TASKS, type Ask, type Meter, type Plan } from "./plan";
 import { buildSkillContext, type FileReaders, type SkillContext } from "./context";
@@ -15,6 +15,8 @@ import { runTest } from "./run";
 // kind (CR-5): "behaviour" = simulated-tools test of an embodied skill; absent in jobs queued before CR-5 = "text".
 // model (CR-7): the reference-set entry (`provider:model`) this job measures; absent in jobs queued before M16 =
 // the Anthropic TEST_MODEL they were queued for.
+// fallback (CR-8): set when this job is the REFERENCE_FALLBACKS ref of a refused reference model (`from`), run as its own
+// row (the refused run `fromRunId` keeps its own usage), with our reason; such a job never falls back again.
 export type TestJob = {
   runId: string;
   skillId: string;
@@ -22,10 +24,14 @@ export type TestJob = {
   keyMode: "project";
   kind?: "text" | "behaviour";
   model?: string;
+  fallback?: { from: string; fromRunId: string; reason: string };
 };
 type JobMessage = Pick<Message<TestJob>, "body" | "attempts" | "ack" | "retry">;
 
 const MAX_ATTEMPTS = 4; // wrangler.toml max_retries = 3
+// CR-8: a provider refusing or unable to serve the model; with a fallback configured, the run moves to it.
+const REFUSALS = new Set([401, 403, 404, 429]);
+const RETRY_429_MS = 1000;
 
 const jobModel = (env: Env, job: TestJob) => job.model ?? `anthropic:${env.TEST_MODEL}`;
 
@@ -101,12 +107,29 @@ async function refreshIndex(env: Env, skillId: string) {
   }
 }
 
+// Our reasons for a run, the fallback's first (CR-8): never a provider body or a key.
+const reasons = (job: TestJob, reason: string | null) => [job.fallback?.reason, reason].filter(Boolean).join("; ") || null;
+
 // A run that cannot start, with the reason in our own words (never a provider body); no LLM call is made.
 async function failRun(env: Env, msg: JobMessage, reason: string | null): Promise<void> {
   await env.DB.prepare("UPDATE test_runs SET status = 'failed', reason = ?, finished_at = ? WHERE id = ?")
-    .bind(reason, new Date().toISOString(), msg.body.runId)
+    .bind(reasons(msg.body, reason), new Date().toISOString(), msg.body.runId)
     .run();
   msg.ack();
+}
+
+// CR-8: the run starts over, plan included, on the fallback ref as a new run with its own row, so neither a score nor a
+// run's usage mixes two providers. Sent as a new message: it goes through the price, key and cap checks of its own model.
+// Enqueue before recording, like every job; the caller then closes the refused run.
+async function fallBack(env: Env, job: TestJob, from: ModelRef, to: ModelRef, why: string): Promise<void> {
+  const next: TestJob = {
+    ...job,
+    runId: crypto.randomUUID(),
+    model: to.ref,
+    fallback: { from: from.ref, fromRunId: job.runId, reason: `fallback from ${from.ref}: ${why}` },
+  };
+  await env.TEST_JOBS.send(next);
+  await insertRun(env, next);
 }
 
 const ORIGINS = { evals: "author", generated: "generated-from-skill", independent: "generated-independent" } as const;
@@ -162,9 +185,12 @@ export async function handleTestJob(env: Env, msg: JobMessage): Promise<void> {
   // takes it, the other models' jobs are not run (we pay for the reference set only without a contributor key).
   const pinnedProject = run?.key_mode === "project" && (run.cost_usd ?? 0) > 0;
   const byok = skill?.on_behalf_of_id && !pinnedProject ? await contributorCredential(env, skill.on_behalf_of_id) : null;
-  const first = !job.model || job.model === referenceModels(env)[0]?.ref;
+  const first = !job.model || (job.fallback?.from ?? job.model) === referenceModels(env)[0]?.ref;
   if (byok && !first) return failRun(env, msg, "skipped: the contributor's key runs on its own model only");
+  // CR-8: project-key runs of a reference model with a configured fallback move to it on refusal or a missing key.
+  const fallback = byok || job.fallback ? undefined : referenceFallbacks(env).get(ref.ref);
   const apiKey = byok ? byok.apiKey : projectKey(env, ref.provider);
+  if (apiKey === null && fallback) await fallBack(env, job, ref, fallback, `no project key for ${ref.provider}`);
   if (apiKey === null) return failRun(env, msg, `skipped: no project key for ${ref.provider}`);
   const cred: Credential = byok ?? { provider: ref.provider, apiKey };
   const model = byok?.model ?? ref.model;
@@ -197,9 +223,20 @@ export async function handleTestJob(env: Env, msg: JobMessage): Promise<void> {
     tokens.out += u.outputTokens;
     if (tag) tokens[tag] += u.inputTokens + u.outputTokens;
   };
+  // CR-8: with a fallback, a 429 is retried once here (metered) before it counts as a refusal.
+  const retry429 = async <T>(call: () => Promise<T>): Promise<T> => {
+    try {
+      return await call();
+    } catch (e) {
+      if (!fallback || !(e instanceof LlmError) || e.status !== 429) throw e;
+      spent += e.costUsd;
+      await new Promise((r) => setTimeout(r, RETRY_429_MS));
+      return call();
+    }
+  };
   const ask: Ask = async ({ meter: tag, ...req }) => {
     try {
-      const res = await callLlm(cred, { ...req, model });
+      const res = await retry429(() => callLlm(cred, { ...req, model }));
       meter(res, tag);
       return res.text;
     } catch (e) {
@@ -209,7 +246,7 @@ export async function handleTestJob(env: Env, msg: JobMessage): Promise<void> {
   };
   const askTools: AskTools = async ({ meter: tag, ...req }) => {
     try {
-      const res = await callLlmTools(cred, { ...req, model });
+      const res = await retry429(() => callLlmTools(cred, { ...req, model }));
       meter(res, tag);
       return res;
     } catch (e) {
@@ -249,7 +286,8 @@ export async function handleTestJob(env: Env, msg: JobMessage): Promise<void> {
       env.DB.prepare(
         `UPDATE test_runs SET status = 'done', score_with = ?, score_without = ?, plan = ?, task_origin = ?, skill_use = ?, reason = ?,
            cost_usd = cost_usd + ?, tokens_in = tokens_in + ?, tokens_out = tokens_out + ?, finished_at = ? WHERE id = ?`,
-      ).bind(result.scoreWith, result.scoreWithout, plan, origin, result.skillUse, result.skillUseNote, spent, tokens.in, tokens.out, done, job.runId),
+      ).bind(result.scoreWith, result.scoreWithout, plan, origin, result.skillUse, reasons(job, result.skillUseNote), spent, tokens.in, tokens.out, done,
+        job.runId),
       // One score per (version, model, kind), only while this version is current: a newer version starts unverified.
       env.DB.prepare(
         `INSERT OR REPLACE INTO skill_scores (skill_id, version_digest, model, kind, score_with, score_without, task_count, task_origin,
@@ -265,17 +303,27 @@ export async function handleTestJob(env: Env, msg: JobMessage): Promise<void> {
     ]);
     if (!behaviour) {
       await refreshIndex(env, job.skillId);
-      if (skill?.has_embodied === 1) await enqueueBehaviour(env, job.skillId, job.versionDigest, jobModel(env, job));
+      // The reference model, not its fallback: the behaviour run tries the reference provider first too.
+      if (skill?.has_embodied === 1) await enqueueBehaviour(env, job.skillId, job.versionDigest, job.fallback?.from ?? jobModel(env, job));
     }
     msg.ack();
   } catch (e) {
-    const retry = e instanceof LlmError && e.retryable && msg.attempts < MAX_ATTEMPTS;
+    // CR-8: a refusal (429 already retried once) is final for this provider: with a fallback the run starts over there;
+    // without one it fails with the reason. 5xx and network errors keep the queue's retries on the same provider.
+    const refused = !byok && e instanceof LlmError && REFUSALS.has(e.status) && (e.status !== 429 || fallback !== undefined);
+    const retry = !refused && e instanceof LlmError && e.retryable && msg.attempts < MAX_ATTEMPTS;
     // Mapped codes and our own messages only: never provider bodies or keys.
     console.error("test run failed", { runId: job.runId, error: e instanceof LlmError ? e.message : String((e as Error)?.message) });
+    // A final provider failure says why in our words (e.g. 402 when trial credits end); never the provider's body.
+    const reason =
+      retry || !(e instanceof LlmError) ? null : refused ? `${cred.provider} refused (${e.status})` : `${cred.provider} error: ${e.code} (${e.status})`;
+    if (refused && fallback) await fallBack(env, job, ref, fallback, reason!);
+    // The refused run keeps its own usage and is finished; its fallback is a separate run.
     await env.DB.prepare(
-      "UPDATE test_runs SET status = ?, cost_usd = cost_usd + ?, tokens_in = tokens_in + ?, tokens_out = tokens_out + ?, finished_at = ? WHERE id = ?",
+      `UPDATE test_runs SET status = ?, reason = COALESCE(?, reason), cost_usd = cost_usd + ?, tokens_in = tokens_in + ?, tokens_out = tokens_out + ?,
+         finished_at = ? WHERE id = ?`,
     )
-      .bind(retry ? "queued" : "failed", spent, tokens.in, tokens.out, new Date().toISOString(), job.runId)
+      .bind(retry ? "queued" : "failed", reason === null ? null : reasons(job, reason), spent, tokens.in, tokens.out, new Date().toISOString(), job.runId)
       .run();
     if (retry) msg.retry({ delaySeconds: 60 });
     else msg.ack();

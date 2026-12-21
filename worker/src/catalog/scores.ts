@@ -2,6 +2,8 @@
 // skill page, its Markdown twin, `search` and `fetch` (lesson M14), so no surface can show a number without its
 // model, tasks and their origin, or a behaviour score without its declaration. No average across models, anywhere.
 
+import { isFreeTier } from "../lib/llm";
+
 // CR-5: the behaviour score is never shown without its declaration, so it cannot read as a robot test.
 export const BEHAVIOUR_NOTE = "simulated tools — no physics, no robot";
 
@@ -16,6 +18,9 @@ export type Score = {
   tokensWith: number | null;
   tokensWithout: number | null;
   note?: string;
+  // CR-8: the model is priced 0 on a provider's free tier. Read from today's PRICES, not stored with the run: a model
+  // that later gets a price loses the label on its older scores (documented in docs/deploy-setup.md).
+  freeTier?: true;
 };
 
 type ScoreRow = {
@@ -42,6 +47,7 @@ const toScore = (r: ScoreRow): Score => ({
   tokensWith: r.tokens_with,
   tokensWithout: r.tokens_without,
   ...(r.kind === "behaviour" ? { note: BEHAVIOUR_NOTE } : {}),
+  ...(isFreeTier(r.model) ? { freeTier: true as const } : {}),
 });
 
 // Scores of each skill's current version, text before behaviour, then by model.
@@ -69,6 +75,7 @@ export function originLabel(origin: string): string {
 // The cells of one row, in display order: every surface renders these strings and only these.
 export function scoreCells(s: Score) {
   const unit = s.kind === "behaviour" ? "scenario" : "task";
+  const tokens = s.tokensWith === null || s.tokensWithout === null ? "not measured" : `${s.tokensWith} with / ${s.tokensWithout} without`;
   return {
     model: s.model,
     kind: s.kind === "behaviour" ? `behaviour (${BEHAVIOUR_NOTE})` : "text",
@@ -76,7 +83,8 @@ export function scoreCells(s: Score) {
     without: String(s.without),
     tasks: `${s.tasks} ${unit}${s.tasks === 1 ? "" : "s"}, ${originLabel(s.taskOrigin)}`,
     skillUse: s.skillUse === null ? "not measured" : `${Math.round(s.skillUse * 100)}%`,
-    tokens: s.tokensWith === null || s.tokensWithout === null ? "not measured" : `${s.tokensWith} with / ${s.tokensWithout} without`,
+    // CR-8: a model priced 0 on a free tier says so next to its token cost.
+    tokens: tokens + (s.freeTier ? " (free tier)" : ""),
   };
 }
 
