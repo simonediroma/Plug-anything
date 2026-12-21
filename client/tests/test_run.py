@@ -129,3 +129,83 @@ def test_skill_use_never_changes_the_score():
     bad = run_test(FakeModel(use_replies=["x", "y"]), "C", plan)
     assert (good["scoreWith"], good["scoreWithout"]) == (bad["scoreWith"], bad["scoreWithout"])
     assert bad["skillUse"] is None
+
+
+# --- End to end through the CLI: faked hub and provider, real HTTP layer (httpx.MockTransport).
+
+import httpx  # noqa: E402
+from conftest import FILES, HUB, SKILL_ID, FakeHub  # noqa: E402
+
+from pluganything_client.cli import main  # noqa: E402
+
+KEY = "sk-ant-local-secret"
+
+
+def network(hub: FakeHub, model: FakeModel, hosts: list[str]):
+    def handle(request: httpx.Request) -> httpx.Response:
+        hosts.append(request.url.host)
+        if request.url.host == "hub.test":
+            return hub.handle(request)
+        assert request.url.host == "api.anthropic.com"
+        body = json.loads(request.content)
+        text = model(system=body.get("system"), prompt=body["messages"][0]["content"], max_tokens=body["max_tokens"])
+        return httpx.Response(200, json={"content": [{"type": "text", "text": text}], "usage": {"input_tokens": 10, "output_tokens": 5}})
+
+    return httpx.MockTransport(handle)
+
+
+def run_cli(args, hub, model, environ, hosts):
+    return main(["test", SKILL_ID, "--hub", HUB, *args], transport=network(hub, model, hosts), environ=environ)
+
+
+def test_cli_end_to_end_writes_local_json_and_talks_only_to_hub_and_provider(tmp_path, capsys):
+    files = {**FILES, "evals/evals.json": json.dumps(EVALS).encode()}
+    hub, hosts, out = FakeHub(files), [], tmp_path / "result.json"
+    code = run_cli(
+        ["--model", "anthropic:claude-haiku-5-5", "--model", "openai:gpt-5-mini", "--json", str(out)],
+        hub,
+        FakeModel(),
+        {"ANTHROPIC_API_KEY": KEY},
+        hosts,
+    )
+    assert code == 0
+    assert set(hosts) == {"hub.test", "api.anthropic.com"}
+    [result] = json.loads(out.read_text())
+    assert set(result) == {
+        "model", "taskOrigin", "tasks", "scoreWith", "scoreWithout", "skillUse",
+        "tokensWith", "tokensWithout", "measuredAt", "hub", "skillId", "versionDigest",
+    }  # fmt: skip
+    assert result["model"] == "anthropic:claude-haiku-5-5"
+    assert result["taskOrigin"] == "author"
+    assert [t["prompt"] for t in result["tasks"]] == ["Task A", "Task B", "Task C"]
+    assert (result["scoreWith"], result["scoreWithout"], result["skillUse"]) == (100, 0, 0.5)
+    assert (result["tokensWith"], result["tokensWithout"]) == (45, 45)  # 3 agent calls x 15 tokens each
+    assert (result["hub"], result["skillId"]) == (HUB, SKILL_ID)
+    assert result["versionDigest"].startswith("sha256:")
+    printed = capsys.readouterr()
+    assert "OPENAI_API_KEY" in printed.err  # missing key: model skipped with a message
+    assert "with 100 / without 0" in printed.out
+    assert KEY not in out.read_text() + printed.out + printed.err
+
+
+def test_cli_refuses_a_tampered_skill_with_exit_2(tmp_path, capsys):
+    hub, hosts = FakeHub(FILES), []
+    hub.served[hub.uri("SKILL.md")] = FILES["SKILL.md"].replace(b"Fry", b"Fly")
+    code = run_cli(["--model", "anthropic:m"], hub, FakeModel(), {"ANTHROPIC_API_KEY": KEY}, hosts)
+    assert code == 2
+    assert "digest mismatch" in capsys.readouterr().err
+    assert set(hosts) == {"hub.test"}  # no provider call on a refused skill
+
+
+def test_cli_with_no_usable_key_runs_nothing(capsys):
+    hosts: list[str] = []
+    code = run_cli(["--model", "nvidia:meta/llama"], FakeHub(FILES), FakeModel(), {}, hosts)
+    assert code == 1
+    assert "NVIDIA_API_KEY" in capsys.readouterr().err
+    assert "integrate.api.nvidia.com" not in hosts
+
+
+def test_cli_rejects_a_bad_model_ref(capsys):
+    with pytest.raises(SystemExit) as exit_:
+        main(["test", SKILL_ID, "--model", "acme:x"], transport=httpx.MockTransport(lambda r: httpx.Response(500)), environ={})
+    assert exit_.value.code == 2
