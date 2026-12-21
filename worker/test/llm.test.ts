@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BYOK_PROVIDERS, callLlm, callLlmTools, isFreeTier, LlmError, price, PROVIDERS, supportedModels } from "../src/lib/llm";
+import { BYOK_PROVIDERS, callLlm, callLlmTools, checkKey, isFreeTier, LlmError, price, PROVIDERS, supportedModels } from "../src/lib/llm";
 
 const NVIDIA_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
 const QWEN = "qwen/qwen4-35b-a3b";
@@ -16,9 +16,9 @@ function spy(reply: unknown, status = 200) {
 afterEach(() => vi.restoreAllMocks());
 
 describe("nvidia provider (CR-8)", () => {
-  it("is a project provider; the BYOK list still holds only the three M8 providers", () => {
+  it("is a project provider and, since M20, a contributor-key provider too", () => {
     expect(PROVIDERS).toContain("nvidia");
-    expect(BYOK_PROVIDERS).toEqual(["anthropic", "openai", "openrouter"]);
+    expect(BYOK_PROVIDERS).toEqual(["anthropic", "openai", "openrouter", "google", "nvidia"]);
   });
 
   it("calls NVIDIA's OpenAI-compatible endpoint with the key; returns tokens and a free-tier cost of 0", async () => {
@@ -84,5 +84,155 @@ describe("prices (CR-8)", () => {
     expect(isFreeTier("anthropic:claude-haiku-5-5")).toBe(false);
     expect(isFreeTier("nvidia:meta/unpriced")).toBe(false);
     expect(isFreeTier("mistral:x")).toBe(false);
+  });
+});
+
+const GEMINI = "gemini-3.5-flash-lite";
+const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI}:generateContent`;
+const geminiReply = (parts: unknown[], extra: Record<string, unknown> = {}) => ({
+  candidates: [{ content: { role: "model", parts }, finishReason: "STOP" }],
+  usageMetadata: { promptTokenCount: 1000, candidatesTokenCount: 150, thoughtsTokenCount: 50 },
+  ...extra,
+});
+
+describe("google provider (M20)", () => {
+  it("prices at least one Gemini model and has no default model (contributor keys name one)", () => {
+    expect(supportedModels("google")).toContain(GEMINI);
+    expect(price("google", GEMINI).input).toBeGreaterThan(0);
+  });
+
+  it("calls generateContent with the key in x-goog-api-key, never in the URL; tokens from usageMetadata", async () => {
+    const calls = spy(geminiReply([{ text: "thinking…", thought: true }, { text: "hi" }, { text: " there" }]));
+    const res = await callLlm({ provider: "google", apiKey: "AIza-secret-key" }, { model: GEMINI, system: "S", prompt: "p", maxTokens: 10 });
+    const { input, output } = price("google", GEMINI);
+    // Thinking tokens are billed as output.
+    expect(res).toEqual({ text: "hi there", inputTokens: 1000, outputTokens: 200, costUsd: (1000 * input + 200 * output) / 1e6 });
+    expect(calls[0]!.url).toBe(GEMINI_URL);
+    expect(calls[0]!.url).not.toContain("AIza");
+    expect(calls[0]!.headers.get("x-goog-api-key")).toBe("AIza-secret-key");
+    expect(calls[0]!.headers.get("authorization")).toBeNull();
+    expect(calls[0]!.body).toEqual({
+      systemInstruction: { parts: [{ text: "S" }] },
+      contents: [{ role: "user", parts: [{ text: "p" }] }],
+      generationConfig: { maxOutputTokens: 10 },
+    });
+  });
+
+  it("tools use Gemini's function-calling shape, and the transcript goes back with names and thought signatures", async () => {
+    const calls = spy(
+      geminiReply([{ text: "ok" }, { functionCall: { name: "turn", args: { yaw: 30 } }, thoughtSignature: "sig-1" }, { functionCall: { name: "stop" } }]),
+    );
+    const tools = [
+      { name: "stop", description: "Stop.", schema: { type: "object", properties: {} } },
+      { name: "turn", description: "Turn.", schema: { type: "object", properties: { yaw: { type: "number" } } } },
+    ];
+    const first = await callLlmTools({ provider: "google", apiKey: "k" }, { model: GEMINI, turns: [{ role: "user", text: "go" }], tools, maxTokens: 100 });
+    expect(first.text).toBe("ok");
+    expect(first.calls).toEqual([
+      { id: "call_0", name: "turn", input: { yaw: 30 }, signature: "sig-1" },
+      { id: "call_1", name: "stop", input: {} },
+    ]);
+    expect(calls[0]!.body.tools).toEqual([
+      {
+        functionDeclarations: [
+          { name: "stop", description: "Stop.", parametersJsonSchema: { type: "object", properties: {} } },
+          { name: "turn", description: "Turn.", parametersJsonSchema: { type: "object", properties: { yaw: { type: "number" } } } },
+        ],
+      },
+    ]);
+
+    await callLlmTools(
+      { provider: "google", apiKey: "k" },
+      {
+        model: GEMINI,
+        system: "S",
+        turns: [
+          { role: "user", text: "go" },
+          { role: "assistant", text: first.text, calls: first.calls },
+          { role: "tool", results: [{ id: "call_0", content: "turned" }, { id: "call_1", content: "stopped" }] },
+        ],
+        tools,
+        maxTokens: 100,
+      },
+    );
+    expect(calls[1]!.body.contents).toEqual([
+      { role: "user", parts: [{ text: "go" }] },
+      {
+        role: "model",
+        parts: [
+          { text: "ok" },
+          { functionCall: { name: "turn", args: { yaw: 30 } }, thoughtSignature: "sig-1" },
+          { functionCall: { name: "stop", args: {} } },
+        ],
+      },
+      {
+        role: "user",
+        parts: [
+          { functionResponse: { name: "turn", response: { content: "turned" } } },
+          { functionResponse: { name: "stop", response: { content: "stopped" } } },
+        ],
+      },
+    ]);
+  });
+
+  it("a blocked prompt or a safety stop is a metered refusal", async () => {
+    spy({ promptFeedback: { blockReason: "SAFETY" }, usageMetadata: { promptTokenCount: 100 } });
+    const blocked = await callLlm({ provider: "google", apiKey: "k" }, { model: GEMINI, prompt: "p", maxTokens: 10 }).catch((e) => e);
+    expect(blocked).toMatchObject({ code: "refusal", status: 200 });
+    expect(blocked.costUsd).toBeGreaterThan(0);
+    vi.restoreAllMocks();
+    spy({ ...geminiReply([]), candidates: [{ finishReason: "SAFETY" }] });
+    expect(await callLlm({ provider: "google", apiKey: "k" }, { model: GEMINI, prompt: "p", maxTokens: 10 }).catch((e) => e)).toMatchObject({
+      code: "refusal",
+    });
+  });
+
+  it("maps errors and malformed replies without the provider body or the key", async () => {
+    spy(null, 400);
+    const err = await callLlm({ provider: "google", apiKey: "AIza-secret" }, { model: GEMINI, prompt: "p", maxTokens: 10 }).catch((e) => e);
+    expect(err).toMatchObject({ code: "provider_error", status: 400 });
+    expect(String(err.message)).not.toMatch(/secret/);
+    vi.restoreAllMocks();
+    spy({ candidates: [] });
+    expect(await callLlm({ provider: "google", apiKey: "k" }, { model: GEMINI, prompt: "p", maxTokens: 10 }).catch((e) => e)).toMatchObject({
+      code: "bad_response",
+    });
+  });
+
+  it("a model with no price is rejected before any call", async () => {
+    const calls = spy({});
+    const err = await callLlm({ provider: "google", apiKey: "k" }, { model: "gemini-unpriced", prompt: "p", maxTokens: 10 }).catch((e) => e);
+    expect(err).toMatchObject({ code: "unknown_model" });
+    expect(calls).toHaveLength(0);
+  });
+});
+
+describe("checkKey (M20)", () => {
+  function keySpy(status: number) {
+    const seen: { url: string; headers: Headers; method: string }[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+      seen.push({ url: String(url), headers: new Headers(init?.headers), method: init?.method ?? "GET" });
+      return new Response('{"error":"API key not valid AIza-secret"}', { status });
+    });
+    return seen;
+  }
+
+  it("checks a Google key with one GET /v1beta/models, key in the header", async () => {
+    const seen = keySpy(200);
+    expect(await checkKey({ provider: "google", apiKey: "AIza-secret" })).toBe(true);
+    expect(seen).toEqual([{ url: "https://generativelanguage.googleapis.com/v1beta/models", headers: expect.any(Headers), method: "GET" }]);
+    expect(seen[0]!.headers.get("x-goog-api-key")).toBe("AIza-secret");
+  });
+
+  it.each([400, 401, 403])("Google answering %i means the key is rejected", async (status) => {
+    keySpy(status);
+    expect(await checkKey({ provider: "google", apiKey: "AIza-secret" })).toBe(false);
+  });
+
+  it("Google errors other than a rejection are LlmErrors without the body", async () => {
+    keySpy(503);
+    const err = await checkKey({ provider: "google", apiKey: "AIza-secret" }).catch((e) => e);
+    expect(err).toBeInstanceOf(LlmError);
+    expect(String(err.message)).not.toMatch(/secret/);
   });
 });

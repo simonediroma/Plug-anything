@@ -52,7 +52,8 @@ export function referenceFallbacks(env: Env): Map<string, ModelRef> {
   return out;
 }
 
-const KEYS: Record<Provider, "ANTHROPIC_API_KEY" | "OPENAI_API_KEY" | "OPENROUTER_API_KEY" | "NVIDIA_API_KEY"> = {
+// No google entry: commercial models are measured on the public hub only with a contributor's key (CR-8, M20).
+const KEYS: Record<Exclude<Provider, "google">, "ANTHROPIC_API_KEY" | "OPENAI_API_KEY" | "OPENROUTER_API_KEY" | "NVIDIA_API_KEY"> = {
   anthropic: "ANTHROPIC_API_KEY",
   openai: "OPENAI_API_KEY",
   openrouter: "OPENROUTER_API_KEY",
@@ -61,6 +62,7 @@ const KEYS: Record<Provider, "ANTHROPIC_API_KEY" | "OPENAI_API_KEY" | "OPENROUTE
 
 // One project key per provider; all but ANTHROPIC_API_KEY are optional secrets.
 export function projectKey(env: Env, provider: Provider): string | null {
+  if (provider === "google") return null;
   const key = (env as unknown as Record<string, unknown>)[KEYS[provider]];
   return typeof key === "string" && key !== "" ? key : null;
 }

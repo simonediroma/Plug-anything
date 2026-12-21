@@ -1,9 +1,9 @@
-// Provider calls via fetch, no SDKs. Project keys: every provider below (M7, M16, CR-8); contributor keys (BYOK, M8):
-// BYOK_PROVIDERS only (nvidia joins in M20).
+// Provider calls via fetch, no SDKs. Project keys: every provider below but google (M7, M16, CR-8; tests/models.ts);
+// contributor keys (BYOK, M8): BYOK_PROVIDERS (google and nvidia since M20).
 
-export const PROVIDERS = ["anthropic", "openai", "openrouter", "nvidia"] as const;
+export const PROVIDERS = ["anthropic", "openai", "openrouter", "nvidia", "google"] as const;
 export type Provider = (typeof PROVIDERS)[number];
-export const BYOK_PROVIDERS = ["anthropic", "openai", "openrouter"] as const satisfies readonly Provider[];
+export const BYOK_PROVIDERS = ["anthropic", "openai", "openrouter", "google", "nvidia"] as const satisfies readonly Provider[];
 export type ByokProvider = (typeof BYOK_PROVIDERS)[number];
 export type Credential = { provider: Provider; apiKey: string };
 // freeTier (CR-8): a zero price is allowed only for a model served on a free tier, declared next to its scores.
@@ -23,6 +23,12 @@ const PRICES: Record<Provider, Record<string, Price>> = {
   nvidia: {
     "qwen/qwen4-35b-a3b": { input: 0, output: 0, freeTier: true },
     "z-ai/glm-5.3-flash": { input: 0, output: 0, freeTier: true },
+  },
+  // Gemini API paid tier, prompts ≤ 200k tokens, output price includes thinking (aistudio.google.com/docs/pricing,
+  // 2026-12-21). Stable Flash-Lite models only: the Flash prices change on 2027-01-01.
+  google: {
+    "gemini-3.5-flash-lite": { input: 0.3, output: 2.5 },
+    "gemini-3.1-flash-lite": { input: 0.25, output: 1.5 },
   },
 };
 
@@ -83,7 +89,9 @@ export function costOf(provider: Provider, model: string, inputTokens: number, o
 
 export async function callLlm(cred: Credential, req: LlmRequest): Promise<LlmResult> {
   price(cred.provider, req.model);
-  return cred.provider === "anthropic" ? callAnthropic(cred.apiKey, req) : callChatCompletions(cred.provider, cred.apiKey, req);
+  if (cred.provider === "anthropic") return callAnthropic(cred.apiKey, req);
+  if (cred.provider === "google") return callGemini(cred.apiKey, req);
+  return callChatCompletions(cred.provider, cred.apiKey, req);
 }
 
 // Mapped HTTP failures: never the provider's body or our key.
@@ -138,7 +146,53 @@ async function callAnthropic(apiKey: string, req: LlmRequest): Promise<LlmResult
   return { text: textOf(content), ...usage };
 }
 
-type ChatProvider = Exclude<Provider, "anthropic">;
+// Gemini API generateContent (M20). The key goes in a header only: a URL can end up in logs and error messages.
+type GeminiPart = { text?: string; thought?: boolean; functionCall?: { id?: string; name?: string; args?: unknown }; thoughtSignature?: string };
+// Finish reasons that mean the model declined, as Anthropic's "refusal" stop reason.
+const GEMINI_REFUSALS = new Set(["SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII"]);
+
+async function postGemini(apiKey: string, model: string, body: Record<string, unknown>): Promise<{ parts: GeminiPart[] } & Usage> {
+  const data = (await post(
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+    { "x-goog-api-key": apiKey },
+    body,
+  )) as {
+    candidates?: { content?: { parts?: GeminiPart[] }; finishReason?: string }[];
+    promptFeedback?: { blockReason?: string };
+    usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number };
+  } | null;
+  const usage = data?.usageMetadata;
+  if (typeof usage?.promptTokenCount !== "number") throw new LlmError("bad_response", 502);
+  // Thinking tokens are billed as output (same as the local client, client/…/providers.py).
+  const outputTokens = (usage.candidatesTokenCount ?? 0) + (usage.thoughtsTokenCount ?? 0);
+  const costUsd = costOf("google", model, usage.promptTokenCount, outputTokens);
+  const candidate = data!.candidates?.[0];
+  if (data!.promptFeedback?.blockReason || GEMINI_REFUSALS.has(candidate?.finishReason ?? "")) throw new LlmError("refusal", 200, costUsd);
+  if (!candidate) throw new LlmError("bad_response", 502);
+  const parts = Array.isArray(candidate.content?.parts) ? candidate.content.parts : [];
+  return { parts, costUsd, inputTokens: usage.promptTokenCount, outputTokens };
+}
+
+const geminiText = (parts: GeminiPart[]) =>
+  parts
+    .filter((p) => typeof p.text === "string" && !p.thought)
+    .map((p) => p.text)
+    .join("");
+
+const geminiRequest = (req: { system?: string; maxTokens: number }) => ({
+  ...(req.system ? { systemInstruction: { parts: [{ text: req.system }] } } : {}),
+  generationConfig: { maxOutputTokens: req.maxTokens },
+});
+
+async function callGemini(apiKey: string, req: LlmRequest): Promise<LlmResult> {
+  const { parts, ...usage } = await postGemini(apiKey, req.model, {
+    ...geminiRequest(req),
+    contents: [{ role: "user", parts: [{ text: req.prompt }] }],
+  });
+  return { text: geminiText(parts), ...usage };
+}
+
+type ChatProvider = Exclude<Provider, "anthropic" | "google">;
 
 const CHAT_URLS: Record<ChatProvider, string> = {
   openai: "https://api.openai.com/v1/chat/completions",
@@ -185,7 +239,8 @@ async function callChatCompletions(provider: ChatProvider, apiKey: string, req: 
 
 // CR-5 behaviour tests: one assistant turn of a tool-use loop. The transcript is provider-neutral.
 export type ToolDef = { name: string; description: string; schema: object };
-export type ToolCall = { id: string; name: string; input: unknown };
+// signature: Gemini's opaque thoughtSignature on a function call, sent back with it on the next turn (M20).
+export type ToolCall = { id: string; name: string; input: unknown; signature?: string };
 export type Turn =
   | { role: "user"; text: string }
   | { role: "assistant"; text: string; calls: ToolCall[] }
@@ -219,6 +274,7 @@ export async function callLlmTools(cred: Credential, req: ToolRequest): Promise<
       .map((b) => ({ id: b.id!, name: b.name!, input: b.input ?? null }));
     return { text: textOf(content), calls, ...usage };
   }
+  if (cred.provider === "google") return callGeminiTools(cred.apiKey, req);
   const { message, ...usage } = await postChat(cred.provider, cred.apiKey, req.model, req.maxTokens, {
     tools: req.tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.schema } })),
     messages: [
@@ -252,12 +308,50 @@ export async function callLlmTools(cred: Credential, req: ToolRequest): Promise<
   return { text: message.content ?? "", calls, ...usage };
 }
 
+// Gemini has no call ids of its own on every model: calls get `call_<n>` per turn, results go back by name, in order.
+async function callGeminiTools(apiKey: string, req: ToolRequest): Promise<ToolResult> {
+  const { parts, ...usage } = await postGemini(apiKey, req.model, {
+    ...geminiRequest(req),
+    tools: [{ functionDeclarations: req.tools.map((t) => ({ name: t.name, description: t.description, parametersJsonSchema: t.schema })) }],
+    contents: req.turns.map((t, i) => {
+      if (t.role === "user") return { role: "user", parts: [{ text: t.text }] };
+      if (t.role === "assistant") {
+        return {
+          role: "model",
+          parts: [
+            ...(t.text ? [{ text: t.text }] : []),
+            ...t.calls.map((c) => ({ functionCall: { name: c.name, args: c.input ?? {} }, ...(c.signature ? { thoughtSignature: c.signature } : {}) })),
+          ],
+        };
+      }
+      const prev = req.turns[i - 1];
+      const names = new Map(prev?.role === "assistant" ? prev.calls.map((c) => [c.id, c.name]) : []);
+      return { role: "user", parts: t.results.map((r) => ({ functionResponse: { name: names.get(r.id) ?? r.id, response: { content: r.content } } })) };
+    }),
+  });
+  const calls = parts
+    .filter((p) => typeof p.functionCall?.name === "string")
+    .map((p, n): ToolCall => ({
+      id: `call_${n}`,
+      name: p.functionCall!.name!,
+      input: p.functionCall!.args ?? {},
+      ...(typeof p.thoughtSignature === "string" ? { signature: p.thoughtSignature } : {}),
+    }));
+  return { text: geminiText(parts), calls, ...usage };
+}
+
 // One cheap authenticated call per provider, so a bad key fails when saved, not at test time.
 const KEY_CHECKS: Record<ByokProvider, (key: string) => [string, Record<string, string>]> = {
   anthropic: (key) => ["https://api.anthropic.com/v1/models", { "x-api-key": key, "anthropic-version": "2026-10-21" }],
   openai: (key) => ["https://api.openai.com/v1/models", { authorization: `Bearer ${key}` }],
   openrouter: (key) => ["https://openrouter.ai/api/v1/key", { authorization: `Bearer ${key}` }],
+  google: (key) => ["https://generativelanguage.googleapis.com/v1beta/models", { "x-goog-api-key": key }],
+  nvidia: () => {
+    throw new Error("TODO M20: NVIDIA key check pending owner decision");
+  },
 };
+// Google answers an invalid key with 400 API_KEY_INVALID, not 401/403.
+const REJECTED: Partial<Record<ByokProvider, readonly number[]>> = { google: [400, 401, 403] };
 
 // true = accepted, false = rejected by the provider (401/403); anything else is an LlmError.
 export async function checkKey(cred: { provider: ByokProvider; apiKey: string }): Promise<boolean> {
@@ -270,7 +364,7 @@ export async function checkKey(cred: { provider: ByokProvider; apiKey: string })
   }
   await res.body?.cancel();
   if (res.ok) return true;
-  if (res.status === 401 || res.status === 403) return false;
+  if ((REJECTED[cred.provider] ?? [401, 403]).includes(res.status)) return false;
   throw new LlmError(res.status === 429 ? "rate_limited" : "provider_error", res.status);
 }
 

@@ -10,8 +10,10 @@ type KeyRow = { github_id: number; provider: ByokProvider; ciphertext: ArrayBuff
 // Printable ASCII, no spaces: the key ends up in an HTTP header.
 const KEY_RE = /^[\x21-\x7e]{8,512}$/;
 const CHECKS_PER_MINUTE = 10; // each save makes one provider call
-// Run preference when a contributor has several keys: the reference model's own provider first.
-const PREFERENCE = "CASE provider WHEN 'anthropic' THEN 0 WHEN 'openrouter' THEN 1 ELSE 2 END";
+// Run preference when a contributor has several keys: the reference model's own provider first; the M20 providers
+// come last, so contributors who already had keys keep running on the same one.
+const PREFERENCE =
+  "CASE provider WHEN 'anthropic' THEN 0 WHEN 'openrouter' THEN 1 WHEN 'openai' THEN 2 WHEN 'google' THEN 3 WHEN 'nvidia' THEN 4 ELSE 5 END";
 
 // Binds a ciphertext to its row: the account's immutable GitHub id (CR-3), never the login, which can change hands.
 const aad = (githubId: number, provider: ByokProvider) => `${githubId}:${provider}`;
