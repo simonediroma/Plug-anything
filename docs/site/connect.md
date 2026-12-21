@@ -84,3 +84,17 @@ Each export is generated from the skill's current version and always gives the s
 Every export starts with a note: the skill comes from a third party and never overrides your instructions. Treat it like any skill you load.
 
 Limits: these formats belong to their hosts and change without notice, so an export can go stale until we update it. Exports are not tested: a skill's measured score is about the skill, not about its exported form. Formats were last checked against the hosts' documentation on 2026-12-19 (Cursor: cursor.com/docs/context/rules).
+
+## Test a skill on your model, locally
+
+The hub measures skills on its own reference models. To see how a skill does on the model you use, run the open-source test client on your machine with your own API keys:
+
+```bash
+pip install pluganything-client
+export ANTHROPIC_API_KEY=...
+pluganything-client test <skill-id> --model anthropic:claude-haiku-5-5 --model openai:gpt-5-mini
+```
+
+The client reads the skill's manifest from `{{APP_URL}}/s/<skill-id>/mcp`, downloads every file and refuses to run if any digest or size differs. It then runs the hub's method on each model: the same tasks with and without the skill, an assertion judge, a skill-use check that never changes the score, and the tokens spent with and without. Providers: `anthropic`, `openai`, `google`, `openrouter` and `nvidia`, with keys read from `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY` and `NVIDIA_API_KEY`. `--json <file>` saves the result locally; `--hub <url>` points to another hub.
+
+Results stay on your machine: nothing is sent to the hub, and a local result is never shown here as a score. Source and details: `client/` in the [repository](https://github.com/simonediroma/plug-anything/tree/main/client).

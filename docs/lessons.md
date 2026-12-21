@@ -116,3 +116,9 @@ Consolidated patterns and errors to avoid. Seeded from the translator prototype 
 - **An auxiliary check never costs the score:** a skill-use reply still invalid after the retry is "not measured" with our reason on `test_runs.reason`; only provider errors propagate (PR #56 review).
 - **Scores are kept per version, not deleted:** content addressing means a version that becomes current again (A → B → A) has the same bytes, so `ingestSkill` restores "verified" if it has a text score and readers show its rows again; nothing deletes `skill_scores`.
 - **Escape every variant of a closing tag:** `wrap()` neutralises `</tag>` case-insensitively and with any inner spacing (`</SKILL >`), as `&lt;/tag&gt;`; more untrusted text is wrapped since M16 (descriptions, generated tasks, answers).
+
+## From M21 (2026-12-21)
+
+- **The test method lives in two languages:** `client/src/pluganything_client/method.py` mirrors `worker/src/tests/{plan,run,judge,skill-use,context}.ts` (prompts, `wrap()`, 3 tasks, one judge retry, 64 KiB context). A change to the Worker's plan, judge, skill-use or run prompts must be made in `client/` in the same PR, or local and hub scores measure different things (CR-8 risk). Independent tasks (M16 option A) are not mirrored: the client labels tasks `author` or `generated-from-skill` only.
+- **The version digest can be recomputed by anyone:** sha256 of the canonical manifest JSON (files sorted by path as JS sorts strings, i.e. UTF-16 code units; `JSON.stringify` = `json.dumps(separators=(",", ":"), ensure_ascii=False)`). The client checks each file digest and size, then derives the version digest from the verified manifest.
+- **Local results never reach the hub (D1):** the client has one `httpx.Client` with redirects off; tests record every outbound host through `httpx.MockTransport`.

@@ -77,7 +77,7 @@ def main(argv: list[str] | None = None, *, transport: httpx.BaseTransport | None
         except ValueError as e:
             print(f"error: {e}", file=err)
             return 2
-        except (RuntimeError, httpx.HTTPError, KeyError, TypeError) as e:
+        except (RuntimeError, httpx.HTTPError, KeyError, TypeError, AttributeError) as e:
             print(f"error: could not read the skill from the hub ({type(e).__name__}: {e})", file=err)
             return 1
         print(f"Skill {skill.skill_id} @ {skill.version_digest} from {args.hub.rstrip('/')}")
