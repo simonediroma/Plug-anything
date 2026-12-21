@@ -1,5 +1,5 @@
 import { AppError } from "../lib/errors";
-import { PROVIDERS, supportedModels } from "../lib/llm";
+import { BYOK_PROVIDERS, supportedModels } from "../lib/llm";
 import { html } from "../site/html";
 import { htmlPage } from "../site/layout";
 import { assertSameOrigin, sessionUser, type SessionUser } from "./oauth";
@@ -43,12 +43,12 @@ ${keys.map(
 <h2>Add or replace a key</h2>
 <form method="post" action="${PATH}">
 <label for="provider">Provider</label>
-<select id="provider" name="provider">${PROVIDERS.map((p) => html`<option value="${p}">${p}</option>`)}</select>
+<select id="provider" name="provider">${BYOK_PROVIDERS.map((p) => html`<option value="${p}">${p}</option>`)}</select>
 <label for="key">API key</label>
 <input id="key" name="key" type="password" autocomplete="off" required minlength="8" maxlength="512">
 <label for="model">Model (optional)</label>
 <input id="model" name="model" aria-describedby="model-help">
-<p id="model-help">Leave empty to use ${env.TEST_MODEL}. Supported: ${PROVIDERS.map((p) => `${p}: ${supportedModels(p).join(", ")}`).join("; ")}.</p>
+<p id="model-help">Leave empty to use ${env.TEST_MODEL}. Supported: ${BYOK_PROVIDERS.map((p) => `${p}: ${supportedModels(p).join(", ")}`).join("; ")}.</p>
 <button type="submit">Check and save key</button>
 </form>`
     : html`<h1>Contributor API keys</h1>
