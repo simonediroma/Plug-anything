@@ -58,7 +58,8 @@ def parse_json_object(text: str):
 
 
 def _is_text(v) -> bool:
-    return isinstance(v, str) and v.strip() != "" and len(v) <= MAX_TEXT
+    # Length in UTF-16 code units, as JS `length` counts it on the Worker.
+    return isinstance(v, str) and v.strip() != "" and len(v.encode("utf-16-le")) // 2 <= MAX_TEXT
 
 
 def to_task(v) -> Optional[dict]:

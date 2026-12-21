@@ -26,6 +26,7 @@ Options:
 - `--model provider:model` — repeatable. The model name is written as the provider writes it (`nvidia:meta/llama-3.3-70b-instruct`, `openrouter:anthropic/claude-haiku-5-5`).
 - `--hub URL` — another hub, such as a company instance (default `https://pluganything.com`). HTTPS only; `http://localhost` for a local hub.
 - `--json FILE` — also write the results to a local file.
+- `--trust-env` — honour `HTTPS_PROXY`/`HTTP_PROXY`, `SSL_CERT_FILE` and `~/.netrc`. Off by default, so a netrc entry can never add credentials to the hub request. Turn it on behind a corporate proxy or a custom CA.
 
 | Provider | Key variable | Endpoint |
 |---|---|---|
@@ -35,7 +36,9 @@ Options:
 | `openrouter` | `OPENROUTER_API_KEY` | `openrouter.ai` |
 | `nvidia` | `NVIDIA_API_KEY` | `integrate.api.nvidia.com` |
 
-Keys are read from these variables only. They are never printed, logged or written to `--json`, and there is no option to pass one on the command line. A model whose key is missing is skipped with a message.
+Keys are read from these variables only. They are never printed, logged or written to `--json`, and there is no option to pass one on the command line. A model whose key is missing is skipped with a message; a key that cannot be one (spaces, newlines, non-ASCII) is skipped as `invalid_key`, naming the variable but never the value.
+
+Requests use the same parameters as the hub's runner: low effort on Anthropic (`output_config.effort`) and OpenAI (`reasoning_effort`).
 
 ## What it measures
 
@@ -48,11 +51,11 @@ For each model:
 
 You pay your provider for every call, judge calls included.
 
-Exit codes: `0` at least one model ran, `1` no model ran or the hub could not be read, `2` the skill was refused (a digest or size mismatch, an unsafe path, or over the SEP-2640 limits of 512 files and 16 MiB) or the arguments are invalid.
+Exit codes: `0` at least one model ran, `1` no model ran or the hub could not be read, `2` the skill was refused or the arguments are invalid. A skill is refused for a digest or size mismatch, a malformed size or digest, an unsafe path, duplicate paths or paths that differ only in case, a path that is both a file and a directory, a hub response larger than the declared file allows, or the SEP-2640 limits of 512 files and 16 MiB.
 
 ## Trust
 
-Skill content is third-party and untrusted. The client never executes it: files go to a temporary directory that is deleted after the run, and paths that leave it (`..`, absolute paths, symlinks) are refused. Skill text enters prompts only inside delimited blocks that tell the model it is untrusted data. The client talks to the hub and to the providers you chose, nothing else.
+Skill content is third-party and untrusted. The client never executes it and never writes it to disk: verified bytes stay in memory, so no manifest path (`..`, absolute, a Windows drive letter or device name) can reach your filesystem. Skill text enters prompts only inside delimited blocks that tell the model it is untrusted data. The client talks to the hub and to the providers you chose, nothing else, with redirects off.
 
 ## Develop
 
@@ -62,5 +65,16 @@ pip install -e '.[test]'
 python -m pytest
 python -m build
 ```
+
+## Release (maintainers)
+
+`.github/workflows/client-release.yml` publishes to PyPI with trusted publishing when a `client-v<version>` tag matching `pyproject.toml` is pushed. Owner setup, once, before the first tag:
+
+1. Create the PyPI project `pluganything-client` and add a trusted publisher: this repository, workflow `client-release.yml`, environment `pypi`.
+2. In GitHub → Settings → Environments → `pypi`: add a required reviewer, and a deployment rule that allows only tags matching `client-v*`.
+3. In GitHub → Settings → Rules: add a tag ruleset for `client-v*` so only maintainers can create, move or delete those tags.
+4. Push `client-v0.1.0` from a commit on `main`.
+
+`pypa/gh-action-pypi-publish@release/v1` follows a moving branch, like the other actions here follow major tags; pin a commit if you prefer.
 
 License: MIT.

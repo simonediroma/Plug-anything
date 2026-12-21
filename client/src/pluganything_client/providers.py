@@ -27,6 +27,8 @@ GOOGLE_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:ge
 # Model names as each provider writes them. Google's goes into the URL path, so it has no "/".
 MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$")
 GOOGLE_MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.-]{0,127}$")
+# An API key is one token of printable ASCII: anything else cannot go in an HTTP header.
+KEY_RE = re.compile(r"^[\x21-\x7e]+$")
 
 
 @dataclass
@@ -44,18 +46,28 @@ class ProviderError(Exception):
         self.status = status
 
 
+class InvalidKey(Exception):
+    """The key variable is set but cannot be a key. Names the variable, never the value."""
+
+    def __init__(self, provider: str):
+        super().__init__(f"{KEY_ENV[provider]} is not a valid key (invalid_key)")
+
+
 def parse_ref(ref: str) -> tuple[str, str]:
     provider, sep, model = ref.partition(":")
     if not sep or provider not in KEY_ENV:
         raise ValueError(f"model must be provider:model with provider in {', '.join(KEY_ENV)}: {ref!r}")
     pattern = GOOGLE_MODEL_RE if provider == "google" else MODEL_RE
-    if not pattern.match(model) or ".." in model:
+    if not pattern.fullmatch(model) or ".." in model:
         raise ValueError(f"invalid model name: {ref!r}")
     return provider, model
 
 
 def key_for(provider: str, environ: Mapping[str, str] = os.environ) -> str | None:
-    return environ.get(KEY_ENV[provider]) or None
+    key = environ.get(KEY_ENV[provider]) or None
+    if key is not None and not KEY_RE.fullmatch(key):
+        raise InvalidKey(provider)
+    return key
 
 
 def post(client: httpx.Client, provider: str, url: str, headers: dict, body: dict) -> dict:
@@ -79,7 +91,14 @@ def call(client: httpx.Client, provider: str, model: str, key: str, *, system: s
                 provider,
                 ANTHROPIC_URL,
                 {"x-api-key": key, "anthropic-version": "2026-10-21"},
-                {"model": model, "max_tokens": max_tokens, **({"system": system} if system else {}), "messages": [{"role": "user", "content": prompt}]},
+                # Same request as the Worker (lib/llm.ts postAnthropic): low effort keeps tests cheap.
+                {
+                    "model": model,
+                    "output_config": {"effort": "low"},
+                    "max_tokens": max_tokens,
+                    **({"system": system} if system else {}),
+                    "messages": [{"role": "user", "content": prompt}],
+                },
             )
             if data.get("stop_reason") == "refusal":
                 raise ProviderError(provider, "refusal", 200)
@@ -102,7 +121,8 @@ def call(client: httpx.Client, provider: str, model: str, key: str, *, system: s
             # Thinking tokens are billed as output.
             out = int(usage.get("candidatesTokenCount", 0)) + int(usage.get("thoughtsTokenCount", 0))
             return Reply("".join(p.get("text", "") for p in parts), int(usage["promptTokenCount"]), out)
-        limit = {"max_completion_tokens": max_tokens} if provider == "openai" else {"max_tokens": max_tokens}
+        # Same limits as the Worker (lib/llm.ts postChat): OpenAI reasoning models run at low effort.
+        limit = {"max_completion_tokens": max_tokens, "reasoning_effort": "low"} if provider == "openai" else {"max_tokens": max_tokens}
         data = post(
             client,
             provider,

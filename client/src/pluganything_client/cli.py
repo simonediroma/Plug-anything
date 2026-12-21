@@ -7,7 +7,6 @@ import argparse
 import json
 import os
 import sys
-import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Mapping
@@ -16,7 +15,7 @@ import httpx
 
 from .hub import FetchRefused, fetch_skill
 from .method import build_context, plan_for, run_test
-from .providers import KEY_ENV, ProviderError, call, key_for, parse_ref
+from .providers import KEY_ENV, InvalidKey, ProviderError, call, key_for, parse_ref
 
 DEFAULT_HUB = "https://pluganything.com"
 
@@ -29,6 +28,11 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     test.add_argument("--model", action="append", required=True, help="provider:model, repeatable; providers: " + ", ".join(KEY_ENV))
     test.add_argument("--hub", default=DEFAULT_HUB, help=f"hub base URL (default {DEFAULT_HUB})")
     test.add_argument("--json", type=Path, help="also write the results to this local file")
+    test.add_argument(
+        "--trust-env",
+        action="store_true",
+        help="honour proxy variables and ~/.netrc (off by default, so no netrc credential reaches the hub)",
+    )
     args = parser.parse_args(argv)
     try:
         args.refs = [parse_ref(m) for m in args.model]
@@ -68,16 +72,16 @@ def main(argv: list[str] | None = None, *, transport: httpx.BaseTransport | None
     args = parse_args(argv)
     err = sys.stderr
     # One client for every call; no redirects, so nothing reaches a host other than the hub and the chosen providers.
-    with httpx.Client(transport=transport, timeout=120, follow_redirects=False) as client, tempfile.TemporaryDirectory() as tmp:
+    with httpx.Client(transport=transport, timeout=120, follow_redirects=False, trust_env=args.trust_env) as client:
         try:
-            skill = fetch_skill(client, args.hub, args.skill_id, Path(tmp))
+            skill = fetch_skill(client, args.hub, args.skill_id)
         except FetchRefused as e:
             print(f"refused: {e}. Nothing was run.", file=err)
             return 2
         except ValueError as e:
             print(f"error: {e}", file=err)
             return 2
-        except (RuntimeError, httpx.HTTPError, KeyError, TypeError, AttributeError) as e:
+        except (RuntimeError, httpx.HTTPError, OSError, KeyError, TypeError, AttributeError) as e:
             print(f"error: could not read the skill from the hub ({type(e).__name__}: {e})", file=err)
             return 1
         print(f"Skill {skill.skill_id} @ {skill.version_digest} from {args.hub.rstrip('/')}")
@@ -85,7 +89,11 @@ def main(argv: list[str] | None = None, *, transport: httpx.BaseTransport | None
 
         results = []
         for (provider, model), ref in zip(args.refs, args.model):
-            key = key_for(provider, environ)
+            try:
+                key = key_for(provider, environ)
+            except InvalidKey as e:
+                print(f"skipped {ref}: {e}", file=err)
+                continue
             if key is None:
                 print(f"skipped {ref}: set {KEY_ENV[provider]} to test it", file=err)
                 continue

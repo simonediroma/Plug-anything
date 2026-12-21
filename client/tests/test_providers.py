@@ -3,7 +3,7 @@ import json
 import httpx
 import pytest
 
-from pluganything_client.providers import KEY_ENV, ProviderError, call, key_for, parse_ref
+from pluganything_client.providers import KEY_ENV, InvalidKey, ProviderError, call, key_for, parse_ref
 
 KEY = "sk-test-secret-123"
 
@@ -48,7 +48,7 @@ def test_parse_ref(ref, expected):
 
 
 @pytest.mark.parametrize(
-    "ref", ["claude-haiku-5-5", "mistral:x", "openai:", "google:models/../x", "google:a/b", "openai:a b", "nvidia:../x"]
+    "ref", ["claude-haiku-5-5", "mistral:x", "openai:", "google:models/../x", "google:a/b", "openai:a b", "nvidia:../x", "openai:gpt\n"]
 )
 def test_parse_ref_rejects_bad_refs(ref):
     with pytest.raises(ValueError):
@@ -63,7 +63,14 @@ def test_anthropic():
     assert str(req.url) == "https://api.anthropic.com/v1/messages"
     assert req.headers["x-api-key"] == KEY
     body = json.loads(req.content)
-    assert body == {"model": "claude-haiku-5-5", "max_tokens": 100, "system": "sys", "messages": [{"role": "user", "content": "p"}]}
+    # Same request as the Worker's postAnthropic (worker/src/lib/llm.ts), low effort included.
+    assert body == {
+        "model": "claude-haiku-5-5",
+        "output_config": {"effort": "low"},
+        "max_tokens": 100,
+        "system": "sys",
+        "messages": [{"role": "user", "content": "p"}],
+    }
 
 
 @pytest.mark.parametrize(
@@ -83,7 +90,10 @@ def test_chat_completions_providers(provider, url):
     assert req.headers["authorization"] == f"Bearer {KEY}"
     body = json.loads(req.content)
     assert body["messages"] == [{"role": "user", "content": "p"}]
-    assert body[("max_completion_tokens" if provider == "openai" else "max_tokens")] == 100
+    # Same limits as the Worker's postChat: OpenAI reasoning models run at low effort.
+    limits = {k: body[k] for k in ("max_tokens", "max_completion_tokens", "reasoning_effort") if k in body}
+    expected = {"max_completion_tokens": 100, "reasoning_effort": "low"} if provider == "openai" else {"max_tokens": 100}
+    assert limits == expected
 
 
 def test_google_sends_the_key_in_a_header_never_in_the_url():
@@ -125,3 +135,11 @@ def test_network_failure_is_a_provider_error():
 
     with pytest.raises(ProviderError, match="provider_error"):
         call(httpx.Client(transport=httpx.MockTransport(boom)), "anthropic", "m", KEY, system=None, prompt="p", max_tokens=10)
+
+
+@pytest.mark.parametrize("bad", ["sk-abc\n", "sk-ab c", "sk-\u00e8", "sk-\x00"])
+def test_an_invalid_key_is_reported_by_variable_never_by_value(bad):
+    with pytest.raises(InvalidKey) as err:
+        key_for("openai", {"OPENAI_API_KEY": bad})
+    assert "OPENAI_API_KEY" in str(err.value) and "invalid_key" in str(err.value)
+    assert bad.strip() not in str(err.value)
