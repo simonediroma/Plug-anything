@@ -133,3 +133,11 @@ Consolidated patterns and errors to avoid. Seeded from the translator prototype 
 - **A global gate needs its own error mapping:** anything it throws (network, KV 429, malformed keys) must still become the central `{error}` body with the private headers and the log line, never the runtime's raw 500.
 - **Clock skew:** Access sets `nbf = iat`; `exp`/`nbf` are checked with a 60 s leeway so a Worker clock a few seconds behind does not cause sporadic 401s.
 - **Static assets are served before the Worker:** only Access (or `[assets] run_worker_first = true`) protects them, and Access never covers `*.workers.dev` or preview URLs.
+
+## From M20 (2026-12-21)
+
+- **Check that a key check checks the key:** NVIDIA's `GET /v1/models` answers 200 with no key and with an invalid one, so it validates nothing. The NVIDIA check is one `POST /v1/chat/completions` on a priced free-tier model with `max_tokens: 1` (owner decision, option A); 401/403 → `key_rejected`, 429/5xx → temporary `provider_unavailable`, the key not saved.
+- **Not every provider says 401 for a bad key:** Google answers `400 API_KEY_INVALID`; its check treats 400, 401 and 403 as rejected. Probe the real error status with a fake key before mapping it.
+- **Gemini keys go in `x-goog-api-key`, never `?key=`:** a URL ends up in logs and error messages. The model in the URL path comes only from `PRICES` (and is URI-encoded).
+- **Gemini tool calls carry state:** function calls may come with a `thoughtSignature` that must go back on the next turn (kept as `ToolCall.signature`); function responses are matched by name, so results are mapped back through the previous assistant turn's call ids.
+- **Rebuild a table to change a CHECK, with a test on seeded rows:** `CREATE new → INSERT … SELECT → DROP → RENAME` in one migration; the test recreates the old table, seeds encrypted rows, applies the migration as one `DB.batch` and compares every row and its decryption (AAD unchanged).
