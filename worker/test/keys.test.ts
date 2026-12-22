@@ -304,10 +304,10 @@ describe("/api/keys", () => {
     expect(plain).toBe(USER_KEY);
   });
 
-  it("an invalid Google key (Google answers 400) or NVIDIA key is a 400 that never echoes the provider body", async () => {
+  it("an invalid Google or NVIDIA key is a 400 that never echoes the provider body", async () => {
     const cookie = await signIn();
     for (const [provider, model, status] of [
-      ["google", "gemini-3.5-flash-lite", 400],
+      ["google", "gemini-3.5-flash-lite", 401],
       ["nvidia", "qwen/qwen4-35b-a3b", 401],
     ] as const) {
       fakeFetch({ keyStatus: status });
@@ -317,6 +317,27 @@ describe("/api/keys", () => {
       expect(text).not.toContain(USER_KEY);
       expect(text).not.toContain("bad key");
       expect(JSON.parse(text)).toMatchObject({ error: { code: "key_rejected" } });
+    }
+    expect(await env.DB.prepare("SELECT count(*) AS n FROM contributor_keys").first("n")).toBe(0);
+  });
+
+  it("NVIDIA 404/402/400 and a Google 400 that is not API_KEY_INVALID get their own 400s, not 'retry later'", async () => {
+    const cookie = await signIn();
+    const cases = [
+      ["nvidia", "z-ai/glm-5.3-flash", 404, "model_unavailable"],
+      ["nvidia", "z-ai/glm-5.3-flash", 402, "payment_required"],
+      ["nvidia", "z-ai/glm-5.3-flash", 400, "check_failed"],
+      ["google", "gemini-3.5-flash-lite", 400, "key_unusable"], // fakeFetch's 400 body has no API_KEY_INVALID reason
+    ] as const;
+    for (const [provider, model, status, code] of cases) {
+      const seen = fakeFetch({ keyStatus: status });
+      const res = await call("/api/keys", json({ provider, key: USER_KEY, model }, cookie));
+      expect(res.status, code).toBe(400);
+      const text = await res.text();
+      expect(text).not.toContain(USER_KEY);
+      expect(text).not.toContain("bad key");
+      expect(JSON.parse(text)).toMatchObject({ error: { code } });
+      if (provider === "nvidia") expect(JSON.parse(String(seen.at(-1)!.init!.body)).model).toBe(model);
     }
     expect(await env.DB.prepare("SELECT count(*) AS n FROM contributor_keys").first("n")).toBe(0);
   });

@@ -115,7 +115,8 @@ describe("google provider (M20)", () => {
     expect(calls[0]!.body).toEqual({
       systemInstruction: { parts: [{ text: "S" }] },
       contents: [{ role: "user", parts: [{ text: "p" }] }],
-      generationConfig: { maxOutputTokens: 10 },
+      // Pinned low thinking, as Anthropic (effort low) and OpenAI (reasoning_effort low): not each model's default.
+      generationConfig: { maxOutputTokens: 10, thinkingConfig: { thinkingLevel: "low" } },
     });
   });
 
@@ -133,6 +134,7 @@ describe("google provider (M20)", () => {
       { id: "call_0", name: "turn", input: { yaw: 30 }, signature: "sig-1" },
       { id: "call_1", name: "stop", input: {} },
     ]);
+    expect(calls[0]!.body.generationConfig).toEqual({ maxOutputTokens: 100, thinkingConfig: { thinkingLevel: "low" } });
     expect(calls[0]!.body.tools).toEqual([
       {
         functionDeclarations: [
@@ -208,33 +210,57 @@ describe("google provider (M20)", () => {
   });
 });
 
-describe("checkKey (M20)", () => {
-  function keySpy(status: number) {
+describe("checkKey Google (M20)", () => {
+  function keySpy(status: number, body: unknown = { error: { message: "API key not valid AIza-secret" } }) {
     const seen: { url: string; headers: Headers; method: string }[] = [];
     vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
       seen.push({ url: String(url), headers: new Headers(init?.headers), method: init?.method ?? "GET" });
-      return new Response('{"error":"API key not valid AIza-secret"}', { status });
+      return Response.json(body, { status });
     });
     return seen;
   }
+  const invalidKey = {
+    error: {
+      code: 400,
+      message: "API key not valid AIza-secret",
+      status: "INVALID_ARGUMENT",
+      details: [{ "@type": "type.googleapis.com/google.rpc.ErrorInfo", reason: "API_KEY_INVALID" }],
+    },
+  };
 
   it("checks a Google key with one GET /v1beta/models, key in the header", async () => {
-    const seen = keySpy(200);
-    expect(await checkKey({ provider: "google", apiKey: "AIza-secret" })).toBe(true);
+    const seen = keySpy(200, {});
+    expect(await checkKey({ provider: "google", apiKey: "AIza-secret" })).toBe("accepted");
     expect(seen).toEqual([{ url: "https://generativelanguage.googleapis.com/v1beta/models", headers: expect.any(Headers), method: "GET" }]);
     expect(seen[0]!.headers.get("x-goog-api-key")).toBe("AIza-secret");
   });
 
-  it.each([400, 401, 403])("Google answering %i means the key is rejected", async (status) => {
-    keySpy(status);
-    expect(await checkKey({ provider: "google", apiKey: "AIza-secret" })).toBe(false);
+  it("400 with reason API_KEY_INVALID, 401 and 403 mean the key is rejected", async () => {
+    for (const [status, body] of [
+      [400, invalidKey],
+      [401, {}],
+      [403, {}],
+    ] as const) {
+      keySpy(status, body);
+      expect(await checkKey({ provider: "google", apiKey: "AIza-secret" }), String(status)).toBe("rejected");
+      vi.restoreAllMocks();
+    }
   });
 
-  it("Google errors other than a rejection are LlmErrors without the body", async () => {
+  it("any other 400 (e.g. unsupported location, or no readable reason) is 'unusable', not a rejected key", async () => {
+    const location = { error: { code: 400, message: "User location is not supported for the API use.", status: "FAILED_PRECONDITION" } };
+    for (const body of [location, "not json", { error: { details: "x" } }]) {
+      keySpy(400, body);
+      expect(await checkKey({ provider: "google", apiKey: "AIza-secret" })).toBe("unusable");
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("Google 429/5xx are temporary LlmErrors without the body", async () => {
     keySpy(503);
     const err = await checkKey({ provider: "google", apiKey: "AIza-secret" }).catch((e) => e);
     expect(err).toBeInstanceOf(LlmError);
-    expect(String(err.message)).not.toMatch(/secret/);
+    expect(String(err.message)).not.toMatch(/secret|valid/);
   });
 });
 
@@ -247,21 +273,33 @@ describe("checkKey NVIDIA (M20, owner option A)", () => {
     });
     return seen;
   }
+  const GLM = "z-ai/glm-5.3-flash";
 
-  it("makes one 1-token completion on a priced model (GET /v1/models accepts any key)", async () => {
+  it("makes one 1-token completion on the model being saved (GET /v1/models accepts any key)", async () => {
     const seen = keySpy(200);
-    expect(await checkKey({ provider: "nvidia", apiKey: "nvapi-secret" })).toBe(true);
+    expect(await checkKey({ provider: "nvidia", apiKey: "nvapi-secret", model: GLM })).toBe("accepted");
     expect(seen).toHaveLength(1);
     expect(seen[0]).toMatchObject({ url: NVIDIA_URL, method: "POST" });
     expect(seen[0]!.headers.get("authorization")).toBe("Bearer nvapi-secret");
-    const body = seen[0]!.body as { model: string; max_tokens: number; messages: unknown[] };
-    expect(body).toEqual({ model: body.model, max_tokens: 1, messages: [{ role: "user", content: "hi" }] });
-    expect(supportedModels("nvidia")).toContain(body.model);
+    expect(seen[0]!.body).toEqual({ model: GLM, max_tokens: 1, messages: [{ role: "user", content: "hi" }] });
   });
 
-  it.each([401, 403])("NVIDIA answering %i means the key is rejected", async (status) => {
+  it("without a model, the check uses the first priced NVIDIA model", async () => {
+    const seen = keySpy(200);
+    expect(await checkKey({ provider: "nvidia", apiKey: "nvapi-secret" })).toBe("accepted");
+    expect((seen[0]!.body as { model: string }).model).toBe(supportedModels("nvidia")[0]);
+  });
+
+  it.each([
+    [401, "rejected"],
+    [403, "rejected"],
+    [404, "model_unavailable"],
+    [402, "payment_required"],
+    [400, "bad_request"],
+    [422, "bad_request"],
+  ])("NVIDIA answering %i is %s", async (status, result) => {
     keySpy(status);
-    expect(await checkKey({ provider: "nvidia", apiKey: "nvapi-secret" })).toBe(false);
+    expect(await checkKey({ provider: "nvidia", apiKey: "nvapi-secret", model: GLM })).toBe(result);
   });
 
   it.each([
@@ -270,7 +308,7 @@ describe("checkKey NVIDIA (M20, owner option A)", () => {
     [503, "provider_error"],
   ])("NVIDIA answering %i is a temporary error (%s), not a rejection, without the body", async (status, code) => {
     keySpy(status);
-    const err = await checkKey({ provider: "nvidia", apiKey: "nvapi-secret" }).catch((e) => e);
+    const err = await checkKey({ provider: "nvidia", apiKey: "nvapi-secret", model: GLM }).catch((e) => e);
     expect(err).toBeInstanceOf(LlmError);
     expect(err).toMatchObject({ code, status });
     expect(String(err.message)).not.toMatch(/secret|invalid/);

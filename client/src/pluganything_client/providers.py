@@ -23,6 +23,8 @@ CHAT_URLS = {
 }
 ANTHROPIC_URL = "https://api.anthropic.com/v1/messages"
 GOOGLE_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+# Finish reasons that mean the model declined (lib/llm.ts GEMINI_REFUSALS).
+GOOGLE_REFUSALS = {"SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII"}
 
 # Model names as each provider writes them. Google's goes into the URL path, so it has no "/".
 MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$")
@@ -113,14 +115,21 @@ def call(client: httpx.Client, provider: str, model: str, key: str, *, system: s
                 {
                     **({"systemInstruction": {"parts": [{"text": system}]}} if system else {}),
                     "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-                    "generationConfig": {"maxOutputTokens": max_tokens},
+                    # Same as the Worker (lib/llm.ts geminiRequest): low thinking, pinned.
+                    "generationConfig": {"maxOutputTokens": max_tokens, "thinkingConfig": {"thinkingLevel": "low"}},
                 },
             )
             usage = data["usageMetadata"]
-            parts = data["candidates"][0].get("content", {}).get("parts", [])
-            # Thinking tokens are billed as output.
+            int(usage["promptTokenCount"])  # a reply without it is a bad response, refusal or not (as the Worker)
+            candidates = data.get("candidates") or []
+            # Same as the Worker (lib/llm.ts postGemini): a blocked prompt or a safety stop is a refusal.
+            if (data.get("promptFeedback") or {}).get("blockReason") or (candidates and candidates[0].get("finishReason") in GOOGLE_REFUSALS):
+                raise ProviderError(provider, "refusal", 200)
+            parts = candidates[0].get("content", {}).get("parts", [])
+            # Thinking tokens are billed as output; thought parts are not the answer.
             out = int(usage.get("candidatesTokenCount", 0)) + int(usage.get("thoughtsTokenCount", 0))
-            return Reply("".join(p.get("text", "") for p in parts), int(usage["promptTokenCount"]), out)
+            text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
+            return Reply(text, int(usage["promptTokenCount"]), out)
         # Same limits as the Worker (lib/llm.ts postChat): OpenAI reasoning models run at low effort.
         limit = {"max_completion_tokens": max_tokens, "reasoning_effort": "low"} if provider == "openai" else {"max_tokens": max_tokens}
         data = post(

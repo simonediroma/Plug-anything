@@ -181,7 +181,8 @@ const geminiText = (parts: GeminiPart[]) =>
 
 const geminiRequest = (req: { system?: string; maxTokens: number }) => ({
   ...(req.system ? { systemInstruction: { parts: [{ text: req.system }] } } : {}),
-  generationConfig: { maxOutputTokens: req.maxTokens },
+  // Low thinking, pinned like Anthropic's effort and OpenAI's reasoning_effort (each model's default differs).
+  generationConfig: { maxOutputTokens: req.maxTokens, thinkingConfig: { thinkingLevel: "low" } },
 });
 
 async function callGemini(apiKey: string, req: LlmRequest): Promise<LlmResult> {
@@ -342,36 +343,53 @@ async function callGeminiTools(apiKey: string, req: ToolRequest): Promise<ToolRe
 
 // One cheap authenticated call per provider, so a bad key fails when saved, not at test time.
 // NVIDIA's GET /v1/models answers 200 to any key or none (checked 2026-12-21), so its check is a 1-token completion
-// on a priced free-tier model (owner decision, M20).
-const KEY_CHECKS: Record<ByokProvider, (key: string) => [string, RequestInit]> = {
+// on the model being saved, or the first priced NVIDIA model (owner decision, M20; PR #63 review).
+const KEY_CHECKS: Record<ByokProvider, (key: string, model?: string) => [string, RequestInit]> = {
   anthropic: (key) => ["https://api.anthropic.com/v1/models", { headers: { "x-api-key": key, "anthropic-version": "2026-10-21" } }],
   openai: (key) => ["https://api.openai.com/v1/models", { headers: { authorization: `Bearer ${key}` } }],
   openrouter: (key) => ["https://openrouter.ai/api/v1/key", { headers: { authorization: `Bearer ${key}` } }],
   google: (key) => ["https://generativelanguage.googleapis.com/v1beta/models", { headers: { "x-goog-api-key": key } }],
-  nvidia: (key) => [
+  nvidia: (key, model) => [
     CHAT_URLS.nvidia,
     {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
-      body: JSON.stringify({ model: "qwen/qwen4-35b-a3b", max_tokens: 1, messages: [{ role: "user", content: "hi" }] }),
+      body: JSON.stringify({ model: model ?? supportedModels("nvidia")[0], max_tokens: 1, messages: [{ role: "user", content: "hi" }] }),
     },
   ],
 };
-// Google answers an invalid key with 400 API_KEY_INVALID, not 401/403.
-const REJECTED: Partial<Record<ByokProvider, readonly number[]>> = { google: [400, 401, 403] };
 
-// true = accepted, false = rejected by the provider (401/403, Google also 400); anything else (429, 5xx) is an LlmError.
-export async function checkKey(cred: { provider: ByokProvider; apiKey: string }): Promise<boolean> {
-  const [url, init] = KEY_CHECKS[cred.provider](cred.apiKey);
+// accepted; rejected = the key is bad (401/403, or Google's 400 API_KEY_INVALID); unusable = Google refused for another
+// reason (e.g. an unsupported location); model_unavailable = 404; payment_required = 402; bad_request = any other 4xx.
+// 429, 5xx and network failures are LlmErrors (temporary). The provider's body is never returned.
+export type KeyCheck = "accepted" | "rejected" | "unusable" | "model_unavailable" | "payment_required" | "bad_request";
+
+// Reads only Google's error reason codes from the body.
+async function googleKeyInvalid(res: Response): Promise<boolean> {
+  try {
+    const body = (await res.json()) as { error?: { details?: unknown } };
+    const details = body?.error?.details;
+    return Array.isArray(details) && details.some((d) => (d as { reason?: unknown } | null)?.reason === "API_KEY_INVALID");
+  } catch {
+    return false;
+  }
+}
+
+export async function checkKey(cred: { provider: ByokProvider; apiKey: string; model?: string }): Promise<KeyCheck> {
+  const [url, init] = KEY_CHECKS[cred.provider](cred.apiKey, cred.model);
   let res: Response;
   try {
     res = await fetch(url, init);
   } catch {
     throw new LlmError("provider_error", 503);
   }
+  if (cred.provider === "google" && res.status === 400) return (await googleKeyInvalid(res)) ? "rejected" : "unusable";
   await res.body?.cancel();
-  if (res.ok) return true;
-  if ((REJECTED[cred.provider] ?? [401, 403]).includes(res.status)) return false;
+  if (res.ok) return "accepted";
+  if (res.status === 401 || res.status === 403) return "rejected";
+  if (res.status === 402) return "payment_required";
+  if (res.status === 404) return "model_unavailable";
+  if (res.status >= 400 && res.status < 500 && res.status !== 429) return "bad_request";
   throw new LlmError(res.status === 429 ? "rate_limited" : "provider_error", res.status);
 }
 
