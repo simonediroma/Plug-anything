@@ -1,5 +1,6 @@
 /// <reference path="./md-modules.d.ts" />
 import connect from "../../../docs/site/connect.md";
+import company from "../../../docs/site/company.md";
 import contribute from "../../../docs/site/contribute.md";
 import extensions from "../../../docs/site/extensions.md";
 import { AppError } from "../lib/errors";
@@ -14,6 +15,7 @@ export const DOCS = [
   { slug: "connect", label: "Connect", md: connect, description: "Connect an agent to the Plug-Anything MCP hub, search skills and load them over SEP-2640." },
   { slug: "extensions", label: "Extensions", md: extensions, description: "The io.pluganything/* extensions, declared as proposals on top of existing standards." },
   { slug: "contribute", label: "Contribute", md: contribute, description: "Submit a skill as a pull request: format, licenses, measured tests, MCP Registry." },
+  { slug: "company", label: "Company", md: company, description: "Run your own private Plug-Anything instance for your company's agents: skills, MCP servers, scores on your models." },
 ] as const;
 
 type Doc = (typeof DOCS)[number];

@@ -4,7 +4,8 @@
 // PROVENANCE.json is sent as `provenance`, not as a skill file.
 // Env: INGEST_URL (default http://localhost:8787), INGEST_TOKEN (required),
 // ON_BEHALF_OF (optional: the PR author set by CI, overrides PROVENANCE.json),
-// ON_BEHALF_OF_ID (optional, CI only: that author's GitHub numeric id, sent as `onBehalfOfId` next to the provenance).
+// ON_BEHALF_OF_ID (optional, CI only: that author's GitHub numeric id, sent as `onBehalfOfId` next to the provenance),
+// CF_ACCESS_CLIENT_ID + CF_ACCESS_CLIENT_SECRET (optional: a company instance's Access service token, sent when both are set).
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
@@ -32,6 +33,8 @@ async function main(): Promise<void> {
   // The id and the login describe the same account: never pair a CI id with a login taken from the file.
   if (idEnv && !process.env.ON_BEHALF_OF) throw new Error("ON_BEHALF_OF_ID needs ON_BEHALF_OF");
   const onBehalfOfId = idEnv ? Number(idEnv) : undefined;
+  const { CF_ACCESS_CLIENT_ID: accessId, CF_ACCESS_CLIENT_SECRET: accessSecret } = process.env;
+  const access: Record<string, string> = accessId && accessSecret ? { "cf-access-client-id": accessId, "cf-access-client-secret": accessSecret } : {};
 
   let failed = 0;
   for (const dir of paths.flatMap(findSkills)) {
@@ -48,7 +51,7 @@ async function main(): Promise<void> {
       .map((p) => ({ path: p, contentBase64: readFileSync(join(dir, p)).toString("base64") }));
     const res = await fetch(url, {
       method: "POST",
-      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      headers: { ...access, authorization: `Bearer ${token}`, "content-type": "application/json" },
       body: JSON.stringify({ id, files, provenance, onBehalfOfId }),
     });
     const text = await res.text();

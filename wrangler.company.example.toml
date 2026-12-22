@@ -1,0 +1,85 @@
+# Company instance of Plug-Anything (M25, CR-9). Copy to wrangler.company.toml, replace every <...> placeholder,
+# and set the repository variable WRANGLER_CONFIG = wrangler.company.toml. Step by step: docs/company-instance.md.
+# worker/test/company-config.test.ts keeps the bindings in step with wrangler.toml (the public hub's config).
+name = "plug-anything"
+main = "worker/src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Only the custom domain, which the Access application covers. Access never covers *.workers.dev or preview URLs:
+# keep both off, or the instance is reachable without Access there.
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "<skills.example.com>", custom_domain = true }]
+
+[secrets]
+required = ["INGEST_TOKEN", "ANTHROPIC_API_KEY", "KEY_ENCRYPTION_KEY", "SESSION_SECRET", "GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET"]
+
+[vars]
+# Local dev and tests only: deploy.yml passes the real URL (repository variable APP_URL) with --var.
+APP_URL = "http://localhost:8787"
+# Exactly "company". Any other value except "public" answers 500 instance_misconfigured on every request.
+INSTANCE_MODE = "company"
+# Zero Trust team domain and the Access application's Audience (AUD) tag.
+ACCESS_TEAM_DOMAIN = "<your-team>.cloudflareaccess.com"
+ACCESS_AUD = "<access-application-aud-tag>"
+# Measured tests: `provider:model` refs, comma-separated; each needs a price in worker/src/lib/llm.ts and its
+# provider's project key as a Worker secret (ANTHROPIC_API_KEY, OPENAI_API_KEY, OPENROUTER_API_KEY, NVIDIA_API_KEY).
+TEST_MODEL = "claude-haiku-5-5"
+REFERENCE_MODELS = "anthropic:claude-haiku-5-5"
+# Optional `ref=ref` pairs (same model id on both sides); empty = no fallback.
+REFERENCE_FALLBACKS = ""
+# Monthly cap in USD for the runs paid with the project keys.
+TEST_MONTHLY_CAP_USD = "20"
+# Admin dashboard (/admin/stats, Basic auth on top of Access): optional, empty = those tabs say what is missing.
+CF_ZONE_ID = ""
+CF_WEB_ANALYTICS_SITE_TAG = ""
+CF_WEB_ANALYTICS_TOKEN = ""
+GSC_SITE = ""
+
+[[d1_databases]]
+binding = "DB"
+database_name = "plug-anything"
+database_id = "<d1-database-id>"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "SKILL_FILES"
+bucket_name = "plug-anything-skill-files"
+
+[[kv_namespaces]]
+binding = "CACHE"
+id = "<kv-namespace-id>"
+
+[[vectorize]]
+binding = "VECTORIZE"
+index_name = "skills-index"
+
+[ai]
+binding = "AI"
+
+[[analytics_engine_datasets]]
+binding = "AGENT_LOG"
+dataset = "plug_anything_activity"
+
+# The Worker runs first, so its Access check also covers the static files (defence in depth).
+[assets]
+directory = "./site/assets"
+binding = "ASSETS"
+run_worker_first = true
+
+[[queues.producers]]
+binding = "TEST_JOBS"
+queue = "test-jobs"
+
+# One job at a time keeps the monthly cap check race-free.
+[[queues.consumers]]
+queue = "test-jobs"
+max_batch_size = 1
+max_concurrency = 1
+max_retries = 3
+
+[[rules]]
+type = "Text"
+globs = ["**/*.md"]
+fallthrough = true

@@ -27,4 +27,6 @@ After changing `wrangler.toml`, regenerate `worker/env.d.ts`:
 npx wrangler types --env-interface Env --include-runtime false worker/env.d.ts
 ```
 
+Run a private instance for your company: `docs/company-instance.md`.
+
 The previous product (a skill-to-LLM translator) is archived, unmaintained, in `docs/archive/translator-v2/`.
