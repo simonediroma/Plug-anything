@@ -50,6 +50,9 @@ jobs:
         env:
           INGEST_URL: ${{ secrets.APP_URL }}
           INGEST_TOKEN: ${{ secrets.INGEST_TOKEN }}
+          # Company instance only (docs/company-instance.md): the CI service token that gets past Access.
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           ACTOR: ${{ github.actor }}

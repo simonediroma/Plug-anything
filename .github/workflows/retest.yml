@@ -26,6 +26,9 @@ jobs:
           APP_URL: ${{ secrets.APP_URL }}
           INGEST_TOKEN: ${{ secrets.INGEST_TOKEN }}
           IDS: ${{ inputs.ids }}
+          # Company instance only (docs/company-instance.md): the CI service token that gets past Access.
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
         run: |
           set -euo pipefail
           if [ -z "$APP_URL" ] || [ -z "$INGEST_TOKEN" ]; then
@@ -54,7 +57,11 @@ jobs:
             fi
             body=$(jq -cn --argjson ids "$ids" '{ids: $ids}')
           fi
-          status=$(curl -sS -o response.json -w '%{http_code}' -X POST "$APP_URL/admin/retest" \
+          access=()
+          if [ -n "$CF_ACCESS_CLIENT_ID" ] && [ -n "$CF_ACCESS_CLIENT_SECRET" ]; then
+            access=(-H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET")
+          fi
+          status=$(curl -sS "${access[@]}" -o response.json -w '%{http_code}' -X POST "$APP_URL/admin/retest" \
             -H "authorization: Bearer $INGEST_TOKEN" -H "content-type: application/json" --data "$body")
           echo "HTTP $status"
           {
