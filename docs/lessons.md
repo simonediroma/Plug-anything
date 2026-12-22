@@ -158,3 +158,7 @@ Consolidated patterns and errors to avoid. Seeded from the translator prototype 
 - **A bundled JSON module cannot be mocked in the workers pool:** `vi.mock` reaches the test's own import, not the Worker's. Read the bundled value through an exported holder (`config.entries` in `hub/registry/listed.ts`) that tests replace and reset.
 - **Put the variant in the cache key, not in an invalidation step:** registry KV keys carry the mode and a digest of the listed servers, so public and company bodies never mix and a deploy that changes `config/servers.json` needs no generation bump.
 - **Reserve a namespace instead of checking today's names:** listed servers may not use `io.github.simonediroma/*`, which also blocks collisions with skills ingested later.
+
+## From the M25 deploy (2026-12-22)
+
+- **Never set `APP_URL` at job level in a workflow that runs tests:** the vitest pool reads it from the environment over `wrangler.toml`'s localhost value, so Origin checks, docs and site tests fail (26 failures in Deploy run 51075025258, after #66). PR checks did not catch it because only `deploy.yml` sets the variable. The job-level name is `DEPLOY_APP_URL`; the Worker still receives `APP_URL` through `--var` at deploy.

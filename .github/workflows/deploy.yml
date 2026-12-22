@@ -27,9 +27,10 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       # A fork (company instance, docs/company-instance.md) sets the repository variables WRANGLER_CONFIG and APP_URL;
-      # unset, the public hub's values apply.
+      # unset, the public hub's values apply. Named DEPLOY_APP_URL, never APP_URL, at job level: an APP_URL in the
+      # environment reaches `npm test` and overrides wrangler.toml's localhost value (26 tests failed, run 51075025258).
       WRANGLER_CONFIG: ${{ vars.WRANGLER_CONFIG || 'wrangler.toml' }}
-      APP_URL: ${{ vars.APP_URL || 'https://pluganything.com' }}
+      DEPLOY_APP_URL: ${{ vars.APP_URL || 'https://pluganything.com' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -46,7 +47,7 @@ jobs:
           if ! [[ "$WRANGLER_CONFIG" =~ ^wrangler(\.[a-z0-9-]+)*\.toml$ ]] || [ ! -f "$WRANGLER_CONFIG" ]; then
             echo "::error::WRANGLER_CONFIG must name a wrangler*.toml file at the repository root"; exit 1
           fi
-          if ! [[ "$APP_URL" =~ ^https://[a-z0-9.-]+$ ]]; then
+          if ! [[ "$DEPLOY_APP_URL" =~ ^https://[a-z0-9.-]+$ ]]; then
             echo "::error::APP_URL must be https://<host>, without a path or a trailing slash"; exit 1
           fi
 
@@ -68,7 +69,7 @@ jobs:
 
       # APP_URL only here: tests must keep wrangler.toml's localhost value.
       - name: Deploy
-        run: npx wrangler deploy --config "$WRANGLER_CONFIG" --var "APP_URL:$APP_URL"
+        run: npx wrangler deploy --config "$WRANGLER_CONFIG" --var "APP_URL:$DEPLOY_APP_URL"
 
       # A company instance is behind Access: its CI service token (optional secrets) opens /health.
       - name: Health check
@@ -81,10 +82,10 @@ jobs:
             access=(-H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET")
           fi
           for i in 1 2 3 4 5 6; do
-            if curl -fsS "${access[@]}" "$APP_URL/health" | grep -q '"ok":true'; then echo "healthy"; exit 0; fi
+            if curl -fsS "${access[@]}" "$DEPLOY_APP_URL/health" | grep -q '"ok":true'; then echo "healthy"; exit 0; fi
             sleep 10
           done
-          echo "::error::$APP_URL/health did not answer {\"ok\":true}"; exit 1
+          echo "::error::$DEPLOY_APP_URL/health did not answer {\"ok\":true}"; exit 1
 
   ingest:
     needs: deploy
