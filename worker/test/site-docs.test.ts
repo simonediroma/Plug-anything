@@ -9,7 +9,7 @@ import { renderMarkdown } from "../src/site/docs";
 import { fakeAiAndVectorize } from "./fakes";
 
 const BASE = "http://localhost:8787";
-const DOCS = ["connect", "extensions", "contribute"];
+const DOCS = ["connect", "extensions", "contribute", "company"];
 
 async function addSkill(id: string, description = `Do ${id.split("/").pop()}.`) {
   const name = id.split("/").pop()!;
@@ -80,6 +80,12 @@ describe("docs pages", () => {
       expect(section).toMatch(/Status: declared proposal/);
       expect(section).toMatch(/### How to use it/);
     }
+  });
+
+  it("company explains an instance and links the deploy guide (M25)", async () => {
+    const body = await page("/docs/company");
+    expect(body).toContain('href="https://github.com/simonediroma/plug-anything/blob/main/docs/company-instance.md"');
+    for (const text of ["MCP servers", "MIT", "own license", "report"]) expect(body).toContain(text);
   });
 
   it("answers 404 for an unknown doc", async () => {
