@@ -289,6 +289,21 @@ describe("/api/keys", () => {
     expect(seen).toHaveLength(0);
   });
 
+  it("refuses writes without Origin unless Sec-Fetch-Site is same-origin (PR #62 review)", async () => {
+    const cookie = await signIn();
+    fakeFetch();
+    const post = (extra: Record<string, string>) =>
+      call("/api/keys", { method: "POST", headers: { "content-type": "application/json", cookie, ...extra }, body: JSON.stringify({ provider: "openrouter", key: USER_KEY }) });
+    expect((await post({})).status).toBe(403);
+    expect((await post({ "sec-fetch-site": "same-site" })).status).toBe(403);
+    expect((await post({ "sec-fetch-site": "same-origin" })).status).toBe(201);
+    expect((await call("/api/keys/openrouter", { method: "DELETE", headers: { cookie } })).status).toBe(403);
+    const form = (path: string, body: string) => call(path, { method: "POST", headers: { cookie }, body });
+    expect((await form("/contribute/keys", `provider=openrouter&key=${USER_KEY}`)).status).toBe(403);
+    expect((await form("/contribute/keys/delete", "provider=openrouter")).status).toBe(403);
+    expect((await call("/auth/logout", { method: "POST" })).status).toBe(403);
+  });
+
   it("saves a Google key after one GET /v1beta/models, key in the header; bound to id:google", async () => {
     const cookie = await signIn();
     const seen = fakeFetch();

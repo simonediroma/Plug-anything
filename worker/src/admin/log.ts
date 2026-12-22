@@ -3,7 +3,7 @@
 // No IPs or personal data: the user agent is reduced to an agent name, the referrer to its host, search text is dropped.
 // Ported from claudeghostwriter.com edge/agents.js; same data point schema, so the dashboard queries are shared:
 //   index1 agent · blob1 site · blob2 kind (agent|crawler|monitor|human) · blob3 agent · blob4 operator · blob5 resource
-//   blob6 path · blob7 detail (MCP calls, skill id) · blob8 method · blob9 country · blob10 signals · blob11 (unused)
+//   blob6 path · blob7 detail (MCP calls, skill id) · blob8 method · blob9 country · blob10 signals · blob11 agent token id (M23, company mode; never the token)
 //   blob12 src (?src= or ref:<host>) · blob13 MCP client "name/version" (initialize only)
 //   double1 1 · double2 HTTP status · double3 response bytes · double4 duration ms · double5 JSON-RPC errors (MCP)
 
@@ -135,7 +135,7 @@ export async function mcpCalls(req: Request): Promise<{ calls: string; client: s
 }
 
 // Logs one request after the response. JSON-RPC errors are counted from the (small, buffered) MCP response.
-export async function logRequest(env: Env, req: Request, res: Response, ms: number, mcp: { calls: string; client: string } | null): Promise<void> {
+export async function logRequest(env: Env, req: Request, res: Response, ms: number, mcp: { calls: string; client: string } | null, tokenId = ""): Promise<void> {
   try {
     const url = new URL(req.url);
     const [resource, detail] = resourceOf(req, url);
@@ -150,7 +150,7 @@ export async function logRequest(env: Env, req: Request, res: Response, ms: numb
     env.AGENT_LOG.writeDataPoint({
       indexes: [who.agent.slice(0, 96)],
       blobs: [url.host, who.kind, who.agent, who.operator, resource, url.pathname.slice(0, 200), (mcp?.calls || detail).slice(0, 200),
-        req.method, country, who.signals, "", who.src, mcp?.client ?? ""],
+        req.method, country, who.signals, tokenId, who.src, mcp?.client ?? ""],
       doubles: [1, res.status, Number(res.headers.get("content-length") ?? 0), mcp ? ms : 0, errors],
     });
   } catch {

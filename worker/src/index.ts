@@ -1,5 +1,6 @@
 import { logRequest, mcpCalls } from "./admin/log";
-import { accessGate, instanceMode } from "./lib/access";
+import { touchAgentToken } from "./agents/store";
+import { accessGate, instanceMode, MCP_PATH, type AccessIdentity } from "./lib/access";
 import { AppError, errorResponse } from "./lib/errors";
 import { handle } from "./lib/router";
 import { routes } from "./routes";
@@ -11,9 +12,10 @@ export default {
     // Company mode (M22): the Access check runs before routing, so no route can forget it. Fails closed.
     let res: Response;
     let mcp: Awaited<ReturnType<typeof mcpCalls>> | null = null;
+    let identity: AccessIdentity | null = null;
     try {
-      const identity = await accessGate(request, env);
-      mcp = request.method === "POST" && /^\/(mcp|s\/.+\/mcp)$/.test(new URL(request.url).pathname) ? await mcpCalls(request) : null;
+      identity = await accessGate(request, env);
+      mcp = request.method === "POST" && MCP_PATH.test(new URL(request.url).pathname) ? await mcpCalls(request) : null;
       res = await handle(request, env, routes, identity);
     } catch (err) {
       // Gate failures (network, KV, malformed keys) still answer in the central format, never the runtime's raw 500.
@@ -30,7 +32,9 @@ export default {
       res.headers.set("cache-control", "private, no-store");
     }
     // Admin dashboard log (admin/log.ts): after the response, never in its way.
-    ctx.waitUntil(logRequest(env, request, res, Date.now() - start, mcp));
+    const tokenId = identity?.agentTokenId ?? "";
+    ctx.waitUntil(logRequest(env, request, res, Date.now() - start, mcp, tokenId));
+    if (tokenId) ctx.waitUntil(touchAgentToken(env, tokenId));
     return res;
   },
   // Measured tests (M7): max_batch_size = 1, one job per invocation.
