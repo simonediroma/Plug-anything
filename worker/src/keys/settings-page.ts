@@ -14,6 +14,10 @@ const ERRORS: Record<string, string> = {
   invalid_key: "That does not look like an API key.",
   unsupported_model: "That model is not supported for this provider.",
   key_rejected: "The provider rejected this key.",
+  key_unusable: "The provider refused to serve this key, for example from an unsupported location.",
+  model_unavailable: "The provider does not serve that model for this key. Choose another supported model.",
+  payment_required: "The provider requires payment or credits on this key.",
+  check_failed: "The provider refused the key check. Check the key and the model.",
   provider_unavailable: "Could not reach the provider to check the key. Try again later.",
   rate_limited: "Too many attempts. Wait a minute and try again.",
   not_found: "No key saved for that provider.",
@@ -48,7 +52,7 @@ ${keys.map(
 <input id="key" name="key" type="password" autocomplete="off" required minlength="8" maxlength="512">
 <label for="model">Model (optional)</label>
 <input id="model" name="model" aria-describedby="model-help">
-<p id="model-help">Leave empty to use ${env.TEST_MODEL}. Supported: ${BYOK_PROVIDERS.map((p) => `${p}: ${supportedModels(p).join(", ")}`).join("; ")}.</p>
+<p id="model-help">Leave empty to use ${env.TEST_MODEL} where the provider serves it; otherwise choose one. Supported: ${BYOK_PROVIDERS.map((p) => `${p}: ${supportedModels(p).join(", ")}`).join("; ")}.</p>
 <button type="submit">Check and save key</button>
 </form>`
     : html`<h1>Contributor API keys</h1>

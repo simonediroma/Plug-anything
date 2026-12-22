@@ -49,6 +49,18 @@ A behaviour score shows that an agent follows the skill in a scripted world. It 
 
 Tests we pay for run on the reference set within a monthly budget, on our own project keys (the Worker secrets `NVIDIA_API_KEY` and, for the fallback, `OPENROUTER_API_KEY`). Runs on the open-weight set start once the project owner has read NVIDIA's API terms, confirmed the two models and set both keys; until then, the scores shown are the earlier ones. Skills from the curated import are measured as a separate batch, not when they are published. Optionally, to get your skills tested on your own API key and the model you choose (recorded under that model), sign in with GitHub on the [contributor keys page](/contribute/keys) and add it there: keys are stored encrypted and never shown again. You don't need a key to contribute.
 
+Contributor keys work with five providers. A key is checked with the provider when you save it. You choose one of the models we have a price for (spend must be measurable); the model is optional only where a default is given:
+
+| Provider | Models with a price | Default |
+|---|---|---|
+| `anthropic` | `claude-haiku-5-5` | `claude-haiku-5-5` |
+| `openai` | `gpt-5-mini` | none: choose a model |
+| `openrouter` | `anthropic/claude-haiku-5-5`, `qwen/qwen4-35b-a3b`, `z-ai/glm-5.3-flash` | `anthropic/claude-haiku-5-5` |
+| `google` (Gemini API) | `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite` | none: choose a model |
+| `nvidia` | `qwen/qwen4-35b-a3b`, `z-ai/glm-5.3-flash` | none: choose a model |
+
+With keys for several providers, your skills run on the first one in this order: anthropic, openrouter, openai, google, nvidia.
+
 ## Publish to the MCP Registry
 
 The per-skill servers can also be listed in the official MCP Registry. Publishing is manual for now, with the registry's `mcp-publisher` CLI:

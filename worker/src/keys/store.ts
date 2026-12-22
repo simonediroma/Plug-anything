@@ -1,7 +1,7 @@
 import { decryptSecret, encryptSecret } from "../lib/crypto";
 import { AppError } from "../lib/errors";
 import { enforceRateLimit } from "../lib/ratelimit";
-import { BYOK_PROVIDERS, checkKey, defaultModel, isByokProvider, supportedModels, type ByokProvider, type Credential } from "../lib/llm";
+import { BYOK_PROVIDERS, checkKey, defaultModel, isByokProvider, supportedModels, type ByokProvider, type Credential, type KeyCheck } from "../lib/llm";
 import type { SessionUser } from "./oauth";
 
 export type KeyInfo = { provider: ByokProvider; last4: string; createdAt: string };
@@ -10,8 +10,19 @@ type KeyRow = { github_id: number; provider: ByokProvider; ciphertext: ArrayBuff
 // Printable ASCII, no spaces: the key ends up in an HTTP header.
 const KEY_RE = /^[\x21-\x7e]{8,512}$/;
 const CHECKS_PER_MINUTE = 10; // each save makes one provider call
-// Run preference when a contributor has several keys: the reference model's own provider first.
-const PREFERENCE = "CASE provider WHEN 'anthropic' THEN 0 WHEN 'openrouter' THEN 1 ELSE 2 END";
+// Run preference when a contributor has several keys: the reference model's own provider first; the M20 providers
+// come last, so contributors who already had keys keep running on the same one.
+const PREFERENCE =
+  "CASE provider WHEN 'anthropic' THEN 0 WHEN 'openrouter' THEN 1 WHEN 'openai' THEN 2 WHEN 'google' THEN 3 WHEN 'nvidia' THEN 4 ELSE 5 END";
+
+// Fixed messages per check result: never the provider's body. Only 429/5xx/network (thrown) say "retry later".
+const CHECK_ERRORS: Record<Exclude<KeyCheck, "accepted">, (p: ByokProvider) => AppError> = {
+  rejected: (p) => new AppError("key_rejected", `${p} rejected this key`, 400),
+  unusable: (p) => new AppError("key_unusable", `${p} refused to serve this key (e.g. unsupported location or project)`, 400),
+  model_unavailable: (p) => new AppError("model_unavailable", `${p} does not serve this model for this key`, 400),
+  payment_required: (p) => new AppError("payment_required", `${p} requires payment or credits on this key`, 400),
+  bad_request: (p) => new AppError("check_failed", `${p} refused the key check request`, 400),
+};
 
 // Binds a ciphertext to its row: the account's immutable GitHub id (CR-3), never the login, which can change hands.
 const aad = (githubId: number, provider: ByokProvider) => `${githubId}:${provider}`;
@@ -36,13 +47,13 @@ export async function saveKey(env: Env, user: SessionUser, input: { provider?: u
   const model = parseModel(env, provider, input.model);
 
   await enforceRateLimit(env.CACHE, `keys:${user.id}`, CHECKS_PER_MINUTE);
-  let accepted: boolean;
+  let result: KeyCheck;
   try {
-    accepted = await checkKey({ provider, apiKey: key });
+    result = await checkKey({ provider, apiKey: key, ...(model ? { model } : {}) });
   } catch {
     throw new AppError("provider_unavailable", `Could not reach ${provider} to check the key, retry later`, 502);
   }
-  if (!accepted) throw new AppError("key_rejected", `${provider} rejected this key`, 400);
+  if (result !== "accepted") throw CHECK_ERRORS[result](provider);
 
   const { ciphertext, iv } = await encryptSecret(env.KEY_ENCRYPTION_KEY, key, aad(user.id, provider));
   const createdAt = new Date().toISOString();
