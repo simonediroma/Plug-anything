@@ -2,11 +2,13 @@ import { NAME_RE } from "../../catalog/frontmatter";
 import { AppError } from "../../lib/errors";
 import type { Params } from "../../lib/router";
 import { cachedJson } from "./cache";
+import { listedCacheScope, listedServers, type ListedServer } from "./listed";
 import { NAMESPACE, serverJson, versionOf, type RegistrySkill } from "./server-json";
 
 // Read-only sub-registry following the MCP Registry OpenAPI (info.version 2025-12-01, vendored in
 // worker/test/schemas/registry-openapi.yaml). One server per skill name, current version only. A name shared by
-// two skills (different categories) belongs to the smallest id.
+// two skills (different categories) belongs to the smallest id. In company mode (M24) the servers of
+// config/servers.json follow the skill servers, in name order, with the same response shapes.
 const DEFAULT_LIMIT = 30;
 const MAX_LIMIT = 100;
 // Request-derived parts of KV keys stay short and ASCII (KV keys ≤ 512 bytes).
@@ -46,16 +48,21 @@ function serverResponse(env: Env, skill: RegistrySkill) {
   return { server: serverJson(env, skill) };
 }
 
-export function listServersHandler(request: Request, env: Env): Promise<Response> {
+const findListed = (env: Env, name: string): ListedServer | undefined => listedServers(env).find((s) => s.name === name);
+
+export async function listServersHandler(request: Request, env: Env): Promise<Response> {
   const q = new URL(request.url).searchParams;
   const limitParam = q.get("limit");
   const limit = limitParam === null ? DEFAULT_LIMIT : Number(limitParam);
   if (!/^\d+$/.test(limitParam ?? "0") || !Number.isInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
     throw badRequest(`limit must be an integer from 1 to ${MAX_LIMIT}`);
   }
-  // The cursor is the last skill name of the previous page.
+  // The cursor is the last skill name of the previous page, or in company mode the last listed server name (has a "/").
+  const listed = listedServers(env);
   const cursor = q.get("cursor") ?? "";
-  if (cursor !== "" && (cursor.length > 64 || !NAME_RE.test(cursor))) throw badRequest("Invalid cursor");
+  const listedCursor = listed.length > 0 && cursor.includes("/");
+  const validCursor = listedCursor ? cursor.length <= 200 && /^[a-zA-Z0-9.-]+\/[a-zA-Z0-9._-]+$/.test(cursor) : cursor.length <= 64 && NAME_RE.test(cursor);
+  if (cursor !== "" && !validCursor) throw badRequest("Invalid cursor");
   const search = q.get("search") ?? "";
   if (!SEARCH_RE.test(search)) throw badRequest("search must be at most 64 letters, digits or . / _ -");
   const since = q.get("updated_since");
@@ -65,9 +72,9 @@ export function listServersHandler(request: Request, env: Env): Promise<Response
   const version = q.get("version") ?? "latest";
   if (!VERSION_RE.test(version)) throw badRequest("Invalid version");
 
-  const key = `list:${limit}:${cursor}:${sinceIso}:${version}:${search}`;
+  const key = `${await listedCacheScope(env)}:list:${limit}:${cursor}:${sinceIso}:${version}:${search}`;
   return cachedJson(request, env, key, async () => {
-    const { results } = await env.DB.prepare(
+    const { results } = listedCursor ? { results: [] as RegistrySkill[] } : await env.DB.prepare(
       `${OWNERS} SELECT ${COLUMNS} FROM skills s JOIN owners o ON o.id = s.id
        WHERE s.name > ?1 AND instr(?2 || s.name, ?3) > 0 AND s.updated_at >= ?4
        ORDER BY s.name LIMIT ?5`,
@@ -77,26 +84,46 @@ export function listServersHandler(request: Request, env: Env): Promise<Response
     // Only the current version of each server exists here, so `latest` filters nothing.
     const scanned = results.slice(0, limit);
     const page = version === "latest" ? scanned : scanned.filter((s) => versionOf(s.current_version) === version);
-    const next = results.length > limit ? results[limit - 1]!.name : undefined;
-    return { servers: page.map((s) => serverResponse(env, s)), metadata: { count: page.length, ...(next ? { nextCursor: next } : {}) } };
+    let next = results.length > limit ? results[limit - 1]!.name : undefined;
+    const servers: { server: object }[] = page.map((s) => serverResponse(env, s));
+    if (!next && listed.length > 0) {
+      // Listed servers carry no update time: `updated_since` keeps them all, so an incremental sync still sees them.
+      const rest = listed.filter((s) => (!listedCursor || s.name > cursor) && s.name.includes(search) && (version === "latest" || s.version === version));
+      const room = limit - scanned.length;
+      servers.push(...rest.slice(0, room).map((server) => ({ server })));
+      if (rest.length > room) next = room > 0 ? rest[room - 1]!.name : scanned.at(-1)?.name;
+    }
+    return { servers, metadata: { count: servers.length, ...(next ? { nextCursor: next } : {}) } };
   });
 }
 
 // `GET /v0/servers/:name`: the latest version of one server.
-export function getServerHandler(request: Request, env: Env, { name = "" }: Params): Promise<Response> {
+export async function getServerHandler(request: Request, env: Env, { name = "" }: Params): Promise<Response> {
+  const scope = await listedCacheScope(env);
+  const listed = findListed(env, name);
+  if (listed) return cachedJson(request, env, `${scope}:listed:${listed.name}`, async () => ({ server: listed }));
   const n = skillName(name);
-  return cachedJson(request, env, `server:${n}`, async () => serverResponse(env, await skillByName(env, n)));
+  return cachedJson(request, env, `${scope}:server:${n}`, async () => serverResponse(env, await skillByName(env, n)));
 }
 
-export function listVersionsHandler(request: Request, env: Env, { name = "" }: Params): Promise<Response> {
+export async function listVersionsHandler(request: Request, env: Env, { name = "" }: Params): Promise<Response> {
+  const scope = await listedCacheScope(env);
+  const listed = findListed(env, name);
+  if (listed) return cachedJson(request, env, `${scope}:listed-versions:${listed.name}`, async () => ({ servers: [{ server: listed }], metadata: { count: 1 } }));
   const n = skillName(name);
-  return cachedJson(request, env, `versions:${n}`, async () => ({ servers: [serverResponse(env, await skillByName(env, n))], metadata: { count: 1 } }));
+  return cachedJson(request, env, `${scope}:versions:${n}`, async () => ({ servers: [serverResponse(env, await skillByName(env, n))], metadata: { count: 1 } }));
 }
 
-export function getVersionHandler(request: Request, env: Env, { name = "", version = "" }: Params): Promise<Response> {
-  const n = skillName(name);
+export async function getVersionHandler(request: Request, env: Env, { name = "", version = "" }: Params): Promise<Response> {
+  const scope = await listedCacheScope(env);
+  const listed = findListed(env, name);
   if (!VERSION_RE.test(version)) throw notFound();
-  return cachedJson(request, env, `version:${n}:${version}`, async () => {
+  if (listed) {
+    if (version !== "latest" && version !== listed.version) throw notFound();
+    return cachedJson(request, env, `${scope}:listed:${listed.name}`, async () => ({ server: listed }));
+  }
+  const n = skillName(name);
+  return cachedJson(request, env, `${scope}:version:${n}:${version}`, async () => {
     const skill = await skillByName(env, n);
     if (version !== "latest" && version !== versionOf(skill.current_version)) throw notFound();
     return serverResponse(env, skill);

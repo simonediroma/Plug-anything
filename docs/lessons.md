@@ -152,3 +152,9 @@ Consolidated patterns and errors to avoid. Seeded from the translator prototype 
 - **Rate-limit failures, not traffic:** failed token attempts are counted per IP (30/min) before the D1 lookup; successes are not, so agents behind one NAT keep working.
 - **A constant-time compare after a lookup by the same value is theatre:** the row is found by the hash, so the compare always matches; the safety comes from looking up a SHA-256 of a 256-bit secret.
 - **CSRF checks must not pass on silence:** a POST with neither `Origin` nor `Sec-Fetch-Site` used to pass `assertSameOrigin`; now it needs `Origin` = APP_URL or `Sec-Fetch-Site: same-origin` (keys and agents forms).
+
+## From M24 (2026-12-22)
+
+- **A bundled JSON module cannot be mocked in the workers pool:** `vi.mock` reaches the test's own import, not the Worker's. Read the bundled value through an exported holder (`config.entries` in `hub/registry/listed.ts`) that tests replace and reset.
+- **Put the variant in the cache key, not in an invalidation step:** registry KV keys carry the mode and a digest of the listed servers, so public and company bodies never mix and a deploy that changes `config/servers.json` needs no generation bump.
+- **Reserve a namespace instead of checking today's names:** listed servers may not use `io.github.simonediroma/*`, which also blocks collisions with skills ingested later.
