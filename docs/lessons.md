@@ -133,6 +133,7 @@ Consolidated patterns and errors to avoid. Seeded from the translator prototype 
 - **A global gate needs its own error mapping:** anything it throws (network, KV 429, malformed keys) must still become the central `{error}` body with the private headers and the log line, never the runtime's raw 500.
 - **Clock skew:** Access sets `nbf = iat`; `exp`/`nbf` are checked with a 60 s leeway so a Worker clock a few seconds behind does not cause sporadic 401s.
 - **Static assets are served before the Worker:** only Access (or `[assets] run_worker_first = true`) protects them, and Access never covers `*.workers.dev` or preview URLs.
+- **Never compute time claims at collection time:** an `it.each` table built `nbf: now + 61` when the file loaded; after > 1 s of key generation and earlier tests the token fell inside the 60 s leeway and was accepted (~1 run in 3). Time-boundary tests freeze `Date` (`vi.useFakeTimers({ toFake: ["Date"] })` + `vi.setSystemTime`) and test both sides of each boundary.
 
 ## From M20 (2026-12-21)
 
