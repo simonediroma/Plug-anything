@@ -57,6 +57,8 @@ async function call(e: Env, path: string, init: RequestInit = {}) {
   return res;
 }
 
+const SERVICE = { email: undefined, sub: "", common_name: "client-id.access" }; // a shared Access service token
+const MCP_HEADERS = { "content-type": "application/json", accept: "application/json, text/event-stream" };
 const mcpInit = (token: string): RequestInit => ({
   method: "POST",
   headers: { authorization: `Bearer ${token}`, "content-type": "application/json", accept: "application/json, text/event-stream" },
@@ -92,13 +94,6 @@ describe("agent token store", () => {
     }
     expect(await revokeAgentToken(env, id)).toBe(true);
     await expect(verifyAgentToken(env, `Bearer ${token}`)).rejects.toMatchObject({ code: "unauthorized", status: 401 });
-  });
-
-  it("compares the hash in constant time", async () => {
-    const { token } = await createAgentToken(env, "a", "x");
-    const spy = vi.spyOn(crypto.subtle, "timingSafeEqual");
-    await verifyAgentToken(env, `Bearer ${token}`);
-    expect(spy).toHaveBeenCalledOnce();
   });
 
   it("revocation is set once and never cleared; unknown ids are false", async () => {
@@ -162,6 +157,86 @@ describe("company gate with agent tokens", () => {
   });
 });
 
+describe("owner rule: agent routes need the agent's own token (PR #62 review)", () => {
+  // Every route an agent token opens; past the gate, a missing skill is the router's 404, never a 401.
+  const AGENT_ROUTES: [string, string][] = [
+    ["POST", "/mcp"], ["POST", "/s/a/mcp"], ["GET", "/v0.1/servers"], ["GET", "/v0/servers"], ["GET", "/v0/servers/x"],
+    ["GET", "/s/a/server.json"], ["GET", "/.well-known/agent-skills/index.json"], ["GET", "/.well-known/agent-skills/a/SKILL.md"],
+    ["GET", "/skills/a/export/cursor"],
+  ];
+  const req = (method: string, headers: Record<string, string>): RequestInit =>
+    method === "POST" ? { method, headers: { ...MCP_HEADERS, ...headers }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) } : { method, headers };
+
+  it("a valid token opens every agent route, with or without the shared service token", async () => {
+    const { token } = await createAgentToken(env, "a", "x");
+    const svc = await jwt(SERVICE);
+    for (const [method, path] of AGENT_ROUTES) {
+      for (const extra of [{}, { "cf-access-jwt-assertion": svc }] as Record<string, string>[]) {
+        const res = await call(company, path, req(method, { authorization: `Bearer ${token}`, ...extra }));
+        expect(res.status, `${method} ${path}`).not.toBe(401);
+      }
+    }
+  });
+
+  it("a revoked agent is cut off on every route, with and without the shared service token", async () => {
+    const { id, token } = await createAgentToken(env, "a", "x");
+    await revokeAgentToken(env, id);
+    const svc = await jwt(SERVICE);
+    for (const [method, path] of [...AGENT_ROUTES, ["GET", "/"], ["GET", "/skills/a"], ["GET", "/admin/agents"], ["POST", "/admin/ingest"]] as [string, string][]) {
+      for (const headers of [{ authorization: `Bearer ${token}` }, { authorization: `Bearer ${token}`, "cf-access-jwt-assertion": svc }, { "cf-access-jwt-assertion": svc }] as Record<string, string>[]) {
+        const res = await call(company, path, req(method, headers));
+        expect(res.status, `${method} ${path} ${Object.keys(headers)}`).toBe(401);
+      }
+    }
+  });
+
+  it("a service-token JWT alone opens /health only", async () => {
+    const svc = { "cf-access-jwt-assertion": await jwt(SERVICE) };
+    expect((await call(company, "/health", { headers: svc })).status).toBe(200);
+    for (const [method, path] of [...AGENT_ROUTES, ["GET", "/"], ["GET", "/docs/connect"], ["GET", "/admin/agents"], ["POST", "/admin/ingest"], ["POST", "/admin/retest"]] as [string, string][]) {
+      expect((await call(company, path, req(method, svc))).status, `${method} ${path}`).toBe(401);
+    }
+  });
+
+  it("a person's JWT opens every route and ignores an unrelated Bearer header", async () => {
+    const person = await jwt();
+    for (const authorization of ["Bearer some-oauth-token", `Bearer pa_agt_${"C".repeat(43)}`]) {
+      const res = await call(company, "/mcp", req("POST", { "cf-access-jwt-assertion": person, authorization }));
+      expect(res.status, authorization).toBe(200);
+      expect((await call(company, "/", { headers: { "cf-access-jwt-assertion": person, authorization } })).status).toBe(200);
+    }
+  });
+});
+
+describe("failed token attempts are rate limited per IP", () => {
+  const from = (ip: string, token: string) => ({ ...mcpInit(token), headers: { ...MCP_HEADERS, authorization: `Bearer ${token}`, "cf-connecting-ip": ip } });
+  const bad = `pa_agt_${"D".repeat(43)}`;
+
+  it("30 failures a minute, then 429 in the central format before any D1 lookup; other IPs unaffected", async () => {
+    for (let i = 0; i < 30; i++) expect((await call(company, "/mcp", from("203.0.113.9", bad))).status).toBe(401);
+    const prepare = vi.spyOn(env.DB, "prepare");
+    const res = await call(company, "/mcp", from("203.0.113.9", bad));
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({ error: { code: "rate_limited", message: expect.any(String) } });
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
+    expect(prepare.mock.calls.some(([sql]) => sql.includes("agent_tokens"))).toBe(false);
+    expect((await call(company, "/mcp", from("203.0.113.10", bad))).status).toBe(401);
+  });
+
+  it("successes are not counted: valid agents behind one NAT keep working", async () => {
+    const { token } = await createAgentToken(env, "a", "x");
+    for (let i = 0; i < 40; i++) expect((await call(company, "/v0.1/servers", { headers: { authorization: `Bearer ${token}`, "cf-connecting-ip": "198.51.100.1" } })).status).toBe(200);
+    expect((await call(company, "/mcp", from("198.51.100.1", bad))).status).toBe(401);
+  });
+
+  it("the JWT path and public mode never touch the failure counter", async () => {
+    const get = vi.spyOn(env.CACHE, "get");
+    await call(company, "/mcp", { ...mcpInit("x"), headers: { ...MCP_HEADERS, "cf-access-jwt-assertion": await jwt() } });
+    await call(env, "/mcp", mcpInit(bad));
+    expect(get.mock.calls.some(([k]) => String(k).includes("agent-token-fail"))).toBe(false);
+  });
+});
+
 describe("usage logging", () => {
   it("logs one event per MCP request with the token id and method (never the token); last_used_at at most once a minute", async () => {
     const { id, token } = await createAgentToken(env, "a", "x");
@@ -202,11 +277,13 @@ describe("/admin/agents", () => {
     expect((await call(env, "/admin/agents/revoke", form({ id: crypto.randomUUID() }))).status).toBe(404);
   });
 
-  it("needs Access (401 without), refuses agent tokens and Access service tokens", async () => {
+  it("needs a person's Access JWT: 401 without, with a service token or with an agent token", async () => {
     expect((await call(company, "/admin/agents")).status).toBe(401);
-    const svc = await access({ email: undefined, sub: "", common_name: "client.access" });
-    expect((await call(company, "/admin/agents", { headers: svc })).status).toBe(403);
-    expect((await call(company, "/admin/agents", form({ name: "a" }, svc))).status).toBe(403);
+    const svc = await access(SERVICE);
+    expect((await call(company, "/admin/agents", { headers: svc })).status).toBe(401);
+    expect((await call(company, "/admin/agents", form({ name: "a" }, svc))).status).toBe(401);
+    const { token } = await createAgentToken(env, "a", "x");
+    expect((await call(company, "/admin/agents", { headers: { authorization: `Bearer ${token}` } })).status).toBe(401);
   });
 
   it("creates a token, shows it once on the response page, and lists it escaped without the token", async () => {
@@ -239,6 +316,15 @@ describe("/admin/agents", () => {
     const res = await call(company, "/admin/agents", form(name === undefined ? {} : { name }, await access()));
     expect(res.status).toBe(400);
     expect(await env.DB.prepare("SELECT count(*) AS n FROM agent_tokens").first<number>("n")).toBe(0);
+  });
+
+  it("refuses posts without Origin unless Sec-Fetch-Site is same-origin", async () => {
+    const h = await access();
+    const noOrigin = (extra: Record<string, string>) => ({ method: "POST", headers: { ...h, "content-type": "application/x-www-form-urlencoded", ...extra }, body: "name=a" });
+    expect((await call(company, "/admin/agents", noOrigin({}))).status).toBe(403);
+    expect((await call(company, "/admin/agents", noOrigin({ "sec-fetch-site": "same-site" }))).status).toBe(403);
+    expect((await call(company, "/admin/agents", noOrigin({ "sec-fetch-site": "same-origin" }))).status).toBe(200);
+    expect((await call(company, "/admin/agents/revoke", { ...noOrigin({}), body: `id=${crypto.randomUUID()}` })).status).toBe(403);
   });
 
   it("refuses cross-origin posts with 403", async () => {

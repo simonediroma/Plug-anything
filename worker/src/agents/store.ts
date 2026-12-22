@@ -7,7 +7,7 @@ const PREFIX = "pa_agt_";
 const TOKEN_RE = /^pa_agt_[A-Za-z0-9_-]{43}$/;
 const BEARER_RE = /^Bearer +(\S+)$/i;
 export const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const USED_TTL_S = 60; // last_used_at is written at most once a minute per token
+const USED_TTL_S = 60; // last_used_at is written about once a minute per token (best-effort)
 
 export type AgentTokenRow = { id: string; name: string; createdBy: string; createdAt: string; lastUsedAt: string | null; revokedAt: string | null };
 
@@ -49,22 +49,22 @@ export async function revokeAgentToken(env: Env, id: string): Promise<boolean> {
 const unauthorized = () => new AppError("unauthorized", "A valid agent token or Cloudflare Access token is required", 401);
 
 // `Authorization: Bearer pa_agt_…` → the token id, or 401 (malformed, unknown or revoked; the token is never echoed).
-// Looked up by hash, then compared in constant time; revocation is read on every call, so it takes effect at once.
+// Looked up by its SHA-256 hash; revocation is read on every call, so it takes effect at once. No constant-time compare
+// (PR #62 review): the row is found by the hash itself, and the lookup's timing reveals only whether the SHA-256 of a
+// 256-bit secret exists, which an attacker cannot steer towards a real token.
 export async function verifyAgentToken(env: Env, authorization: string): Promise<string> {
   const token = BEARER_RE.exec(authorization)?.[1];
   if (!token || !TOKEN_RE.test(token)) throw unauthorized();
-  const hash = await hashToken(token);
-  const row = await env.DB.prepare("SELECT id, token_hash, revoked_at FROM agent_tokens WHERE token_hash = ?")
-    .bind(hash)
-    .first<{ id: string; token_hash: string; revoked_at: string | null }>();
-  const enc = new TextEncoder();
-  const stored = enc.encode(row?.token_hash ?? "0".repeat(64));
-  const same = stored.byteLength === 64 && crypto.subtle.timingSafeEqual(stored, enc.encode(hash));
-  if (!row || !same || row.revoked_at !== null) throw unauthorized();
+  const row = await env.DB.prepare("SELECT id, revoked_at FROM agent_tokens WHERE token_hash = ?")
+    .bind(await hashToken(token))
+    .first<{ id: string; revoked_at: string | null }>();
+  if (!row || row.revoked_at !== null) throw unauthorized();
   return row.id;
 }
 
-// After the response: one D1 write a minute at most per token (KV marker), never in the request's way.
+// After the response: about one D1 write a minute per token (KV marker), never in the request's way. Best-effort:
+// the KV get-then-put is not atomic and KV is eventually consistent, so concurrent requests or two locations can write
+// more than once a minute.
 export async function touchAgentToken(env: Env, id: string): Promise<void> {
   try {
     const marker = `agent-token-used:${id}`;

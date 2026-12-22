@@ -133,3 +133,11 @@ Consolidated patterns and errors to avoid. Seeded from the translator prototype 
 - **A global gate needs its own error mapping:** anything it throws (network, KV 429, malformed keys) must still become the central `{error}` body with the private headers and the log line, never the runtime's raw 500.
 - **Clock skew:** Access sets `nbf = iat`; `exp`/`nbf` are checked with a 60 s leeway so a Worker clock a few seconds behind does not cause sporadic 401s.
 - **Static assets are served before the Worker:** only Access (or `[assets] run_worker_first = true`) protects them, and Access never covers `*.workers.dev` or preview URLs.
+
+## From M23 (2026-12-22)
+
+- **A shared credential cannot stand in for a revocable one (owner rule, PR #62 review):** with one Access service token shared by every agent, revoking an agent token cut nobody off: the agent just left out `Authorization`. In company mode a person's JWT opens everything; a service-token JWT alone opens `/health` only; the agent routes (MCP, registry, well-known skills, exports) need the agent's own token, valid or 401.
+- **Ignore credentials that are not yours:** a person's JWT plus an MCP client's own OAuth bearer must not become a 401; the gate reads the Bearer header only when no person is signed in.
+- **Rate-limit failures, not traffic:** failed token attempts are counted per IP (30/min) before the D1 lookup; successes are not, so agents behind one NAT keep working.
+- **A constant-time compare after a lookup by the same value is theatre:** the row is found by the hash, so the compare always matches; the safety comes from looking up a SHA-256 of a 256-bit secret.
+- **CSRF checks must not pass on silence:** a POST with neither `Origin` nor `Sec-Fetch-Site` used to pass `assertSameOrigin`; now it needs `Origin` = APP_URL or `Sec-Fetch-Site: same-origin` (keys and agents forms).

@@ -9,8 +9,12 @@ export type InstanceEnv = Env & { INSTANCE_MODE?: string; ACCESS_TEAM_DOMAIN?: s
 // `agentTokenId` (sub "agent:<id>", serviceToken true): it is never a person.
 export type AccessIdentity = { sub: string; email?: string; serviceToken: boolean; agentTokenId?: string };
 
-// The MCP routes: the only ones an agent token opens (M23), and the ones whose calls index.ts logs.
+// The MCP routes, whose calls index.ts logs.
 export const MCP_PATH = /^\/(mcp|s\/.+\/mcp)$/;
+// The routes an agent token opens (M23, owner rule in PR #62's review): MCP, registry, well-known skills, exports.
+export const AGENT_PATH =
+  /^\/(mcp|s\/.+\/(mcp|server\.json)|v0(\.1)?\/servers(\/.+)?|\.well-known\/agent-skills\/.+|skills\/.+\/export\/[^/]+)$/;
+const FAILS_PER_MINUTE = 30; // failed agent-token attempts per IP
 
 const CERTS_TTL_S = 3600; // KV keeps the team's keys at most 1 h
 const ATTEMPT_TTL_S = 60; // at most one certs fetch a minute, failed or not (key rotation, random kids)
@@ -116,12 +120,31 @@ export async function accessGate(request: Request, env: Env): Promise<AccessIden
   const token = request.headers.get("cf-access-jwt-assertion");
   const e = env as InstanceEnv;
   if (mode === "invalid" || !teamHost(e) || !e.ACCESS_AUD) throw new AppError("instance_misconfigured", "Instance misconfigured", 500);
-  // M23: on the MCP routes only, an Authorization header means an agent token, and it alone decides (valid or 401).
+  // A person (SSO JWT) opens every route; a Bearer header they send is theirs, not ours, and is ignored.
+  const identity = token ? await verifyAccessJwt(env, token) : null;
+  if (identity && !identity.serviceToken) return identity;
+  // M23 owner rule: agents are machines, so a shared Access service token never stands in for one. On the agent
+  // routes the agent's own token decides (valid or 401); a service-token JWT alone opens /health only.
+  const pathname = new URL(request.url).pathname;
   const authorization = request.headers.get("authorization");
-  if (authorization !== null && MCP_PATH.test(new URL(request.url).pathname)) {
-    const id = await verifyAgentToken(env, authorization);
+  if (authorization !== null && AGENT_PATH.test(pathname)) {
+    const id = await agentToken(request, env, authorization);
     return { sub: `agent:${id}`, serviceToken: true, agentTokenId: id };
   }
-  if (!token) throw unauthorized();
-  return verifyAccessJwt(env, token);
+  if (identity && pathname === "/health") return identity;
+  throw unauthorized();
+}
+
+// Failed attempts only, per IP, fixed one-minute window, checked before the D1 lookup. Successes are not counted, so
+// valid agents behind one NAT keep working. A KV read error fails closed (the gate's 500); the count is best-effort.
+async function agentToken(request: Request, env: Env, authorization: string): Promise<string> {
+  const key = `rl:agent-token-fail:${request.headers.get("cf-connecting-ip") ?? "unknown"}:${Math.floor(Date.now() / 60_000)}`;
+  const fails = Number((await env.CACHE.get(key)) ?? 0);
+  if (fails >= FAILS_PER_MINUTE) throw new AppError("rate_limited", "Too many failed token attempts, retry in a minute", 429);
+  try {
+    return await verifyAgentToken(env, authorization);
+  } catch (err) {
+    if (err instanceof AppError && err.status === 401) await env.CACHE.put(key, String(fails + 1), { expirationTtl: 120 }).catch(() => {});
+    throw err;
+  }
 }

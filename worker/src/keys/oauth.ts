@@ -70,12 +70,13 @@ export async function requireUser(request: Request, env: Env): Promise<SessionUs
   return user;
 }
 
-// CSRF defence in depth on top of SameSite=Lax: state-changing requests from another origin are refused.
+// CSRF defence in depth on top of SameSite=Lax: a state-changing request must show it comes from this origin, by Origin or,
+// without one, by `Sec-Fetch-Site: same-origin` (PR #62 review: a POST with neither used to pass).
 export function assertSameOrigin(request: Request, env: Env): void {
   const origin = request.headers.get("origin");
-  if ((origin !== null && origin !== new URL(env.APP_URL).origin) || request.headers.get("sec-fetch-site") === "cross-site") {
-    throw new AppError("forbidden", "Cross-origin request refused", 403);
-  }
+  const site = request.headers.get("sec-fetch-site");
+  const same = origin !== null ? origin === new URL(env.APP_URL).origin && site !== "cross-site" : site === "same-origin";
+  if (!same) throw new AppError("forbidden", "Cross-origin request refused", 403);
 }
 
 const callbackUrl = (env: Env) => `${env.APP_URL}/auth/github/callback`;
