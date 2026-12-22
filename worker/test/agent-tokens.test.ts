@@ -198,6 +198,28 @@ describe("owner rule: agent routes need the agent's own token (PR #62 review)", 
     }
   });
 
+  it("owner option A: POST /admin/ingest and /admin/retest take a service token plus a valid INGEST_TOKEN", async () => {
+    const svc = await jwt(SERVICE);
+    const post = (path: string, headers: Record<string, string>) => call(company, path, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: "{}" });
+    for (const path of ["/admin/ingest", "/admin/retest"]) {
+      // Both credentials: past the gate and the handler's token check (the empty body is then a 400, never a 401).
+      expect((await post(path, { "cf-access-jwt-assertion": svc, authorization: "Bearer test-token" })).status, path).not.toBe(401);
+      expect((await post(path, { "cf-access-jwt-assertion": svc })).status, path).toBe(401);
+      expect((await post(path, { "cf-access-jwt-assertion": svc, authorization: "Bearer wrong-token" })).status, path).toBe(401);
+      expect((await post(path, { authorization: "Bearer test-token" })).status, path).toBe(401);
+    }
+    const { token } = await createAgentToken(env, "a", "x");
+    for (const path of ["/admin/ingest", "/admin/retest"]) expect((await post(path, { authorization: `Bearer ${token}` })).status, path).toBe(401);
+  });
+
+  it("the exemption covers only POST on those two exact paths", async () => {
+    const headers = { "cf-access-jwt-assertion": await jwt(SERVICE), authorization: "Bearer test-token" };
+    for (const [method, path] of [["GET", "/admin/ingest"], ["PUT", "/admin/ingest"], ["GET", "/admin/retest"], ["POST", "/admin/ingest/"], ["POST", "/admin/retest/x"],
+      ["POST", "//admin/ingest"], ["POST", "/admin/%69ngest"], ["POST", "/admin/agents"], ["GET", "/admin/stats"], ["POST", "/mcp"]]) {
+      expect((await call(company, path!, { method, headers })).status, `${method} ${path}`).toBe(401);
+    }
+  });
+
   it("a person's JWT opens every route and ignores an unrelated Bearer header", async () => {
     const person = await jwt();
     for (const authorization of ["Bearer some-oauth-token", `Bearer pa_agt_${"C".repeat(43)}`]) {

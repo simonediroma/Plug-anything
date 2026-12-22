@@ -1,4 +1,5 @@
 import { verifyAgentToken } from "../agents/store";
+import { requireIngestToken } from "../catalog/admin";
 import { AppError } from "./errors";
 
 // Company instance mode (M22, CR-9): every request needs a Cloudflare Access JWT (`Cf-Access-Jwt-Assertion`).
@@ -15,6 +16,7 @@ export const MCP_PATH = /^\/(mcp|s\/.+\/mcp)$/;
 export const AGENT_PATH =
   /^\/(mcp|s\/.+\/(mcp|server\.json)|v0(\.1)?\/servers(\/.+)?|\.well-known\/agent-skills\/.+|skills\/.+\/export\/[^/]+)$/;
 const FAILS_PER_MINUTE = 30; // failed agent-token attempts per IP
+const INGEST_PATHS = new Set(["/admin/ingest", "/admin/retest"]); // POST only, service token + INGEST_TOKEN
 
 const CERTS_TTL_S = 3600; // KV keeps the team's keys at most 1 h
 const ATTEMPT_TTL_S = 60; // at most one certs fetch a minute, failed or not (key rotation, random kids)
@@ -132,6 +134,12 @@ export async function accessGate(request: Request, env: Env): Promise<AccessIden
     return { sub: `agent:${id}`, serviceToken: true, agentTokenId: id };
   }
   if (identity && pathname === "/health") return identity;
+  // Owner option A (PR #62): company CI reaches ingest and Re-test with a service token. Both credentials are required:
+  // the INGEST_TOKEN bearer is checked here too, so the exemption never depends on the handler alone.
+  if (identity && request.method === "POST" && INGEST_PATHS.has(pathname)) {
+    await requireIngestToken(request, env);
+    return identity;
+  }
   throw unauthorized();
 }
 

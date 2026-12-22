@@ -147,6 +147,7 @@ Consolidated patterns and errors to avoid. Seeded from the translator prototype 
 ## From M23 (2026-12-22)
 
 - **A shared credential cannot stand in for a revocable one (owner rule, PR #62 review):** with one Access service token shared by every agent, revoking an agent token cut nobody off: the agent just left out `Authorization`. In company mode a person's JWT opens everything; a service-token JWT alone opens `/health` only; the agent routes (MCP, registry, well-known skills, exports) need the agent's own token, valid or 401.
+- **An exemption names its paths and keeps both locks (owner option A, PR #62):** company CI reaches `POST /admin/ingest` and `POST /admin/retest` with a service token; the gate exempts only those two exact paths and only POST, and checks the `INGEST_TOKEN` bearer itself as well as the handler, so the exemption never rests on one credential.
 - **Ignore credentials that are not yours:** a person's JWT plus an MCP client's own OAuth bearer must not become a 401; the gate reads the Bearer header only when no person is signed in.
 - **Rate-limit failures, not traffic:** failed token attempts are counted per IP (30/min) before the D1 lookup; successes are not, so agents behind one NAT keep working.
 - **A constant-time compare after a lookup by the same value is theatre:** the row is found by the hash, so the compare always matches; the safety comes from looking up a SHA-256 of a 256-bit secret.
