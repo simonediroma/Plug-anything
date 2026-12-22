@@ -44,6 +44,11 @@ describe("reference set (CR-7)", () => {
     expect(projectKey(e, "openrouter")).toBeNull();
     expect(projectKey(e, "nvidia")).toBe("nv");
   });
+
+  it("google has no project key: Gemini runs only on a contributor's key (M20, CR-8)", () => {
+    const e = { GEMINI_API_KEY: "g", GOOGLE_API_KEY: "g" } as unknown as Env;
+    expect(projectKey(e, "google")).toBeNull();
+  });
 });
 
 describe("open-weight reference set (CR-8)", () => {

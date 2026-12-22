@@ -112,7 +112,36 @@ def test_google_sends_the_key_in_a_header_never_in_the_url():
     body = json.loads(req.content)
     assert body["systemInstruction"] == {"parts": [{"text": "sys"}]}
     assert body["contents"] == [{"role": "user", "parts": [{"text": "p"}]}]
-    assert body["generationConfig"] == {"maxOutputTokens": 100}
+    # Pinned low thinking, as the Worker (lib/llm.ts geminiRequest).
+    assert body["generationConfig"] == {"maxOutputTokens": 100, "thinkingConfig": {"thinkingLevel": "low"}}
+
+
+def test_google_ignores_thought_parts():
+    client, _ = recorder(
+        {
+            "candidates": [{"content": {"parts": [{"text": "plan…", "thought": True}, {"text": "hi"}]}, "finishReason": "STOP"}],
+            "usageMetadata": {"promptTokenCount": 4, "candidatesTokenCount": 2},
+        }
+    )
+    assert call(client, "google", "gemini-3.5-flash-lite", KEY, system=None, prompt="p", max_tokens=10).text == "hi"
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        {"promptFeedback": {"blockReason": "SAFETY"}, "usageMetadata": {"promptTokenCount": 4}},
+        *(
+            {"candidates": [{"finishReason": reason}], "usageMetadata": {"promptTokenCount": 4, "candidatesTokenCount": 0}}
+            for reason in ["SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII"]
+        ),
+    ],
+)
+def test_google_blocked_prompt_or_safety_stop_is_a_refusal(reply):
+    # Same mapping as the Worker (lib/llm.ts postGemini): a refusal, not a bad response or empty text.
+    client, _ = recorder(reply)
+    with pytest.raises(ProviderError, match="refusal") as err:
+        call(client, "google", "gemini-3.5-flash-lite", KEY, system=None, prompt="p", max_tokens=10)
+    assert err.value.status == 200
 
 
 def test_errors_carry_status_but_never_the_body_or_key():
