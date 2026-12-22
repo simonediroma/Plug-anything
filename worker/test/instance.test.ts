@@ -83,8 +83,6 @@ describe("verifyAccessJwt", () => {
   });
 
   it.each([
-    ["expired beyond the 60 s leeway", { exp: Math.floor(Date.now() / 1000) - 61 }],
-    ["not yet valid beyond the 60 s leeway", { nbf: Math.floor(Date.now() / 1000) + 61 }],
     ["wrong aud", { aud: ["someone-else"] }],
     ["wrong iss", { iss: "https://evil.cloudflareaccess.com" }],
     ["no exp", { exp: undefined }],
@@ -92,9 +90,31 @@ describe("verifyAccessJwt", () => {
     await expect(verifyAccessJwt(company, await sign(main, claims))).rejects.toMatchObject({ code: "unauthorized", status: 401 });
   });
 
-  it("accepts exp and nbf within a 60 s clock-skew leeway", async () => {
-    const now = Math.floor(Date.now() / 1000);
-    await expect(verifyAccessJwt(company, await sign(main, { exp: now - 30, nbf: now + 30 }))).resolves.toMatchObject({ sub: "user-1" });
+  // Time claims are built from a frozen clock: computed from the real clock at collection time, a claim "61 s ahead"
+  // fell inside the leeway once the file had run for more than a second (flaky ~1 run in 3).
+  describe("exp/nbf with a 60 s clock-skew leeway (frozen clock)", () => {
+    const NOW = 1_800_000_000; // seconds
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(NOW * 1000);
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it.each([
+      ["exp exactly 60 s ago", { exp: NOW - 60 }],
+      ["exp 61 s ago", { exp: NOW - 61 }],
+      ["nbf 61 s ahead", { nbf: NOW + 61 }],
+    ])("rejects %s", async (_name, claims) => {
+      await expect(verifyAccessJwt(company, await sign(main, claims))).rejects.toMatchObject({ code: "unauthorized", status: 401 });
+    });
+
+    it.each([
+      ["exp 59 s ago", { exp: NOW - 59 }],
+      ["nbf exactly 60 s ahead", { nbf: NOW + 60 }],
+      ["exp 30 s ago and nbf 30 s ahead", { exp: NOW - 30, nbf: NOW + 30 }],
+    ])("accepts %s", async (_name, claims) => {
+      await expect(verifyAccessJwt(company, await sign(main, claims))).resolves.toMatchObject({ sub: "user-1" });
+    });
   });
 
   it("accepts aud as a string", async () => {
