@@ -26,6 +26,10 @@ jobs:
       - run: npx -y npm@11 ci
       - run: pip install skills-ref==0.1.1 cisco-ai-skill-scanner==2.3.3 # scanner bump: re-run npm run redteam
 
+      # M24: company MCP servers listed by a company instance (schema, https remotes, no credentials, unique names).
+      - name: Listed MCP servers (config/servers.json)
+        run: npx tsx pipeline/servers.ts config/servers.json
+
       - name: Changed skill folders
         env:
           BASE: ${{ github.event.pull_request.base.sha }}

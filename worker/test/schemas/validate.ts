@@ -1,5 +1,6 @@
 // Minimal JSON Schema check (draft-07 / OpenAPI 3.1 subset) for the vendored official schemas: covers every
-// keyword they use for validation. Test-only — no validator dependency is installed.
+// keyword they use for validation. Used by tests and by the pipeline (pipeline/servers.ts, M24); never bundled into the
+// Worker. No validator dependency is installed.
 type Schema = Record<string, unknown>;
 
 function typeOf(v: unknown): string {

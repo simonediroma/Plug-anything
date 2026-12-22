@@ -83,6 +83,14 @@ Read the field from a hub skill entry:
 
 To install that skill on its own, add `serverUrl` to your host as a remote MCP server (the same URL `search` and `fetch` return as `installUrl`). Hosts that do not know the extension ignore it; the skill entry is otherwise a standard SEP-2640 entry.
 
+On a company instance, the MCP Registry API also lists the company's own MCP servers (see [Connect](/docs/connect)). Each of those `server.json` entries carries:
+
+```json
+{ "_meta": { "io.pluganything/origin": { "listed": true } } }
+```
+
+`listed: true` means the server is third-party to the hub: connect to its own remote directly with your own credentials; the hub does not proxy it. The field appears only on those entries.
+
 ## `io.pluganything/scenario`
 
 Status: declared proposal: a field inside an Agent Skills `evals/evals.json` entry, not part of that format.
