@@ -66,7 +66,7 @@ export type LlmResult = { text: string } & Usage;
 // Mapped provider failure: carries an HTTP status and a code, never the provider's body or our key.
 export class LlmError extends Error {
   constructor(
-    readonly code: "provider_error" | "rate_limited" | "refusal" | "bad_response" | "unknown_model",
+    readonly code: "provider_error" | "rate_limited" | "refusal" | "bad_response" | "unknown_model" | "timeout",
     readonly status: number,
     readonly costUsd = 0,
   ) {
@@ -95,12 +95,22 @@ export async function callLlm(cred: Credential, req: LlmRequest): Promise<LlmRes
 }
 
 // Mapped HTTP failures: never the provider's body or our key.
+// Our own limit per provider call, under Cloudflare's 100 s origin timeout (a 524 from a proxied provider such as
+// NVIDIA): a call that hangs fails as a timeout (504) instead of holding the queue consumer.
+export const LLM_TIMEOUT_MS = 90_000;
+
 async function post(url: string, headers: Record<string, string>, body: unknown): Promise<unknown> {
   let res: Response;
   try {
-    res = await fetch(url, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
-  } catch {
-    throw new LlmError("provider_error", 503);
+    res = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...headers },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(LLM_TIMEOUT_MS),
+    });
+  } catch (e) {
+    const timedOut = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
+    throw timedOut ? new LlmError("timeout", 504) : new LlmError("provider_error", 503);
   }
   if (!res.ok) {
     await res.body?.cancel();

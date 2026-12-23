@@ -1,7 +1,7 @@
 import { env, exports } from "cloudflare:workers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SCENARIO_KEY } from "../src/tests/behaviour/scenario";
-import { handleTestJob, type TestJob } from "../src/tests/consumer";
+import { handleTestJob, MAX_OUTPUT_TOKENS, type TestJob } from "../src/tests/consumer";
 import { fakeAiAndVectorize } from "./fakes";
 
 const ID = "locomotion/walk-carefully";
@@ -56,9 +56,11 @@ type Body = { model: string; system?: string; tools?: unknown[]; messages: { rol
 function fakeLlm() {
   const kinds: string[] = [];
   const urls = new Set<string>();
+  const maxTokens: number[] = [];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     urls.add(String(input));
     const body = JSON.parse(String(init!.body)) as Body;
+    maxTokens.push((body as unknown as { max_tokens: number }).max_tokens);
     const first = String(body.messages[0]!.content);
     const usage = { input_tokens: 1000, output_tokens: 200 };
     const text = (t: string) => Response.json({ content: [{ type: "text", text: t }], stop_reason: "end_turn", usage });
@@ -92,7 +94,7 @@ function fakeLlm() {
     kinds.push("run");
     return text("answer");
   });
-  return { kinds, urls };
+  return { kinds, urls, maxTokens };
 }
 
 const message = (job: TestJob) => ({ body: job, attempts: 1, ack: vi.fn(), retry: vi.fn() });
@@ -166,6 +168,15 @@ describe("behaviour tests (CR-5)", () => {
       tokens_without: expect.any(Number),
     });
     expect(kinds).toContain("use");
+  });
+
+  it("every call of a behaviour run (generation, tool turns, judge, skill use) is capped at MAX_OUTPUT_TOKENS", async () => {
+    const job = await textThenBehaviourJob({ "SKILL.md": SKILL_MD, "references/embodied.md": EMBODIED });
+    const { kinds, maxTokens } = fakeLlm();
+    await handleTestJob(env, message(job));
+    expect(kinds).toEqual(expect.arrayContaining(["generate", "tools-with", "tools-without", "use"]));
+    expect(maxTokens.length).toBe(kinds.length);
+    expect(maxTokens.every((n) => n > 0 && n <= MAX_OUTPUT_TOKENS)).toBe(true);
   });
 
   it("without scenarios in evals.json: generates them from embodied.md and says so", async () => {
