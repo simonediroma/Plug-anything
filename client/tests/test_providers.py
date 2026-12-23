@@ -172,3 +172,16 @@ def test_an_invalid_key_is_reported_by_variable_never_by_value(bad):
         key_for("openai", {"OPENAI_API_KEY": bad})
     assert "OPENAI_API_KEY" in str(err.value) and "invalid_key" in str(err.value)
     assert bad.strip() not in str(err.value)
+
+
+@pytest.mark.parametrize("provider,model", [("anthropic", "claude-haiku-5-5"), ("openai", "gpt-5-mini"), ("nvidia", "qwen/qwen4-35b-a3b")])
+def test_output_tokens_are_capped_like_the_worker(provider, model):
+    # Same ceiling as MAX_OUTPUT_TOKENS in worker/src/tests/consumer.ts: one value for every provider and call.
+    from pluganything_client.providers import MAX_OUTPUT_TOKENS
+
+    assert MAX_OUTPUT_TOKENS == 2000
+    reply = {"content": [{"type": "text", "text": "hi"}], "usage": {"input_tokens": 5, "output_tokens": 3}} if provider == "anthropic" else CHAT_REPLY
+    client, seen = recorder(reply)
+    call(client, provider, model, KEY, system=None, prompt="p", max_tokens=4000)
+    body = json.loads(seen[0].content)
+    assert body.get("max_tokens", body.get("max_completion_tokens")) == MAX_OUTPUT_TOKENS

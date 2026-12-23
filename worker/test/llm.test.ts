@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import contributeMd from "../../docs/site/contribute.md";
-import { BYOK_PROVIDERS, callLlm, callLlmTools, checkKey, isFreeTier, LlmError, price, PROVIDERS, supportedModels } from "../src/lib/llm";
+import { BYOK_PROVIDERS, callLlm, LLM_TIMEOUT_MS, callLlmTools, checkKey, isFreeTier, LlmError, price, PROVIDERS, supportedModels } from "../src/lib/llm";
 
 const NVIDIA_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
 const QWEN = "qwen/qwen4-35b-a3b";
@@ -66,6 +66,27 @@ describe("nvidia provider (CR-8)", () => {
     const err = await callLlm({ provider: "nvidia", apiKey: "k" }, { model: "meta/unpriced", prompt: "p", maxTokens: 10 }).catch((e) => e);
     expect(err).toMatchObject({ code: "unknown_model" });
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe("request timeout (CR-8 follow-up)", () => {
+  it("every provider call carries our own timeout; when it fires the call fails as a timeout (504), without a body", async () => {
+    let signal: AbortSignal | undefined;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+      signal = init!.signal ?? undefined;
+      throw new DOMException("The operation timed out.", "TimeoutError");
+    });
+    const err = await callLlm({ provider: "nvidia", apiKey: "k" }, { model: QWEN, prompt: "p", maxTokens: 10 }).catch((e) => e);
+    expect(signal).toBeInstanceOf(AbortSignal);
+    expect(err).toBeInstanceOf(LlmError);
+    expect(err).toMatchObject({ code: "timeout", status: 504 });
+    expect(LLM_TIMEOUT_MS).toBeLessThan(100_000); // under Cloudflare's 100 s origin timeout (524)
+  });
+
+  it("a network failure is still a 503 provider error", async () => {
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("network"));
+    const err = await callLlm({ provider: "nvidia", apiKey: "k" }, { model: QWEN, prompt: "p", maxTokens: 10 }).catch((e) => e);
+    expect(err).toMatchObject({ code: "provider_error", status: 503 });
   });
 });
 
