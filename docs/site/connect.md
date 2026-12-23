@@ -29,13 +29,13 @@ The hub has two tools, in the OpenAI MCP `search`/`fetch` shape:
 
 Both tools take one optional declared argument each (see [Declared extensions](/docs/extensions)). A client that ignores them gets the behaviour described above.
 
-- `search` with `io.pluganything/model`, the model your agent runs on: skills with a measured gain on that model come first, by gain, each with its score there; then every other skill, in the usual order. Nothing is hidden. A model with no scores is accepted and each result says so. The hub measures on two open-weight models, so a commercial model usually has no score yet, and other models' scores do not predict its gain.
+- `search` with `io.pluganything/model`, the model your agent runs on: among the results that match the query well, skills with a measured gain on that model come first, by gain, each with its score there; then every other skill, in the usual order. Nothing is hidden. A model with no scores is accepted and each result says so. The hub measures on two open-weight models, so a commercial model usually has no score yet, and other models' scores do not predict its gain.
 
   ```json
   { "name": "search", "arguments": { "query": "fry an egg", "io.pluganything/model": "claude-haiku-5-5" } }
   ```
 
-- `fetch` with `io.pluganything/format` (`cursor`, `copilot`, `agents-md` or `system-prompt`): the skill as that host's rule file instead of `SKILL.md`, the same text as its [download](#use-a-skill-in-hosts-without-mcp-skills). `metadata.format` and `metadata.path` say which file it is; `metadata.exportWarnings` lists its warnings.
+- `fetch` with `io.pluganything/format` (`cursor`, `copilot`, `agents-md` or `system-prompt`): the skill as that host's rule file instead of `SKILL.md`, the same text as its [download](#use-a-skill-in-hosts-without-mcp-skills). `metadata.format` and `metadata.path` say which file it is; `metadata.exportWarnings` lists its warning codes.
 
   ```json
   { "name": "fetch", "arguments": { "id": "cooking/fry-an-egg", "io.pluganything/format": "cursor" } }
