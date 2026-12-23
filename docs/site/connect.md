@@ -27,6 +27,20 @@ The hub has two tools, in the OpenAI MCP `search`/`fetch` shape:
 | `search` | `query`; optional `context` (`agentType`: `software` or `robot`, `license`: SPDX id); optional `maxTokenBudget` (≥ 100) | Matching skills: id, title, page URL, skill URI, status and measured score if any, plus `installUrl` (the skill's own server) and `installHint` |
 | `fetch` | `id` | The skill's current `SKILL.md` with license, status and measured scores, plus `installUrl` and `installHint` |
 
+Both tools take one optional declared argument each (see [Declared extensions](/docs/extensions)). A client that ignores them gets the behaviour described above.
+
+- `search` with `io.pluganything/model`, the model your agent runs on: skills with a measured gain on that model come first, by gain, each with its score there; then every other skill, in the usual order. Nothing is hidden. A model with no scores is accepted and each result says so. The hub measures on two open-weight models, so a commercial model usually has no score yet, and other models' scores do not predict its gain.
+
+  ```json
+  { "name": "search", "arguments": { "query": "fry an egg", "io.pluganything/model": "claude-haiku-5-5" } }
+  ```
+
+- `fetch` with `io.pluganything/format` (`cursor`, `copilot`, `agents-md` or `system-prompt`): the skill as that host's rule file instead of `SKILL.md`, the same text as its [download](#use-a-skill-in-hosts-without-mcp-skills). `metadata.format` and `metadata.path` say which file it is; `metadata.exportWarnings` lists its warnings.
+
+  ```json
+  { "name": "fetch", "arguments": { "id": "cooking/fry-an-egg", "io.pluganything/format": "cursor" } }
+  ```
+
 Verified skills (measured with and without the skill) rank before unverified ones. A skill is **unverified** until it has a measured score: it passed the pipeline checks, which means "no findings", not "safe".
 
 ## Load a skill
