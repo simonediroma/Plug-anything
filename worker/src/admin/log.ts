@@ -1,4 +1,4 @@
-import { MODEL_ARG_RE, modelKey } from "../catalog/scores";
+import { modelLabel, readModelArg } from "../catalog/scores";
 import { MODEL_ARG } from "../site/extensions";
 
 // Request log for the admin dashboard: who arrives (agent, crawler, monitor, browser) and what they read.
@@ -129,8 +129,8 @@ export async function mcpCalls(req: Request): Promise<{ calls: string; client: s
       if (m.method === "tools/call" && p.name === "fetch") return [`tools/call:fetch:${(p.arguments as { id?: unknown })?.id ?? ""}`];
       // M18: the declared model, normalised, is a stop-criterion input; an invalid one is not logged (the call fails).
       const model = (p.arguments as Record<string, unknown> | undefined)?.[MODEL_ARG];
-      if (m.method === "tools/call" && p.name === "search" && typeof model === "string" && MODEL_ARG_RE.test(model) && modelKey(model))
-        return [`tools/call:search:model=${modelKey(model)}`];
+      const parsed = readModelArg(model);
+      if (m.method === "tools/call" && p.name === "search" && parsed) return [`tools/call:search:model=${modelLabel(parsed)}`];
       if (m.method === "tools/call") return [`tools/call:${String(p.name ?? "")}`];
       if (m.method === "skills/get") return [`skills/get:${uri.replace(/\/SKILL\.md$/, "")}`];
       if (m.method === "resources/read") return [`resources/read:${uri}`];

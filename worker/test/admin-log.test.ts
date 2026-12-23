@@ -58,7 +58,7 @@ describe("admin request log", () => {
       { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "fetch", arguments: { id: "cooking/fry-an-egg", "io.pluganything/format": "cursor" } } },
     ];
     const { calls } = await mcpCalls(req("https://p/mcp", {}, { method: "POST", body: JSON.stringify(body) }));
-    expect(calls).toBe("tools/call:search:model=claude-haiku-5-5 tools/call:search tools/call:fetch:cooking/fry-an-egg");
+    expect(calls).toBe("tools/call:search:model=anthropic/claude-haiku-5-5 tools/call:search tools/call:fetch:cooking/fry-an-egg");
     expect(calls).not.toContain("private");
   });
 

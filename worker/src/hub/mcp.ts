@@ -1,4 +1,4 @@
-import { getScores, MODEL_ARG_RE, modelKey } from "../catalog/scores";
+import { getScores, readModelArg } from "../catalog/scores";
 import { createMcpHandler, McpServer, ProtocolError, ProtocolErrorCode, type Tool } from "@modelcontextprotocol/server";
 import { getSkill, getVersionFiles } from "../catalog/store";
 import { exportSkill, FORMATS, isFormat, type Format } from "../exports";
@@ -94,10 +94,8 @@ function parseSearchArgs(a: Record<string, unknown>): SearchArgs {
   }
   const model = a[MODEL_ARG];
   if (model !== undefined) {
-    // Caller-controlled text: pattern and length cap first, then normalised (DDR M18).
-    const key = typeof model === "string" && MODEL_ARG_RE.test(model) ? modelKey(model) : "";
-    if (key === "") invalid(`${MODEL_ARG} must be a model id: letters, digits and . _ : / @ - (at most 100)`);
-    args.model = key;
+    // Caller-controlled text: pattern and length cap first, then parsed (DDR M18).
+    args.model = readModelArg(model) ?? invalid(`${MODEL_ARG} must be a model id: letters, digits and . _ : / @ - (at most 100)`);
   }
   return args;
 }
@@ -116,7 +114,8 @@ async function fetchSkill(env: Env, id: string, format?: Format) {
     const source = (await exportSource(env, skill)) ?? unavailable();
     const out = exportSkill(source, format);
     text = out.text;
-    exported = { format, path: out.path, exportWarnings: out.warnings };
+    // Codes only, as in M15's header: messages quote skill text, which stays inside the exported file.
+    exported = { format, path: out.path, exportWarnings: [...new Set(out.warnings.map((w) => w.code))] };
   } else {
     const file = (await getVersionFiles(env, skill.current_version)).find((f) => f.path === "SKILL.md");
     const obj = file && (await env.SKILL_FILES.get(`files/${file.sha256}`));

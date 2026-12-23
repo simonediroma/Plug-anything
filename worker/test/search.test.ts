@@ -1,6 +1,8 @@
 import { env, exports } from "cloudflare:workers";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { modelKey } from "../src/catalog/scores";
+import { parseModel, sameModel } from "../src/catalog/scores";
+import { RELEVANCE_FACTOR } from "../src/hub/search";
+import mainOutput from "./fixtures/search-main.json";
 import { ingestSkill } from "../src/catalog/store";
 import { fakeAiAndVectorize, seedScore } from "./fakes";
 
@@ -227,17 +229,41 @@ describe("fetch", () => {
 describe("M18: search by the caller's model", () => {
   const MODEL = "io.pluganything/model";
 
-  it("normalises a caller's model and stored refs to one key", () => {
-    expect(modelKey("anthropic:claude-haiku-5-5")).toBe("claude-haiku-5-5");
-    expect(modelKey("openrouter:anthropic/claude-haiku-5-5")).toBe("claude-haiku-5-5");
-    expect(modelKey("Claude-Haiku-5.5")).toBe("claude-haiku-5-5");
-    expect(modelKey("claude-haiku-5-5-20261001")).toBe("claude-haiku-5-5");
-    expect(modelKey("claude-haiku-5-5@20261001")).toBe("claude-haiku-5-5");
-    expect(modelKey("gpt-5-mini-2026-08-07")).toBe("gpt-5-mini");
-    expect(modelKey("qwen/qwen4-35b-a3b")).toBe("qwen4-35b-a3b");
-    expect(modelKey("nvidia:qwen/qwen4-35b-a3b")).toBe("qwen4-35b-a3b");
-    // Only known providers are a prefix: a tag after another colon stays part of the model.
-    expect(modelKey("ollama:qwen4")).toBe("ollama:qwen4");
+  const same = (caller: string, ref: string) => sameModel(parseModel(caller)!, parseModel(ref)!);
+
+  it("matches a caller's model to stored refs across providers, case, dots and aliases", () => {
+    for (const c of ["claude-haiku-5-5", "Claude-Haiku-5.5", "anthropic/claude-haiku-5-5", "anthropic:claude-haiku-5-5", "claude-haiku-5-5-latest"]) {
+      expect(same(c, "anthropic:claude-haiku-5-5"), c).toBe(true);
+      expect(same(c, "openrouter:anthropic/claude-haiku-5-5"), c).toBe(true);
+    }
+    for (const c of ["qwen/qwen4-35b-a3b", "qwen4-35b-a3b", "nvidia:qwen/qwen4-35b-a3b", "qwen/qwen4-35b-a3b:free", "openrouter:qwen/qwen4-35b-a3b:free"]) {
+      expect(same(c, "nvidia:qwen/qwen4-35b-a3b"), c).toBe(true);
+      expect(same(c, "openrouter:qwen/qwen4-35b-a3b"), c).toBe(true);
+    }
+    // Bedrock ids (with or without a region prefix) and hosting prefixes.
+    expect(same("anthropic.claude-haiku-5-5-v1:0", "anthropic:claude-haiku-5-5")).toBe(true);
+    expect(same("us.anthropic.claude-haiku-5-5-20261001-v1:0", "anthropic:claude-haiku-5-5")).toBe(true);
+    expect(same("azure:gpt-5-mini", "openai:gpt-5-mini")).toBe(true);
+    expect(same("openai/gpt-5-mini", "openai:gpt-5-mini")).toBe(true);
+  });
+
+  it("never matches a different vendor, a different snapshot or a different model", () => {
+    // A fine-tune or quantisation by someone else is another model (PR #68 review).
+    expect(same("unsloth/qwen4-35b-a3b", "nvidia:qwen/qwen4-35b-a3b")).toBe(false);
+    expect(same("meta.claude-haiku-5-5-v1:0", "anthropic:claude-haiku-5-5")).toBe(false);
+    expect(same("anthropic:gpt-5-mini", "openai:gpt-5-mini")).toBe(false);
+    // Dated snapshots are distinct from each other; an undated name or -latest matches any snapshot.
+    expect(same("gpt-5-mini-2025-08-07", "openai:gpt-5-mini-2026-08-07")).toBe(false);
+    expect(same("claude-haiku-5-5-20261001", "anthropic:claude-haiku-5-5-20250101")).toBe(false);
+    expect(same("claude-haiku-5-5-20261001", "anthropic:claude-haiku-5-5")).toBe(true);
+    expect(same("claude-haiku-5-5", "anthropic:claude-haiku-5-5-20261001")).toBe(true);
+    expect(same("glm-5.3", "nvidia:z-ai/glm-5.3-flash")).toBe(false);
+    // An unknown prefix stays part of the model.
+    expect(same("ollama:qwen4-35b-a3b", "nvidia:qwen/qwen4-35b-a3b")).toBe(false);
+  });
+
+  it("parses to nothing when no model is left", () => {
+    for (const v of ["anthropic:", "qwen/", "openrouter::free"]) expect(parseModel(v), v).toBeNull();
   });
 
   async function catalog() {
@@ -273,7 +299,7 @@ describe("M18: search by the caller's model", () => {
     );
     expect(lines[1]).toContain("text score on nvidia:qwen/qwen4-35b-a3b");
     const b = results.find((r) => r.id === "t/b")!;
-    expect(b.text).toContain("no score measured on claude-haiku-5-5");
+    expect(b.text).toContain("no score measured on anthropic/claude-haiku-5-5");
     expect(b.text).toContain("text score on nvidia:qwen/qwen4-35b-a3b");
   });
 
@@ -312,12 +338,44 @@ describe("M18: search by the caller's model", () => {
     for (const r of results) expect(r.text).toContain("no score measured on gpt-9-ultra");
   });
 
-  it("without the argument, results are byte-identical to a search that never heard of it", async () => {
-    await catalog();
-    const a = await call("search", { query: "x" });
-    const b = await call("search", { query: "x", context: {} });
-    expect(JSON.stringify(a.result)).toBe(JSON.stringify(b.result));
-    expect(a.result!.content[0]!.text).not.toContain("no score measured");
+  it("without the arguments, search and fetch are byte-identical to main (fixture recorded from main's code)", async () => {
+    for (const id of ["t/a", "t/b", "t/c", "t/d", "t/e"]) await addSkill(id);
+    await seedScore("t/a", { with: 60, without: 50 });
+    await seedScore("t/b", { model: "nvidia:qwen/qwen4-35b-a3b", with: 90, without: 10 });
+    await seedScore("t/d", { with: 50, without: 60 });
+    await seedScore("t/e", { with: 90, without: 40 });
+    await seedScore("t/e", { kind: "behaviour", with: 70, without: 20, origin: "author" });
+    matches(["t/a", 0.9], ["t/b", 0.8], ["t/c", 0.99], ["t/d", 0.7], ["t/e", 0.6]);
+    expect(JSON.stringify(await call("search", { query: "x" }))).toBe(mainOutput.search);
+    expect(JSON.stringify(await call("fetch", { id: "t/e" }))).toBe(mainOutput.fetch);
+  });
+
+  it("a different vendor's model gets no score and no lift (PR #68 review)", async () => {
+    await addSkill("t/a");
+    await addSkill("t/b");
+    await seedScore("t/b", { model: "nvidia:qwen/qwen4-35b-a3b", with: 90, without: 10 });
+    matches(["t/a", 0.9], ["t/b", 0.8]);
+    const plain = await search({ query: "x" });
+    const { results } = await search({ query: "x", [MODEL]: "unsloth/qwen4-35b-a3b" });
+    expect(results.map((r) => r.id)).toEqual(plain.results.map((r) => r.id));
+    for (const r of results) expect(r.text).toContain("no score measured on unsloth/qwen4-35b-a3b");
+  });
+
+  it(`owner decision: a gain lifts a skill only among relevant results (similarity ≥ ${RELEVANCE_FACTOR} × the best)`, async () => {
+    expect(RELEVANCE_FACTOR).toBe(0.5);
+    await addSkill("cooking/fry-an-egg", { verified: true });
+    await addSkill("meta/create-a-skill", { verified: true });
+    await addSkill("t/edge", { verified: true });
+    await addSkill("t/below", { verified: true });
+    await env.DB.prepare("DELETE FROM skill_scores").run();
+    await seedScore("cooking/fry-an-egg", { model: "nvidia:qwen/qwen4-35b-a3b", with: 60, without: 50 });
+    await seedScore("meta/create-a-skill", { model: "nvidia:qwen/qwen4-35b-a3b", with: 90, without: 23 });
+    await seedScore("t/edge", { model: "nvidia:qwen/qwen4-35b-a3b", with: 80, without: 50 });
+    await seedScore("t/below", { model: "nvidia:qwen/qwen4-35b-a3b", with: 80, without: 40 });
+    // best 0.8: edge at exactly 0.4 is relevant, below at 0.39 and create-a-skill at 0.12 are not.
+    matches(["cooking/fry-an-egg", 0.8], ["meta/create-a-skill", 0.12], ["t/edge", 0.4], ["t/below", 0.39]);
+    const { results } = await search({ query: "fry an egg", [MODEL]: "qwen/qwen4-35b-a3b" });
+    expect(results.map((r) => r.id)).toEqual(["t/edge", "cooking/fry-an-egg", "t/below", "meta/create-a-skill"]);
   });
 
   it("score lines count against the token budget; whole results drop from the tail with a warning", async () => {
@@ -370,8 +428,10 @@ describe("M18: fetch in a host export format", () => {
       scores: [],
       format: "cursor",
       path: ".cursor/rules/fry-an-egg.mdc",
-      exportWarnings: [{ code: "link_not_in_manifest", message: expect.any(String) }],
+      // Codes only, as in M15's header: the messages quote skill text, which stays inside the exported file.
+      exportWarnings: ["link_not_in_manifest"],
     });
+    expect(JSON.stringify(doc.metadata)).not.toContain("gone.md");
   });
 
   it("without the format, fetch is unchanged (no format fields)", async () => {

@@ -1,4 +1,4 @@
-import { getScores, modelKey, scoreLine, scoresOnModel, type Score } from "../catalog/scores";
+import { getScores, modelLabel, scoreLine, scoresOnModel, type ModelId, type Score } from "../catalog/scores";
 import type { SkillRow } from "../catalog/store";
 import { installHint, serverUrl } from "../skills/proxy";
 
@@ -6,13 +6,16 @@ export const EMBEDDING_MODEL = "@cf/baai/bge-base-en-v1.5";
 export const MAX_QUERY_CHARS = 500;
 export const DEFAULT_TOKEN_BUDGET = 2000;
 const TOP_K = 20;
+// Owner decision (PR #68 review): a measured gain lifts a skill only among relevant results, those with a similarity of
+// at least this factor × the best similarity in the response. Gain alone must not outrank relevance (search poisoning).
+export const RELEVANCE_FACTOR = 0.5;
 
 export type SearchArgs = {
   query: string;
   context?: { agentType?: "software" | "robot"; license?: string };
   maxTokenBudget?: number;
-  // M18: the caller's model, already validated and normalised with `modelKey` (`io.pluganything/model`).
-  model?: string;
+  // M18: the caller's model (`io.pluganything/model`), already validated and parsed.
+  model?: ModelId;
 };
 export type SearchHit = { id: string; title: string; url: string; text: string; installUrl: string; installHint: string };
 export type SearchResponse = { results: SearchHit[]; warnings: string[] };
@@ -28,12 +31,12 @@ export function skillUri(id: string): string {
 
 // Only measured scores, one line per model and kind (CR-7), each with its tasks and their origin; no average.
 // M18: with the caller's model, its scores come first, or a line saying there is none; the other models' follow.
-function describe(env: Env, row: SkillRow, scores: Score[], model?: string): string {
+function describe(env: Env, row: SkillRow, scores: Score[], model?: ModelId): string {
   const lines = [row.description, `skillUri: ${skillUri(row.id)}`, `serverUrl: ${serverUrl(env, row.id)}`, `status: ${row.status}`];
   if (model === undefined) return [...lines, ...scores.map(scoreLine)].join("\n");
   const mine = scoresOnModel(scores, model);
   const others = scores.filter((s) => !mine.includes(s));
-  return [...lines, ...(mine.length ? mine.map(scoreLine) : [`no score measured on ${model}`]), ...others.map(scoreLine)].join("\n");
+  return [...lines, ...(mine.length ? mine.map(scoreLine) : [`no score measured on ${modelLabel(model)}`]), ...others.map(scoreLine)].join("\n");
 }
 
 // M18 ranking tier on the caller's model: 0 = a gain on a benchmark suite, 1 = another measured gain, 2 = the rest.
@@ -94,8 +97,12 @@ export async function searchSkills(env: Env, args: SearchArgs): Promise<SearchRe
     .sort((a, b) => Number(b.status === "verified") - Number(a.status === "verified") || similarity.get(b.id)! - similarity.get(a.id)!);
   const model = args.model;
   if (model !== undefined) {
-    // M18: measured gain on the caller's model first, by gain; the rest keep the order above (a stable sort). Nothing hidden.
-    const tier = new Map(ranked.map((r) => [r.id, tierOn(scoresOnModel(scores.get(r.id) ?? [], model))]));
+    // M18: among relevant results, measured gain on the caller's model first, by gain; the rest keep the order above
+    // (a stable sort). Nothing hidden.
+    const floor = RELEVANCE_FACTOR * Math.max(...ranked.map((r) => similarity.get(r.id)!));
+    const tier = new Map(
+      ranked.map((r) => [r.id, similarity.get(r.id)! >= floor ? tierOn(scoresOnModel(scores.get(r.id) ?? [], model)) : { tier: 2, gain: 0 }]),
+    );
     ranked.sort((a, b) => tier.get(a.id)!.tier - tier.get(b.id)!.tier || tier.get(b.id)!.gain - tier.get(a.id)!.gain);
   }
   const hits = ranked.map((r) => {
