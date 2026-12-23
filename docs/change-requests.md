@@ -440,10 +440,10 @@ A company runs its own Plug-Anything instance: the same code, deployed in the co
 
 **Decisions**
 - DECIDED (owner, 2026-12-23): do all four points and reopen the spec.
-- ASSUMED, to confirm in review: every finished external result is published, losses included; an author can ask for removal through an issue.
-- ASSUMED: external skills are listed with license "not detected" too, because nothing is redistributed (link and scores only). The license rule of §9 still applies to anything entering the catalog.
+- DECIDED (owner, 2026-12-23): every finished external result is published, losses included; an author can ask for removal through an issue.
+- DECIDED (owner, 2026-12-23): external skills are listed with license "not detected" too, because nothing is redistributed (link and scores only). The license rule of §9 still applies to anything entering the catalog.
 - ASSUMED: external measurements start only by hand (admin route), never on a schedule.
-- ASSUMED: on a company instance the new routes stay behind SSO; agent tokens do not open them, and external evaluations are off.
+- DECIDED (owner, 2026-12-23): on a company instance the new routes stay behind SSO; agent tokens do not open them, and external evaluations are off.
 
 **Impact**
 - Macros affected: M9 (cache helper takes a content type), M16 (scores also read with their date; monthly spend includes external runs), M12 (site nav, robots, sitemap, llms.txt).
