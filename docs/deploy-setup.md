@@ -146,7 +146,7 @@ After the deploy that includes migration `0010_external_runs.sql`:
    ```
 
    `{}` enqueues the whole list; a version already measured or waiting is skipped unless `"force": true`. Results appear on `/evaluations`.
-4. List the hub on the official MCP Registry (`mcp-publisher`). GitHub's finder returns entries from that registry, so this may be a way in; it is not documented as one.
+4. Get into GitHub's Agent Finder: it does not crawl our files. Its index is the public catalog `github/agentfinder-catalog`: skills are added by pull request (one JSON file per skill under `catalog/simonediroma/`, see its `CONTRIBUTING.md`), and MCP servers are imported from the GitHub MCP Registry (`api.mcp.github.com`), not from the general public MCP Registry (checked 2026-12-23).
 
 To refresh the list: `npm run discover`, review the diff, put what is not a marketing skill under `exclude` in `pipeline/external/config.json`, run it again, open a PR. A changed skill is a new version and is "not measured yet" until step 3 runs again.
 
