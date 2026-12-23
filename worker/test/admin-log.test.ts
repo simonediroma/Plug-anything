@@ -51,6 +51,22 @@ describe("admin request log", () => {
     });
   });
 
+  it("M18: logs the declared model, normalised, on search; never the query; an invalid model is not logged", async () => {
+    const body = [
+      { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "search", arguments: { query: "private words", "io.pluganything/model": "Anthropic:Claude-Haiku-5.5" } } },
+      { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "search", arguments: { query: "x", "io.pluganything/model": "<script>" } } },
+      { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "fetch", arguments: { id: "cooking/fry-an-egg", "io.pluganything/format": "cursor" } } },
+    ];
+    const { calls } = await mcpCalls(req("https://p/mcp", {}, { method: "POST", body: JSON.stringify(body) }));
+    expect(calls).toBe("tools/call:search:model=claude-haiku-5-5 tools/call:search tools/call:fetch:cooking/fry-an-egg");
+    expect(calls).not.toContain("private");
+  });
+
+  it("M18: an export download is logged with its skill and format", () => {
+    const u = new URL("https://p/skills/cooking/fry-an-egg/export/cursor");
+    expect(resourceOf(req(u.href), u)).toEqual(["instruction", "cooking/fry-an-egg/export/cursor"]);
+  });
+
   it("never fails on a bad MCP body", async () => {
     expect(await mcpCalls(req("https://p/mcp", {}, { method: "POST", body: "{nope" }))).toEqual({ calls: "", client: "" });
   });

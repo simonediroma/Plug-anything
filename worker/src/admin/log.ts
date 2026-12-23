@@ -1,9 +1,13 @@
+import { MODEL_ARG_RE, modelKey } from "../catalog/scores";
+import { MODEL_ARG } from "../site/extensions";
+
 // Request log for the admin dashboard: who arrives (agent, crawler, monitor, browser) and what they read.
 // Observation only: never blocks, never throws. Workers Analytics Engine, binding AGENT_LOG.
 // No IPs or personal data: the user agent is reduced to an agent name, the referrer to its host, search text is dropped.
 // Ported from claudeghostwriter.com edge/agents.js; same data point schema, so the dashboard queries are shared:
 //   index1 agent · blob1 site · blob2 kind (agent|crawler|monitor|human) · blob3 agent · blob4 operator · blob5 resource
-//   blob6 path · blob7 detail (MCP calls, skill id) · blob8 method · blob9 country · blob10 signals · blob11 agent token id (M23, company mode; never the token)
+//   blob6 path · blob7 detail (MCP calls, skill id; M18: `tools/call:search:model=<key>` with the declared model,
+//   normalised; exports as `<skill id>/export/<format>`) · blob8 method · blob9 country · blob10 signals · blob11 agent token id (M23, company mode; never the token)
 //   blob12 src (?src= or ref:<host>) · blob13 MCP client "name/version" (initialize only)
 //   double1 1 · double2 HTTP status · double3 response bytes · double4 duration ms · double5 JSON-RPC errors (MCP)
 
@@ -109,7 +113,7 @@ export function resourceOf(req: Request, url: URL): [string | null, string] {
 }
 
 // MCP calls in a request body, e.g. "tools/call:fetch:<id> skills/get:<id>", and the client from initialize.
-// Search text and other arguments are never kept.
+// Search text and other arguments are never kept, except the declared model on `search`, normalised (M18).
 export async function mcpCalls(req: Request): Promise<{ calls: string; client: string }> {
   let client = "";
   if (Number(req.headers.get("content-length") ?? 0) > 64 * 1024) return { calls: "", client }; // the MCP handlers refuse it anyway
@@ -123,6 +127,10 @@ export async function mcpCalls(req: Request): Promise<{ calls: string; client: s
       if (m.method === "initialize" && info?.name) client = `${info.name}/${info.version ?? ""}`.slice(0, 80);
       const uri = typeof p.uri === "string" ? p.uri.replace(/^skill:\/\//, "") : "";
       if (m.method === "tools/call" && p.name === "fetch") return [`tools/call:fetch:${(p.arguments as { id?: unknown })?.id ?? ""}`];
+      // M18: the declared model, normalised, is a stop-criterion input; an invalid one is not logged (the call fails).
+      const model = (p.arguments as Record<string, unknown> | undefined)?.[MODEL_ARG];
+      if (m.method === "tools/call" && p.name === "search" && typeof model === "string" && MODEL_ARG_RE.test(model) && modelKey(model))
+        return [`tools/call:search:model=${modelKey(model)}`];
       if (m.method === "tools/call") return [`tools/call:${String(p.name ?? "")}`];
       if (m.method === "skills/get") return [`skills/get:${uri.replace(/\/SKILL\.md$/, "")}`];
       if (m.method === "resources/read") return [`resources/read:${uri}`];

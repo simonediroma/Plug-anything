@@ -2,7 +2,7 @@
 // skill page, its Markdown twin, `search` and `fetch` (lesson M14), so no surface can show a number without its
 // model, tasks and their origin, or a behaviour score without its declaration. No average across models, anywhere.
 
-import { isFreeTier } from "../lib/llm";
+import { isFreeTier, isProvider } from "../lib/llm";
 
 // CR-5: the behaviour score is never shown without its declaration, so it cannot read as a robot test.
 export const BEHAVIOUR_NOTE = "simulated tools — no physics, no robot";
@@ -93,3 +93,21 @@ export function scoreLine(s: Score): string {
   const c = scoreCells(s);
   return `${s.kind} score on ${c.model}: ${c.with} with / ${c.without} without (${c.tasks}${s.note ? `; ${s.note}` : ""}; skill use ${c.skillUse}; tokens ${c.tokens})`;
 }
+
+// M18 (CR-7): the caller's model in `search` (`io.pluganything/model`). Caller-controlled text: a strict pattern and a
+// length cap before anything else reads it.
+export const MODEL_ARG_RE = /^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,99}$/;
+
+// One comparable key for a caller's model and a stored `provider:model` ref: lower case, without a known provider
+// prefix, a vendor path (`anthropic/`, `qwen/`) or a date suffix, with dots as dashes. So "claude-haiku-5.5" matches
+// `anthropic:claude-haiku-5-5` and `openrouter:anthropic/claude-haiku-5-5`: the same model on two providers is two
+// refs, and both match. "" means nothing is left (the caller's value is invalid).
+export function modelKey(value: string): string {
+  let m = value.trim().toLowerCase();
+  const i = m.indexOf(":");
+  if (i > 0 && isProvider(m.slice(0, i))) m = m.slice(i + 1);
+  m = m.slice(m.lastIndexOf("/") + 1);
+  return m.replace(/[-@](\d{8}|\d{4}-\d{2}-\d{2})$/, "").replace(/\./g, "-");
+}
+
+export const scoresOnModel = (scores: Score[], key: string): Score[] => scores.filter((s) => modelKey(s.model) === key);

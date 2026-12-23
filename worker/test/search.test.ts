@@ -1,5 +1,6 @@
 import { env, exports } from "cloudflare:workers";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { modelKey } from "../src/catalog/scores";
 import { ingestSkill } from "../src/catalog/store";
 import { fakeAiAndVectorize, seedScore } from "./fakes";
 
@@ -220,6 +221,170 @@ describe("fetch", () => {
   it("unknown id → JSON-RPC error", async () => {
     const { error } = await call("fetch", { id: "nope/missing" });
     expect(error?.code).toBe(-32602);
+  });
+});
+
+describe("M18: search by the caller's model", () => {
+  const MODEL = "io.pluganything/model";
+
+  it("normalises a caller's model and stored refs to one key", () => {
+    expect(modelKey("anthropic:claude-haiku-5-5")).toBe("claude-haiku-5-5");
+    expect(modelKey("openrouter:anthropic/claude-haiku-5-5")).toBe("claude-haiku-5-5");
+    expect(modelKey("Claude-Haiku-5.5")).toBe("claude-haiku-5-5");
+    expect(modelKey("claude-haiku-5-5-20261001")).toBe("claude-haiku-5-5");
+    expect(modelKey("claude-haiku-5-5@20261001")).toBe("claude-haiku-5-5");
+    expect(modelKey("gpt-5-mini-2026-08-07")).toBe("gpt-5-mini");
+    expect(modelKey("qwen/qwen4-35b-a3b")).toBe("qwen4-35b-a3b");
+    expect(modelKey("nvidia:qwen/qwen4-35b-a3b")).toBe("qwen4-35b-a3b");
+    // Only known providers are a prefix: a tag after another colon stays part of the model.
+    expect(modelKey("ollama:qwen4")).toBe("ollama:qwen4");
+  });
+
+  async function catalog() {
+    await addSkill("t/a", { verified: true });
+    await addSkill("t/b", { verified: true });
+    await addSkill("t/c");
+    await addSkill("t/d", { verified: true });
+    await addSkill("t/e", { verified: true });
+    // seedScore defaults to anthropic:claude-haiku-5-5 80/40; re-seed with explicit values.
+    await env.DB.prepare("DELETE FROM skill_scores").run();
+    await seedScore("t/a", { with: 60, without: 50 }); // gain 10 on haiku
+    await seedScore("t/b", { model: "nvidia:qwen/qwen4-35b-a3b", with: 90, without: 10 }); // other model only
+    await seedScore("t/d", { with: 50, without: 60 }); // loss on haiku
+    await seedScore("t/e", { with: 90, without: 40 }); // gain 50 on haiku
+    matches(["t/a", 0.9], ["t/b", 0.8], ["t/c", 0.99], ["t/d", 0.7], ["t/e", 0.6]);
+  }
+
+  it("with a model: measured gain on it first, by gain; then the rest in today's order; nothing hidden", async () => {
+    await catalog();
+    const plain = await search({ query: "x" });
+    expect(plain.results.map((r) => r.id)).toEqual(["t/a", "t/b", "t/d", "t/e", "t/c"]);
+    const { results } = await search({ query: "x", [MODEL]: "claude-haiku-5-5" });
+    expect(results.map((r) => r.id)).toEqual(["t/e", "t/a", "t/b", "t/d", "t/c"]);
+  });
+
+  it("each result carries its score on that model first, labelled with model and task origin", async () => {
+    await catalog();
+    await seedScore("t/e", { model: "nvidia:qwen/qwen4-35b-a3b", with: 70, without: 60 });
+    const { results } = await search({ query: "x", [MODEL]: "anthropic:claude-haiku-5-5" });
+    const lines = results[0]!.text.split("\n").filter((l) => l.includes("score"));
+    expect(lines[0]).toBe(
+      "text score on anthropic:claude-haiku-5-5: 90 with / 40 without (3 tasks, generated from the skill; skill use 67%; tokens 3600 with / 3000 without)",
+    );
+    expect(lines[1]).toContain("text score on nvidia:qwen/qwen4-35b-a3b");
+    const b = results.find((r) => r.id === "t/b")!;
+    expect(b.text).toContain("no score measured on claude-haiku-5-5");
+    expect(b.text).toContain("text score on nvidia:qwen/qwen4-35b-a3b");
+  });
+
+  it("the same model on two providers: both refs match, the smaller gain ranks", async () => {
+    await addSkill("t/x", { verified: true });
+    await addSkill("t/y", { verified: true });
+    await env.DB.prepare("DELETE FROM skill_scores").run();
+    await seedScore("t/x", { model: "nvidia:qwen/qwen4-35b-a3b", with: 90, without: 10 });
+    await seedScore("t/x", { model: "openrouter:qwen/qwen4-35b-a3b", with: 50, without: 45 }); // min gain 5
+    await seedScore("t/y", { model: "openrouter:qwen/qwen4-35b-a3b", with: 60, without: 40 }); // gain 20
+    matches(["t/x", 0.9], ["t/y", 0.8]);
+    const { results } = await search({ query: "x", [MODEL]: "qwen/qwen4-35b-a3b" });
+    expect(results.map((r) => r.id)).toEqual(["t/y", "t/x"]);
+    expect(results[1]!.text).toContain("text score on nvidia:qwen/qwen4-35b-a3b");
+    expect(results[1]!.text).toContain("text score on openrouter:qwen/qwen4-35b-a3b");
+  });
+
+  it("a gain on a benchmark suite ranks before other gains; behaviour scores never rank", async () => {
+    await addSkill("t/gen", { verified: true });
+    await addSkill("t/suite", { verified: true });
+    await addSkill("t/beh", { verified: true, embodied: true });
+    await env.DB.prepare("DELETE FROM skill_scores").run();
+    await seedScore("t/gen", { with: 95, without: 5 });
+    await seedScore("t/suite", { with: 60, without: 50, origin: "suite:cooking@1" });
+    await seedScore("t/beh", { kind: "behaviour", with: 99, without: 0 });
+    matches(["t/gen", 0.9], ["t/suite", 0.8], ["t/beh", 0.95]);
+    const { results } = await search({ query: "x", [MODEL]: "claude-haiku-5-5" });
+    expect(results.map((r) => r.id)).toEqual(["t/suite", "t/gen", "t/beh"]);
+  });
+
+  it("an unknown model is accepted and simply has no scores", async () => {
+    await catalog();
+    const { results, warnings } = await search({ query: "x", [MODEL]: "gpt-9-ultra" });
+    expect(warnings).toEqual([]);
+    expect(results.map((r) => r.id)).toEqual(["t/a", "t/b", "t/d", "t/e", "t/c"]);
+    for (const r of results) expect(r.text).toContain("no score measured on gpt-9-ultra");
+  });
+
+  it("without the argument, results are byte-identical to a search that never heard of it", async () => {
+    await catalog();
+    const a = await call("search", { query: "x" });
+    const b = await call("search", { query: "x", context: {} });
+    expect(JSON.stringify(a.result)).toBe(JSON.stringify(b.result));
+    expect(a.result!.content[0]!.text).not.toContain("no score measured");
+  });
+
+  it("score lines count against the token budget; whole results drop from the tail with a warning", async () => {
+    const ids = Array.from({ length: 10 }, (_, i) => `t/s${i}`);
+    for (const id of ids) {
+      await addSkill(id, { description: "d".repeat(700) });
+      await seedScore(id, { with: 50 + i(id), without: 40 });
+    }
+    matches(...ids.map((id): [string, number] => [id, 0.5]));
+    const { results, warnings, size } = await search({ query: "x", maxTokenBudget: 600, [MODEL]: "claude-haiku-5-5" });
+    expect(results.length).toBeGreaterThan(0);
+    expect(results.length).toBeLessThan(10);
+    // Highest gain first: s9 has the largest.
+    expect(results[0]!.id).toBe("t/s9");
+    expect(size / 4).toBeLessThanOrEqual(600);
+    expect(warnings.at(-1)!.text).toMatch(/dropped/);
+    function i(id: string) {
+      return Number(id.slice(3));
+    }
+  });
+
+  it("invalid model values → JSON-RPC -32602", async () => {
+    for (const v of [42, "", " ", "a".repeat(101), "claude haiku", "x\ny", "<script>", "anthropic:", "qwen/"]) {
+      expect((await call("search", { query: "x", [MODEL]: v })).error?.code).toBe(-32602);
+    }
+  });
+
+  it("declares the argument in the tool inputSchema", async () => {
+    const res = await post({ jsonrpc: "2.0", id: 1, method: "tools/list" }, "10.1.0.9");
+    const body = await rpcBody<{ result: { tools: { name: string; inputSchema: { properties: Record<string, unknown> } }[] } }>(res);
+    const tools = Object.fromEntries(body.result.tools.map((t) => [t.name, t.inputSchema.properties]));
+    expect(tools.search![MODEL]).toMatchObject({ type: "string" });
+    expect(tools.fetch!["io.pluganything/format"]).toMatchObject({ type: "string", enum: ["cursor", "copilot", "agents-md", "system-prompt"] });
+  });
+});
+
+describe("M18: fetch in a host export format", () => {
+  const FORMAT = "io.pluganything/format";
+
+  it("returns the M15 export text and its warnings instead of SKILL.md, and says which format it carries", async () => {
+    const md = skillMd("fry-an-egg") + "\nSee [gone](references/gone.md).\n";
+    await ingestSkill(env, { id: "cooking/fry-an-egg", files: [{ path: "SKILL.md", bytes: new TextEncoder().encode(md) }] }, { onBehalfOf: "o", sources: [] });
+    const route = await exports.default.fetch("http://x/skills/cooking/fry-an-egg/export/cursor", { headers: { "cf-connecting-ip": "10.3.0.1" } });
+    const { result } = await call("fetch", { id: "cooking/fry-an-egg", [FORMAT]: "cursor" });
+    const doc = JSON.parse(result!.content[0]!.text) as { text: string; metadata: Record<string, unknown> };
+    expect(doc.text).toBe(await route.text());
+    expect(doc.metadata).toMatchObject({
+      license: "MIT",
+      status: "unverified",
+      scores: [],
+      format: "cursor",
+      path: ".cursor/rules/fry-an-egg.mdc",
+      exportWarnings: [{ code: "link_not_in_manifest", message: expect.any(String) }],
+    });
+  });
+
+  it("without the format, fetch is unchanged (no format fields)", async () => {
+    await addSkill("cooking/fry-an-egg");
+    const { result } = await call("fetch", { id: "cooking/fry-an-egg" });
+    const doc = JSON.parse(result!.content[0]!.text) as { text: string; metadata: Record<string, unknown> };
+    expect(doc.text).toBe(skillMd("fry-an-egg"));
+    expect(Object.keys(doc.metadata)).toEqual(["license", "status", "scores"]);
+  });
+
+  it("an unknown or non-string format → JSON-RPC -32602", async () => {
+    await addSkill("cooking/fry-an-egg");
+    for (const v of ["windsurf", 1, "", "CURSOR"]) expect((await call("fetch", { id: "cooking/fry-an-egg", [FORMAT]: v })).error?.code).toBe(-32602);
   });
 });
 
