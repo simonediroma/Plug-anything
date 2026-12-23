@@ -85,7 +85,12 @@ def post(client: httpx.Client, provider: str, url: str, headers: dict, body: dic
         raise ProviderError(provider, "bad_response", 502) from None
 
 
+# Same ceiling as MAX_OUTPUT_TOKENS in worker/src/tests/consumer.ts: every call, every provider (CR-8 follow-up).
+MAX_OUTPUT_TOKENS = 2000
+
+
 def call(client: httpx.Client, provider: str, model: str, key: str, *, system: str | None, prompt: str, max_tokens: int) -> Reply:
+    max_tokens = min(max_tokens, MAX_OUTPUT_TOKENS)
     try:
         if provider == "anthropic":
             data = post(

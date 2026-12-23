@@ -1,7 +1,7 @@
 import { env, exports } from "cloudflare:workers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { scoreCells, scoreLine, type Score } from "../src/catalog/scores";
-import { handleTestJob, type TestJob } from "../src/tests/consumer";
+import { handleTestJob, MAX_OUTPUT_TOKENS, type TestJob } from "../src/tests/consumer";
 import { fakeAiAndVectorize } from "./fakes";
 
 const SKILL_MD = "---\nname: fry-an-egg\ndescription: Fry an egg.\nlicense: MIT\n---\n\n# Fry\nUse butter. SKILL_MARKER\n";
@@ -39,7 +39,9 @@ const CHAT_URLS = [OPENAI_URL, NVIDIA_URL, OPENROUTER_URL];
 
 // Fake Anthropic Messages API (and OpenAI-shaped Chat Completions: OpenAI, NVIDIA, OpenRouter): with-skill runs pass
 // every assertion, baseline runs pass the first only. statusFor fails chosen calls (n = 0-based count per URL).
-function fakeLlm(opts: { status?: number; rejectAll?: boolean; useInvalid?: boolean; statusFor?: (url: string, n: number) => number | undefined } = {}) {
+function fakeLlm(
+  opts: { status?: number; rejectAll?: boolean; useInvalid?: boolean; planInvalid?: boolean; statusFor?: (url: string, n: number) => number | undefined } = {},
+) {
   const calls: Call[] = [];
   const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const url = String(input);
@@ -70,7 +72,9 @@ function fakeLlm(opts: { status?: number; rejectAll?: boolean; useInvalid?: bool
     calls.push({ kind, url, body, headers: new Headers(init!.headers) });
     if (opts.status) return new Response(`{"error":{"message":"secret-ish provider detail"}}`, { status: opts.status });
     let text: string;
-    if (kind === "independent") {
+    if ((kind === "independent" || kind === "plan") && opts.planInvalid) {
+      text = ""; // a reasoning model that spent its whole output on thinking
+    } else if (kind === "independent") {
       text = JSON.stringify({ tasks: [1, 2, 3, 4, 5].map((n) => ({ prompt: `Indep ${n}`, assertions: ["mentions butter", "has steps", "is short"] })) });
     } else if (kind === "verify") {
       text = JSON.stringify({ results: [1, 2, 3, 4, 5].map((n) => ({ verbatim: opts.rejectAll || n === 1, checkable: true })) });
@@ -311,6 +315,30 @@ describe("measured tests", () => {
     expect(logged).not.toContain("sk-test");
   });
 
+  it("a run that fails outside the provider (unusable plan) still records our reason", async () => {
+    await ingest({ "SKILL.md": SKILL_MD });
+    const job = await queuedJob();
+    fakeLlm({ planInvalid: true });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const msg = message(job);
+    await handleTestJob(env, msg);
+    expect(msg.ack).toHaveBeenCalled();
+    expect(await run(job.runId)).toMatchObject({ status: "failed", reason: "run error: generated plan is invalid" });
+  });
+
+  it("every provider call of a text run is capped at MAX_OUTPUT_TOKENS, the same on every provider", async () => {
+    expect(MAX_OUTPUT_TOKENS).toBe(2000);
+    await ingest({ "SKILL.md": SKILL_MD });
+    const { calls } = fakeLlm();
+    for (const job of vi.mocked(env.TEST_JOBS.send).mock.calls.map((c) => c[0] as TestJob)) {
+      await handleTestJob(Object.create(env, { OPENAI_API_KEY: { value: "sk-openai-test" } }) as Env, message(job));
+    }
+    expect(new Set(calls.map((c) => c.url)).size).toBe(2);
+    expect(new Set(calls.map((c) => c.kind))).toEqual(new Set(["independent", "verify", "run", "judge", "use"]));
+    const caps = calls.map((c) => (c.body as unknown as { max_tokens?: number; max_completion_tokens?: number }));
+    expect(caps.every((b) => (b.max_tokens ?? b.max_completion_tokens)! <= MAX_OUTPUT_TOKENS)).toBe(true);
+  });
+
   it("transient provider error (429) is retried, then failed after the last attempt", async () => {
     await ingest({ "SKILL.md": SKILL_MD });
     const job = await queuedJob();
@@ -371,7 +399,7 @@ describe("measured tests", () => {
     const { spy } = fakeLlm();
     await handleTestJob(env, message(first));
     expect(spy).not.toHaveBeenCalled();
-    expect(await run(first.runId)).toMatchObject({ status: "failed" });
+    expect(await run(first.runId)).toMatchObject({ status: "failed", reason: "skipped: this version is no longer current" });
 
     const second = await queuedJob();
     await handleTestJob(env, message(second));
@@ -566,6 +594,37 @@ describe("open-weight reference set on NVIDIA, OpenRouter fallback (CR-8)", () =
     expect(calls.filter((c) => c.url === NVIDIA_URL)).toHaveLength(2);
     expect(await run(job.runId)).toMatchObject({ status: "failed", reason: "nvidia refused (429)" });
     expect(await run(next.runId)).toMatchObject({ status: "done", model: QWEN_OR, reason: `fallback from ${QWEN}: nvidia refused (429)` });
+  });
+
+  it.each([524, 504, 408])("NVIDIA times out (%i) twice: unavailable, the run starts over on the OpenRouter ref", async (status) => {
+    const { calls } = fakeLlm({ statusFor: (url, n) => (url === NVIDIA_URL && n < 2 ? status : undefined) });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const msg = message(job);
+    await handleTestJob(openEnv(KEYS), msg);
+    expect(msg.retry).not.toHaveBeenCalled();
+    const next = sent().find((j) => j.fallback?.fromRunId === job.runId)!;
+    await handleTestJob(openEnv(KEYS), message(next));
+    expect(calls.filter((c) => c.url === NVIDIA_URL)).toHaveLength(2);
+    expect(await run(job.runId)).toMatchObject({ status: "failed", model: QWEN, reason: `nvidia unavailable (${status})` });
+    expect(await run(next.runId)).toMatchObject({ status: "done", model: QWEN_OR, reason: `fallback from ${QWEN}: nvidia unavailable (${status})` });
+  });
+
+  it("a timeout once: the retry answers and the run stays on NVIDIA", async () => {
+    fakeLlm({ statusFor: (url, n) => (url === NVIDIA_URL && n === 0 ? 524 : undefined) });
+    await runWithFallback(openEnv(KEYS));
+    expect(await run(job.runId)).toMatchObject({ status: "done", model: QWEN, reason: null });
+    expect(sent()).toEqual([]);
+  });
+
+  it("a timeout without a fallback keeps the queue's retries, then fails with the reason", async () => {
+    fakeLlm({ statusFor: (url) => (url === NVIDIA_URL ? 524 : undefined) });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const first = message(job);
+    await handleTestJob(openEnv(KEYS, ""), first);
+    expect(first.retry).toHaveBeenCalled();
+    const last = { ...message(job), attempts: 4 };
+    await handleTestJob(openEnv(KEYS, ""), last);
+    expect(await run(job.runId)).toMatchObject({ status: "failed", reason: "nvidia error: provider_error (524)" });
   });
 
   it("429 once: the retry answers and the run stays on NVIDIA", async () => {

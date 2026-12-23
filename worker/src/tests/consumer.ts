@@ -31,7 +31,14 @@ type JobMessage = Pick<Message<TestJob>, "body" | "attempts" | "ack" | "retry">;
 const MAX_ATTEMPTS = 4; // wrangler.toml max_retries = 3
 // CR-8: a provider refusing or unable to serve the model; with a fallback configured, the run moves to it.
 const REFUSALS = new Set([401, 403, 404, 429]);
-const RETRY_429_MS = 1000;
+// CR-8 follow-up: request timeouts (408, our own fetch timeout as 504, Cloudflare's 524 when NVIDIA takes > 100 s) mean
+// the provider is unavailable: with a fallback they are retried once, then the run moves to it. Other 5xx are unchanged.
+const UNAVAILABLE = new Set([408, 504, 524]);
+const RETRY_ONCE_MS = 1000;
+// Output tokens per provider call, the same on every provider and for every call of the runner (plan, independent tasks,
+// verifier, answers, judge, skill use, scenarios, tool turns): a ceiling on each call's own maxTokens, so a reasoning
+// model cannot run a single call past the gateway timeout. Sizing: docs/lessons.md (CR-8 follow-up).
+export const MAX_OUTPUT_TOKENS = 2000;
 
 const jobModel = (env: Env, job: TestJob) => job.model ?? `anthropic:${env.TEST_MODEL}`;
 
@@ -177,7 +184,9 @@ export async function handleTestJob(env: Env, msg: JobMessage): Promise<void> {
       ? await buildSkillContext(skillMd, readers!, behaviour ? ["references/embodied.md"] : [])
       : null;
   // Superseded version, or a behaviour job for a skill that is no longer embodied.
-  if (context === null) return failRun(env, msg, null);
+  if (context === null) {
+    return failRun(env, msg, skill?.current_version === job.versionDigest ? "skipped: the skill is no longer embodied" : "skipped: this version is no longer current");
+  }
   // BYOK (M8): the key of the contributor the skill was submitted on behalf of; their runs are outside our monthly cap.
   // Looked up by GitHub id (CR-3): a skill without one (ingested before CR-3) runs on the project key, within the cap.
   // A retry that already spent on the project key stays on it: switching modes would move that spend out of the cap.
@@ -223,20 +232,20 @@ export async function handleTestJob(env: Env, msg: JobMessage): Promise<void> {
     tokens.out += u.outputTokens;
     if (tag) tokens[tag] += u.inputTokens + u.outputTokens;
   };
-  // CR-8: with a fallback, a 429 is retried once here (metered) before it counts as a refusal.
-  const retry429 = async <T>(call: () => Promise<T>): Promise<T> => {
+  // CR-8: with a fallback, a 429 or a timeout is retried once here (metered) before the run moves to the fallback.
+  const retryOnce = async <T>(call: () => Promise<T>): Promise<T> => {
     try {
       return await call();
     } catch (e) {
-      if (!fallback || !(e instanceof LlmError) || e.status !== 429) throw e;
+      if (!fallback || !(e instanceof LlmError) || (e.status !== 429 && !UNAVAILABLE.has(e.status))) throw e;
       spent += e.costUsd;
-      await new Promise((r) => setTimeout(r, RETRY_429_MS));
+      await new Promise((r) => setTimeout(r, RETRY_ONCE_MS));
       return call();
     }
   };
   const ask: Ask = async ({ meter: tag, ...req }) => {
     try {
-      const res = await retry429(() => callLlm(cred, { ...req, model }));
+      const res = await retryOnce(() => callLlm(cred, { ...req, model, maxTokens: Math.min(req.maxTokens, MAX_OUTPUT_TOKENS) }));
       meter(res, tag);
       return res.text;
     } catch (e) {
@@ -246,7 +255,7 @@ export async function handleTestJob(env: Env, msg: JobMessage): Promise<void> {
   };
   const askTools: AskTools = async ({ meter: tag, ...req }) => {
     try {
-      const res = await retry429(() => callLlmTools(cred, { ...req, model }));
+      const res = await retryOnce(() => callLlmTools(cred, { ...req, model, maxTokens: Math.min(req.maxTokens, MAX_OUTPUT_TOKENS) }));
       meter(res, tag);
       return res;
     } catch (e) {
@@ -309,15 +318,25 @@ export async function handleTestJob(env: Env, msg: JobMessage): Promise<void> {
     msg.ack();
   } catch (e) {
     // CR-8: a refusal (429 already retried once) is final for this provider: with a fallback the run starts over there;
-    // without one it fails with the reason. 5xx and network errors keep the queue's retries on the same provider.
+    // without one it fails with the reason. A timeout (retried once) is unavailability: with a fallback it moves there
+    // too; without one it keeps the queue's retries, like every other 5xx and network error.
+    const unavailable = !byok && fallback !== undefined && e instanceof LlmError && UNAVAILABLE.has(e.status);
     const refused = !byok && e instanceof LlmError && REFUSALS.has(e.status) && (e.status !== 429 || fallback !== undefined);
-    const retry = !refused && e instanceof LlmError && e.retryable && msg.attempts < MAX_ATTEMPTS;
+    const retry = !refused && !unavailable && e instanceof LlmError && e.retryable && msg.attempts < MAX_ATTEMPTS;
     // Mapped codes and our own messages only: never provider bodies or keys.
     console.error("test run failed", { runId: job.runId, error: e instanceof LlmError ? e.message : String((e as Error)?.message) });
-    // A final provider failure says why in our words (e.g. 402 when trial credits end); never the provider's body.
-    const reason =
-      retry || !(e instanceof LlmError) ? null : refused ? `${cred.provider} refused (${e.status})` : `${cred.provider} error: ${e.code} (${e.status})`;
-    if (refused && fallback) await fallBack(env, job, ref, fallback, reason!);
+    // Every final failure says why in our words (e.g. 402 when trial credits end, an unusable plan); never a provider's
+    // body: LlmError carries only a code and a status, and the runner's own errors are fixed texts.
+    const reason = retry
+      ? null
+      : !(e instanceof LlmError)
+        ? `run error: ${String((e as Error)?.message ?? e).slice(0, 200)}`
+        : unavailable
+          ? `${cred.provider} unavailable (${e.status})`
+          : refused
+            ? `${cred.provider} refused (${e.status})`
+            : `${cred.provider} error: ${e.code} (${e.status})`;
+    if ((refused || unavailable) && fallback) await fallBack(env, job, ref, fallback, reason!);
     // The refused run keeps its own usage and is finished; its fallback is a separate run.
     await env.DB.prepare(
       `UPDATE test_runs SET status = ?, reason = COALESCE(?, reason), cost_usd = cost_usd + ?, tokens_in = tokens_in + ?, tokens_out = tokens_out + ?,
