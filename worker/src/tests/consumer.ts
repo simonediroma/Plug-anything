@@ -232,7 +232,11 @@ export async function handleTestJob(env: Env, msg: JobMessage): Promise<void> {
   // Every call is metered, failures included (lesson M7); agent calls also count their tokens with/without the skill.
   let spent = 0;
   const tokens = { in: 0, out: 0, with: 0, without: 0 };
+  // CR-8 follow-up: replies the provider stopped at the cap, recorded on the run so a cut reply never reads as the model's.
+  let cutReplies = 0;
+  const cutNote = () => (cutReplies === 0 ? null : `${cutReplies} repl${cutReplies === 1 ? "y" : "ies"} cut at the ${MAX_OUTPUT_TOKENS}-token cap`);
   const meter = (u: Usage, tag?: Meter) => {
+    if (u.truncated) cutReplies++;
     spent += u.costUsd;
     tokens.in += u.inputTokens;
     tokens.out += u.outputTokens;
@@ -249,10 +253,11 @@ export async function handleTestJob(env: Env, msg: JobMessage): Promise<void> {
       return call();
     }
   };
-  const ask: Ask = async ({ meter: tag, ...req }) => {
+  const ask: Ask = async ({ meter: tag, onTruncated, ...req }) => {
     try {
       const res = await retryOnce(() => callLlm(cred, { ...req, model, maxTokens: Math.min(req.maxTokens, MAX_OUTPUT_TOKENS) }));
       meter(res, tag);
+      if (res.truncated) onTruncated?.();
       return res.text;
     } catch (e) {
       if (e instanceof LlmError) spent += e.costUsd;
@@ -301,7 +306,7 @@ export async function handleTestJob(env: Env, msg: JobMessage): Promise<void> {
       env.DB.prepare(
         `UPDATE test_runs SET status = 'done', score_with = ?, score_without = ?, plan = ?, task_origin = ?, skill_use = ?, reason = ?,
            cost_usd = cost_usd + ?, tokens_in = tokens_in + ?, tokens_out = tokens_out + ?, finished_at = ? WHERE id = ?`,
-      ).bind(result.scoreWith, result.scoreWithout, plan, origin, result.skillUse, reasons(job, result.skillUseNote), spent, tokens.in, tokens.out, done,
+      ).bind(result.scoreWith, result.scoreWithout, plan, origin, result.skillUse, reasons(job, [result.skillUseNote, cutNote()].filter(Boolean).join("; ") || null), spent, tokens.in, tokens.out, done,
         job.runId),
       // One score per (version, model, kind), only while this version is current: a newer version starts unverified.
       env.DB.prepare(
@@ -349,7 +354,7 @@ export async function handleTestJob(env: Env, msg: JobMessage): Promise<void> {
       `UPDATE test_runs SET status = ?, reason = COALESCE(?, reason), cost_usd = cost_usd + ?, tokens_in = tokens_in + ?, tokens_out = tokens_out + ?,
          finished_at = ? WHERE id = ?`,
     )
-      .bind(retry ? "queued" : "failed", reason === null ? null : reasons(job, reason), spent, tokens.in, tokens.out, new Date().toISOString(), job.runId)
+      .bind(retry ? "queued" : "failed", reason === null ? null : reasons(job, [reason, cutNote()].filter(Boolean).join("; ")), spent, tokens.in, tokens.out, new Date().toISOString(), job.runId)
       .run();
     if (retry) msg.retry({ delaySeconds: 60 });
     else msg.ack();

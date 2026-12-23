@@ -61,6 +61,9 @@ export async function handleExternalJob(env: Env, msg: JobMessage): Promise<void
   if (run?.status === "done" || run?.status === "failed") return msg.ack(); // redelivery
 
   let spent = 0;
+  // Replies cut at the output cap, recorded on the run as for our own tests (CR-8 follow-up).
+  let cut = 0;
+  const cutNote = () => (cut === 0 ? null : `${cut} repl${cut === 1 ? "y" : "ies"} cut at the ${MAX_OUTPUT_TOKENS}-token cap`);
   const finish = async (status: "failed" | "queued" | "deferred_cap", reason: string) => {
     await env.DB.prepare("UPDATE external_runs SET status = ?, reason = ?, cost_usd = cost_usd + ?, finished_at = ? WHERE id = ?")
       .bind(status, reason, spent, new Date().toISOString(), job.runId)
@@ -99,13 +102,18 @@ export async function handleExternalJob(env: Env, msg: JobMessage): Promise<void
       }
       await env.DB.prepare("UPDATE external_runs SET status = 'running', model = ? WHERE id = ?").bind(ref.ref, job.runId).run();
 
+      cut = 0; // a fallback starts the run over
       const tokens = { with: 0, without: 0 };
       const cred = { provider: ref.provider, apiKey: projectKey(env, ref.provider)! };
-      const ask: Ask = async ({ meter, ...req }) => {
+      const ask: Ask = async ({ meter, onTruncated, ...req }) => {
         try {
           const res: Usage & { text: string } = await callLlm(cred, { ...req, model: ref.model, maxTokens: Math.min(req.maxTokens, MAX_OUTPUT_TOKENS) });
           spent += res.costUsd;
           if (meter) tokens[meter] += res.inputTokens + res.outputTokens;
+          if (res.truncated) {
+            cut++;
+            onTruncated?.();
+          }
           return res.text;
         } catch (e) {
           if (e instanceof LlmError) spent += e.costUsd;
@@ -120,7 +128,7 @@ export async function handleExternalJob(env: Env, msg: JobMessage): Promise<void
              tokens_without = ?, plan = ?, reason = ?, cost_usd = cost_usd + ?, finished_at = ? WHERE id = ?`,
         )
           .bind(res.scoreWith, res.scoreWithout, plan.tasks.length, ORIGINS[plan.source], res.skillUse, tokens.with, tokens.without, JSON.stringify(plan),
-            [...notes, res.skillUseNote].filter(Boolean).join("; ") || null, spent, new Date().toISOString(), job.runId)
+            [...notes, res.skillUseNote, cutNote()].filter(Boolean).join("; ") || null, spent, new Date().toISOString(), job.runId)
           .run();
         await catalogChanged(env);
         return msg.ack();
@@ -136,9 +144,9 @@ export async function handleExternalJob(env: Env, msg: JobMessage): Promise<void
     // Our own words and mapped codes only, never a provider body or skill text.
     const reason = e instanceof LlmError ? `provider error: ${e.code} (${e.status})` : `run error: ${String((e as Error)?.message ?? e).slice(0, 200)}`;
     const retry = !(e instanceof ContentError) && (!(e instanceof LlmError) || e.retryable) && msg.attempts < MAX_ATTEMPTS;
-    if (!retry) return fail([...notes, reason].join("; "));
+    if (!retry) return fail([...notes, reason, cutNote()].filter(Boolean).join("; "));
     // The row keeps the reference model: a retry starts from it again.
-    await finish("queued", reason);
+    await finish("queued", [reason, cutNote()].filter(Boolean).join("; "));
     msg.retry({ delaySeconds: 60 });
   }
 }

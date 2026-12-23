@@ -20,7 +20,7 @@ const admin = (body: unknown, token = "test-token") => exports.default.fetch("ht
 const runs = async () => (await env.DB.prepare("SELECT * FROM external_runs ORDER BY created_at").all<Record<string, unknown>>()).results;
 
 // GitHub raw + Anthropic, by prompt kind.
-function fakeNet(opts: { md?: string; llmStatus?: number; sourceStatus?: number } = {}) {
+function fakeNet(opts: { md?: string; llmStatus?: number; sourceStatus?: number; cutRuns?: boolean } = {}) {
   const calls: { url: string; init?: RequestInit }[] = [];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const url = String(input);
@@ -43,7 +43,7 @@ function fakeNet(opts: { md?: string; llmStatus?: number; sourceStatus?: number 
           : body.system?.includes("grader")
             ? JSON.stringify({ results: ["a", "b", "c"].map(() => ({ passed: prompt.includes("OUTPUT_WITH") && !prompt.includes("OUTPUT_WITHOUT"), evidence: "e" })) })
             : body.system ? "OUTPUT_WITH" : "OUTPUT_WITHOUT";
-    return Response.json({ content: [{ type: "text", text }], usage: { input_tokens: 100, output_tokens: 50 }, stop_reason: "end_turn" });
+    return Response.json({ content: [{ type: "text", text }], usage: { input_tokens: 100, output_tokens: 50 }, stop_reason: opts.cutRuns && text.startsWith("OUTPUT") ? "max_tokens" : "end_turn" });
   });
   return calls;
 }
@@ -110,6 +110,11 @@ describe("external runs", () => {
       expect(msg.retry).not.toHaveBeenCalled();
       expect(calls.some((c) => c.url.includes("anthropic"))).toBe(false);
     }
+  });
+
+  it("records replies cut at the output cap next to the score", async () => {
+    fakeNet({ cutRuns: true });
+    expect((await run()).row).toMatchObject({ status: "done", reason: expect.stringMatching(/^\d+ replies cut at the 2000-token cap$/) });
   });
 
   it("retries a temporary failure, then gives up; never records provider text", async () => {

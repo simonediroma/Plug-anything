@@ -95,12 +95,18 @@ def plan_for(ask: Ask, files: dict[str, bytes]) -> dict:
             'Reply with JSON only: {"tasks":[{"prompt":"...","assertions":["...","..."]}]}',
         ]
     )
-    reply = parse_json_object(ask(system=None, prompt=prompt, max_tokens=4000))
-    raw = reply.get("tasks") if isinstance(reply, dict) else None
-    tasks = [to_task(t) for t in raw[:TASKS]] if isinstance(raw, list) else []
-    if len(tasks) != TASKS or None in tasks:
-        raise ValueError("generated plan is invalid")
-    return {"origin": "generated-from-skill", "tasks": tasks}
+    # Asked once more when unusable, as the Worker (tests/plan.ts generatePlan); the reason never quotes the reply.
+    # The Worker also says "plan truncated at max tokens" from the provider's finish reason; the client's ask returns
+    # text only, so a cut reply reads as no JSON or the wrong shape here.
+    reason = ""
+    for _ in range(2):
+        reply = parse_json_object(ask(system=None, prompt=prompt, max_tokens=4000))
+        raw = reply.get("tasks") if isinstance(reply, dict) else None
+        tasks = [to_task(t) for t in raw[:TASKS]] if isinstance(raw, list) else []
+        if len(tasks) == TASKS and None not in tasks:
+            return {"origin": "generated-from-skill", "tasks": tasks}
+        reason = "plan has no JSON" if reply is None else "plan JSON has wrong shape"
+    raise ValueError(f"generated plan is invalid: {reason}")
 
 
 def _reference(href: str) -> Optional[str]:

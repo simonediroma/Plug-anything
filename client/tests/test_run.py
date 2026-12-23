@@ -283,3 +283,23 @@ def test_cli_ignores_netrc_and_proxy_variables_unless_asked(monkeypatch):
     assert seen["trust_env"] is False
     main(["test", SKILL_ID, "--hub", HUB, "--model", "anthropic:m", "--trust-env"], transport=transport, environ={})
     assert seen["trust_env"] is True
+
+
+def test_an_invalid_generated_plan_is_asked_for_once_more():
+    good = json.dumps({"tasks": [{"prompt": f"T{n}", "assertions": ["a"]} for n in range(3)]})
+    replies = iter(["no json", good])
+    calls = []
+
+    def ask(*, system, prompt, max_tokens, meter=None):
+        calls.append(prompt)
+        return next(replies)
+
+    assert len(plan_for(ask, {"SKILL.md": b"x"})["tasks"]) == 3
+    assert len(calls) == 2
+
+
+@pytest.mark.parametrize("reply,reason", [("SECRET no braces", "plan has no JSON"), ('{"tasks":[]}', "plan JSON has wrong shape")])
+def test_the_plan_error_names_the_reason_never_the_reply(reply, reason):
+    with pytest.raises(ValueError) as err:
+        plan_for(lambda **_: reply, {"SKILL.md": b"x"})
+    assert str(err.value) == f"generated plan is invalid: {reason}"
