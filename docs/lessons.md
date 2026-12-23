@@ -162,3 +162,9 @@ Consolidated patterns and errors to avoid. Seeded from the translator prototype 
 ## From the M25 deploy (2026-12-22)
 
 - **Never set `APP_URL` at job level in a workflow that runs tests:** the vitest pool reads it from the environment over `wrangler.toml`'s localhost value, so Origin checks, docs and site tests fail (26 failures in Deploy run 51075025258, after #66). PR checks did not catch it because only `deploy.yml` sets the variable. The job-level name is `DEPLOY_APP_URL`; the Worker still receives `APP_URL` through `--var` at deploy.
+
+## From M18 (2026-12-23)
+
+- **Match a caller's model by one key, both sides:** callers say `claude-haiku-5.5` or `qwen/qwen4-35b-a3b`, stored scores are `provider:model` refs. Normalise the caller's value and every stored ref with the same `modelKey`; never compare a caller's text to refs directly, and never let it reach SQL.
+- **Rank a model by its weakest measured gain:** the same model on two providers is two refs; ranking by the larger gain would reward a lucky run (lesson M14). A suite score, where there is one, replaces generated-task scores.
+- **Extract, don't copy, a shared source:** `fetch` with a format reuses the download route's `exportSource()`, so the file base (owner of the name, M9) and the bytes cannot drift between the two.
