@@ -137,7 +137,7 @@ export async function agents(env: AdminEnv, r: Range): Promise<Data> {
 
 // Skill requests per skill across channels: web page (and .md twin), hub fetch, skills/get, resources/read.
 // Ids by channel: skill pages and MCP use the skill id; /.well-known/agent-skills/<name> uses the name.
-function skills(rows: Row[]): Row[] {
+export function skills(rows: Row[]): Row[] {
   const by: Record<string, Row> = {};
   const add = (name: string, col: string, n: number) => {
     const r = (by[name] ??= { skill: name, web: 0, mcp_fetch: 0, mcp_skill: 0, mcp_resource: 0, hits: 0 });
@@ -149,8 +149,10 @@ function skills(rows: Row[]): Row[] {
     if (resource === "instruction") { add(detail || "(index)", "web", n); continue; }
     for (const c of String(detail).split(" ")) {
       let m: RegExpExecArray | null;
-      if ((m = /^tools\/call:fetch:(.+)$/.exec(c))) add(m[1]!, "mcp_fetch", n);
-      else if ((m = /^skills\/get:(.+)$/.exec(c))) add(m[1]!, "mcp_skill", n);
+      // M18: successful loads only (`#ok`); rows logged before M18 carry no outcome and still count.
+      if (/#(err|none)$|:invalid(#|$)/.test(c)) continue;
+      if ((m = /^tools\/call:fetch:([^#]+)/.exec(c))) add(m[1]!, "mcp_fetch", n);
+      else if ((m = /^skills\/get:([^#]+)/.exec(c))) add(m[1]!, "mcp_skill", n);
       else if ((m = /^resources\/read:(.+?)\/(references|scripts|assets|evals)\//.exec(c))) add(m[1]!, "mcp_resource", n);
     }
   }
