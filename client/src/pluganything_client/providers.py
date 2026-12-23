@@ -85,6 +85,15 @@ def post(client: httpx.Client, provider: str, url: str, headers: dict, body: dic
         raise ProviderError(provider, "bad_response", 502) from None
 
 
+# Same table as OPEN_REASONING in worker/src/lib/llm.ts: the lowest documented reasoning level of each open-weight
+# reference ref (sources cited there and in docs/lessons.md).
+OPEN_REASONING = {
+    "nvidia:qwen/qwen4-35b-a3b": {"chat_template_kwargs": {"enable_thinking": False}},
+    "nvidia:z-ai/glm-5.3-flash": {"reasoning_effort": "low"},
+    "openrouter:qwen/qwen4-35b-a3b": {"reasoning": {"effort": "low"}},
+    "openrouter:z-ai/glm-5.3-flash": {"reasoning": {"effort": "low"}},
+}
+
 # Same ceiling as MAX_OUTPUT_TOKENS in worker/src/tests/consumer.ts: every call, every provider (CR-8 follow-up).
 MAX_OUTPUT_TOKENS = 2000
 
@@ -142,7 +151,7 @@ def call(client: httpx.Client, provider: str, model: str, key: str, *, system: s
             provider,
             CHAT_URLS[provider],
             {"authorization": f"Bearer {key}"},
-            {"model": model, **limit, "messages": [*([{"role": "system", "content": system}] if system else []), {"role": "user", "content": prompt}]},
+            {"model": model, **limit, **OPEN_REASONING.get(f"{provider}:{model}", {}), "messages": [*([{"role": "system", "content": system}] if system else []), {"role": "user", "content": prompt}]},
         )
         message = data["choices"][0]["message"]
         if message.get("refusal"):

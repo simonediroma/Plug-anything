@@ -60,7 +60,10 @@ export function defaultModel(provider: Provider, testModel: string): string | nu
 
 export type LlmRequest = { model: string; system?: string; prompt: string; maxTokens: number };
 // Tokens as the provider billed them (CR-7: the token cost of a skill is shown next to its score).
-export type Usage = { costUsd: number; inputTokens: number; outputTokens: number };
+// truncated (CR-8 follow-up): the provider stopped the reply at maxTokens, so a short or broken reply is our cap, not
+// the model's answer. Present only when true.
+export type Usage = { costUsd: number; inputTokens: number; outputTokens: number; truncated?: true };
+const cut = (yes: boolean) => (yes ? { truncated: true as const } : {});
 export type LlmResult = { text: string } & Usage;
 
 // Mapped provider failure: carries an HTTP status and a code, never the provider's body or our key.
@@ -138,7 +141,7 @@ async function postAnthropic(
   }
   const costUsd = costOf("anthropic", model, usage.input_tokens, usage.output_tokens);
   if (data.stop_reason === "refusal") throw new LlmError("refusal", 200, costUsd);
-  return { content: data.content, costUsd, inputTokens: usage.input_tokens, outputTokens: usage.output_tokens };
+  return { content: data.content, costUsd, inputTokens: usage.input_tokens, outputTokens: usage.output_tokens, ...cut(data.stop_reason === "max_tokens") };
 }
 
 const textOf = (content: AnthropicBlock[]) =>
@@ -180,7 +183,7 @@ async function postGemini(apiKey: string, model: string, body: Record<string, un
   if (data!.promptFeedback?.blockReason || GEMINI_REFUSALS.has(candidate?.finishReason ?? "")) throw new LlmError("refusal", 200, costUsd);
   if (!candidate) throw new LlmError("bad_response", 502);
   const parts = Array.isArray(candidate.content?.parts) ? candidate.content.parts : [];
-  return { parts, costUsd, inputTokens: usage.promptTokenCount, outputTokens };
+  return { parts, costUsd, inputTokens: usage.promptTokenCount, outputTokens, ...cut(candidate.finishReason === "MAX_TOKENS") };
 }
 
 const geminiText = (parts: GeminiPart[]) =>
@@ -212,6 +215,21 @@ const CHAT_URLS: Record<ChatProvider, string> = {
 };
 
 // OpenAI Chat Completions shape, also served by OpenRouter and NVIDIA.
+// CR-8 follow-up: the lowest documented reasoning level of each open-weight reference ref, the counterpart of
+// Anthropic's effort, OpenAI's reasoning_effort and Gemini's thinkingLevel (lesson M20); reasoning tokens count against
+// max_tokens, so without it a thinking model can spend the whole cap before answering. Sources (checked 2026-12-23):
+// - nvidia Qwen4: build.nvidia.com/qwen/qwen4-35b-a3b/apireference.md, chat_template_kwargs.enable_thinking (default true)
+// - nvidia GLM-5.3 Flash: docs.api.nvidia.com/nim/reference/z-ai-glm-5-3-flash, reasoning_effort low|high|max (default
+//   max); no documented way to turn thinking off
+// - openrouter: openrouter.ai/docs/use-cases/reasoning-tokens, reasoning.effort; "none" is not confirmed for these ids
+// Mirrored in client/src/pluganything_client/providers.py.
+export const OPEN_REASONING: Record<string, Record<string, unknown>> = {
+  "nvidia:qwen/qwen4-35b-a3b": { chat_template_kwargs: { enable_thinking: false } },
+  "nvidia:z-ai/glm-5.3-flash": { reasoning_effort: "low" },
+  "openrouter:qwen/qwen4-35b-a3b": { reasoning: { effort: "low" } },
+  "openrouter:z-ai/glm-5.3-flash": { reasoning: { effort: "low" } },
+};
+
 type ChatMessage = {
   content?: string | null;
   refusal?: string | null;
@@ -229,8 +247,9 @@ async function postChat(
     model,
     // Reasoning tokens count against this limit, so the cost estimate's max output still holds.
     ...(provider === "openai" ? { max_completion_tokens: maxTokens, reasoning_effort: "low" } : { max_tokens: maxTokens }),
+    ...(OPEN_REASONING[`${provider}:${model}`] ?? {}),
     ...body,
-  })) as { choices?: { message?: ChatMessage }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } } | null;
+  })) as { choices?: { message?: ChatMessage; finish_reason?: string }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } } | null;
   const usage = data?.usage;
   const message = data?.choices?.[0]?.message;
   if (!message || typeof usage?.prompt_tokens !== "number" || typeof usage.completion_tokens !== "number") {
@@ -238,7 +257,7 @@ async function postChat(
   }
   const costUsd = costOf(provider, model, usage.prompt_tokens, usage.completion_tokens);
   if (message.refusal) throw new LlmError("refusal", 200, costUsd);
-  return { message, costUsd, inputTokens: usage.prompt_tokens, outputTokens: usage.completion_tokens };
+  return { message, costUsd, inputTokens: usage.prompt_tokens, outputTokens: usage.completion_tokens, ...cut(data!.choices![0]!.finish_reason === "length") };
 }
 
 async function callChatCompletions(provider: ChatProvider, apiKey: string, req: LlmRequest): Promise<LlmResult> {

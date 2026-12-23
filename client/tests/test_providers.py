@@ -185,3 +185,27 @@ def test_output_tokens_are_capped_like_the_worker(provider, model):
     call(client, provider, model, KEY, system=None, prompt="p", max_tokens=4000)
     body = json.loads(seen[0].content)
     assert body.get("max_tokens", body.get("max_completion_tokens")) == MAX_OUTPUT_TOKENS
+
+
+@pytest.mark.parametrize(
+    "provider,model,extra",
+    [
+        ("nvidia", "qwen/qwen4-35b-a3b", {"chat_template_kwargs": {"enable_thinking": False}}),
+        ("nvidia", "z-ai/glm-5.3-flash", {"reasoning_effort": "low"}),
+        ("openrouter", "qwen/qwen4-35b-a3b", {"reasoning": {"effort": "low"}}),
+        ("openrouter", "z-ai/glm-5.3-flash", {"reasoning": {"effort": "low"}}),
+    ],
+)
+def test_open_weight_refs_send_the_same_reasoning_parameter_as_the_worker(provider, model, extra):
+    # Same table as OPEN_REASONING in worker/src/lib/llm.ts.
+    client, seen = recorder(CHAT_REPLY)
+    call(client, provider, model, KEY, system=None, prompt="p", max_tokens=100)
+    body = json.loads(seen[0].content)
+    for k, v in extra.items():
+        assert body[k] == v
+
+
+def test_other_models_get_no_reasoning_parameter():
+    client, seen = recorder(CHAT_REPLY)
+    call(client, "openrouter", "anthropic/claude-haiku-5-5", KEY, system=None, prompt="p", max_tokens=100)
+    assert sorted(json.loads(seen[0].content)) == ["max_tokens", "messages", "model"]

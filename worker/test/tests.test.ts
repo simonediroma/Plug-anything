@@ -40,7 +40,14 @@ const CHAT_URLS = [OPENAI_URL, NVIDIA_URL, OPENROUTER_URL];
 // Fake Anthropic Messages API (and OpenAI-shaped Chat Completions: OpenAI, NVIDIA, OpenRouter): with-skill runs pass
 // every assertion, baseline runs pass the first only. statusFor fails chosen calls (n = 0-based count per URL).
 function fakeLlm(
-  opts: { status?: number; rejectAll?: boolean; useInvalid?: boolean; planInvalid?: boolean; statusFor?: (url: string, n: number) => number | undefined } = {},
+  opts: {
+    status?: number;
+    rejectAll?: boolean;
+    useInvalid?: boolean;
+    planInvalid?: boolean;
+    truncate?: (kind: Call["kind"]) => boolean;
+    statusFor?: (url: string, n: number) => number | undefined;
+  } = {},
 ) {
   const calls: Call[] = [];
   const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
@@ -93,8 +100,11 @@ function fakeLlm(
       const n = (prompt.match(/^- /gm) ?? []).length;
       text = JSON.stringify({ results: Array.from({ length: n }, (_, i) => ({ passed: all || i === 0, evidence: "e" })) });
     }
-    if (CHAT_URLS.includes(url)) return Response.json({ choices: [{ message: { content: text } }], usage: { prompt_tokens: 1000, completion_tokens: 200 } });
-    return Response.json({ content: [{ type: "text", text }], stop_reason: "end_turn", usage: { input_tokens: 1000, output_tokens: 200 } });
+    const cut = opts.truncate?.(kind) ?? false;
+    if (CHAT_URLS.includes(url)) {
+      return Response.json({ choices: [{ message: { content: text }, finish_reason: cut ? "length" : "stop" }], usage: { prompt_tokens: 1000, completion_tokens: 200 } });
+    }
+    return Response.json({ content: [{ type: "text", text }], stop_reason: cut ? "max_tokens" : "end_turn", usage: { input_tokens: 1000, output_tokens: 200 } });
   });
   return { calls, spy };
 }
@@ -323,7 +333,27 @@ describe("measured tests", () => {
     const msg = message(job);
     await handleTestJob(env, msg);
     expect(msg.ack).toHaveBeenCalled();
-    expect(await run(job.runId)).toMatchObject({ status: "failed", reason: "run error: generated plan is invalid" });
+    expect(await run(job.runId)).toMatchObject({ status: "failed", reason: "run error: generated plan is invalid: plan has no JSON" });
+  });
+
+  it("a plan cut at the token cap says so; replies cut at the cap are recorded on the run, never read as a model error", async () => {
+    await ingest({ "SKILL.md": SKILL_MD });
+    const job = await queuedJob();
+    fakeLlm({ planInvalid: true, truncate: (kind) => kind === "plan" || kind === "independent" });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await handleTestJob(env, message(job));
+    expect(await run(job.runId)).toMatchObject({
+      status: "failed",
+      reason: `run error: generated plan is invalid: plan truncated at max tokens; 3 replies cut at the ${MAX_OUTPUT_TOKENS}-token cap`,
+    });
+  });
+
+  it("a finished run whose answers were cut at the cap keeps its score and records how many replies were cut", async () => {
+    await ingest({ "SKILL.md": SKILL_MD });
+    const job = await queuedJob();
+    fakeLlm({ truncate: (kind) => kind === "run" });
+    await handleTestJob(env, message(job));
+    expect(await run(job.runId)).toMatchObject({ status: "done", reason: `6 replies cut at the ${MAX_OUTPUT_TOKENS}-token cap` });
   });
 
   it("every provider call of a text run is capped at MAX_OUTPUT_TOKENS, the same on every provider", async () => {

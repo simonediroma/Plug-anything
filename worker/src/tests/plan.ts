@@ -4,7 +4,8 @@ import { SCENARIO_KEY } from "./behaviour/scenario";
 // One metered LLM call: the runner adds each call's cost to the run, failures included. `meter` marks the agent calls
 // with and without the skill, whose tokens are shown next to the score (CR-7); judge and planning calls have none.
 export type Meter = "with" | "without";
-export type Ask = (req: Omit<LlmRequest, "model"> & { meter?: Meter }) => Promise<string>;
+// onTruncated (CR-8 follow-up): called when the provider stopped this reply at maxTokens.
+export type Ask = (req: Omit<LlmRequest, "model"> & { meter?: Meter; onTruncated?: () => void }) => Promise<string>;
 
 export type Task = { prompt: string; assertions: string[] };
 // "independent" (CR-7): generated from material that is not the skill body (tests/independent.ts).
@@ -66,8 +67,16 @@ export async function generatePlan(ask: Ask, skillMd: string): Promise<Plan> {
     wrap("skill", skillMd),
     'Reply with JSON only: {"tasks":[{"prompt":"...","assertions":["...","..."]}]}',
   ].join("\n\n");
-  const tasks = (parseJsonObject(await ask({ prompt, maxTokens: 4000 })) as { tasks?: unknown } | null)?.tasks;
-  const parsed = Array.isArray(tasks) ? tasks.slice(0, TASKS).map(toTask) : [];
-  if (parsed.length !== TASKS || parsed.some((t) => t === null)) throw new Error("generated plan is invalid");
-  return { source: "generated", tasks: parsed as Task[] };
+  // An unusable plan is asked for once more, metered by `ask`, like the judge (CR-8 follow-up: reasoning models cut at
+  // the cap). The error says why in our words; the reply is untrusted model output and is never quoted.
+  let reason = "";
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let cut = false;
+    const reply = parseJsonObject(await ask({ prompt, maxTokens: 4000, onTruncated: () => (cut = true) }));
+    const tasks = (reply as { tasks?: unknown } | null)?.tasks;
+    const parsed = Array.isArray(tasks) ? tasks.slice(0, TASKS).map(toTask) : [];
+    if (parsed.length === TASKS && parsed.every((t) => t !== null)) return { source: "generated", tasks: parsed as Task[] };
+    reason = cut ? "plan truncated at max tokens" : reply === null ? "plan has no JSON" : "plan JSON has wrong shape";
+  }
+  throw new Error(`generated plan is invalid: ${reason}`);
 }
