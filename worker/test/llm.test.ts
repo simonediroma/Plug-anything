@@ -31,6 +31,7 @@ describe("nvidia provider (CR-8)", () => {
     expect(calls[0]!.body).toEqual({
       model: QWEN,
       max_tokens: 10,
+      chat_template_kwargs: { enable_thinking: false },
       messages: [
         { role: "system", content: "S" },
         { role: "user", content: "p" },
@@ -66,6 +67,43 @@ describe("nvidia provider (CR-8)", () => {
     const err = await callLlm({ provider: "nvidia", apiKey: "k" }, { model: "meta/unpriced", prompt: "p", maxTokens: 10 }).catch((e) => e);
     expect(err).toMatchObject({ code: "unknown_model" });
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe("reasoning level on the open-weight refs (CR-8 follow-up)", () => {
+  const chat = { choices: [{ message: { content: "hi" }, finish_reason: "stop" }], usage: { prompt_tokens: 1, completion_tokens: 1 } };
+  it.each([
+    // build.nvidia.com/qwen/qwen4-35b-a3b/apireference.md: chat_template_kwargs.enable_thinking (boolean, default true)
+    ["nvidia", "qwen/qwen4-35b-a3b", { chat_template_kwargs: { enable_thinking: false } }],
+    // docs.api.nvidia.com/nim/reference/z-ai-glm-5-3-flash: reasoning_effort low|high|max, default max; no off switch
+    ["nvidia", "z-ai/glm-5.3-flash", { reasoning_effort: "low" }],
+    // openrouter.ai/docs/use-cases/reasoning-tokens: unified reasoning object
+    ["openrouter", "qwen/qwen4-35b-a3b", { reasoning: { effort: "low" } }],
+    ["openrouter", "z-ai/glm-5.3-flash", { reasoning: { effort: "low" } }],
+  ] as const)("%s:%s sends its documented low-reasoning parameter, on text and tool calls", async (provider, model, extra) => {
+    const calls = spy(chat);
+    await callLlm({ provider, apiKey: "k" }, { model, prompt: "p", maxTokens: 10 });
+    await callLlmTools({ provider, apiKey: "k" }, { model, turns: [{ role: "user", text: "go" }], tools: [], maxTokens: 10 });
+    for (const c of calls) expect(c.body).toMatchObject({ model, max_tokens: 10, ...extra });
+  });
+
+  it("other models get no extra reasoning parameter", async () => {
+    const calls = spy(chat);
+    await callLlm({ provider: "openrouter", apiKey: "k" }, { model: "anthropic/claude-haiku-5-5", prompt: "p", maxTokens: 10 });
+    expect(Object.keys(calls[0]!.body).sort()).toEqual(["max_tokens", "messages", "model"]);
+  });
+});
+
+describe("replies cut at the token cap (CR-8 follow-up)", () => {
+  it("flags finish_reason length (OpenAI shape) and stop_reason max_tokens (Anthropic); not otherwise", async () => {
+    spy({ choices: [{ message: { content: '{"tasks":' }, finish_reason: "length" }], usage: { prompt_tokens: 1, completion_tokens: 10 } });
+    expect(await callLlm({ provider: "nvidia", apiKey: "k" }, { model: QWEN, prompt: "p", maxTokens: 10 })).toMatchObject({ truncated: true });
+    vi.restoreAllMocks();
+    spy({ content: [{ type: "text", text: "x" }], stop_reason: "max_tokens", usage: { input_tokens: 1, output_tokens: 10 } });
+    expect(await callLlm({ provider: "anthropic", apiKey: "k" }, { model: "claude-haiku-5-5", prompt: "p", maxTokens: 10 })).toMatchObject({ truncated: true });
+    vi.restoreAllMocks();
+    spy({ choices: [{ message: { content: "ok" }, finish_reason: "stop" }], usage: { prompt_tokens: 1, completion_tokens: 1 } });
+    expect(await callLlm({ provider: "nvidia", apiKey: "k" }, { model: QWEN, prompt: "p", maxTokens: 10 })).not.toHaveProperty("truncated");
   });
 });
 
