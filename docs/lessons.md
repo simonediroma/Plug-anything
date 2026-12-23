@@ -179,3 +179,10 @@ Consolidated patterns and errors to avoid. Seeded from the translator prototype 
 - **Byte-identical means against the old code:** comparing two calls of the new code proves nothing. Record a fixture by running the same scenario on `main` (a worktree) and compare to it.
 - **Stop-criterion counting rule (owner, 2026-12-23):** an outside agent = distinct (MCP `clientInfo.name`, IP /24 or IPv6 /48); it counts if it calls `search` and then loads a skill (`skills/get`, `resources/read`, `fetch`, export) within 24 h; the owner's calls, known bots and CI are excluded at count time (`COUNT_EXCLUDE_ASNS`, `COUNT_EXCLUDE_PREFIXES`). The log keeps the prefix (never the full IP), the ASN, the per-call outcome and the client name, carried from `initialize` by (prefix, user-agent hash) in KV for 24 h because the hub is stateless. No count is implemented.
 - **Extract, don't copy, a shared source:** `fetch` with a format reuses the download route's `exportSource()`, so the file base (owner of the name, M9) and the bytes cannot drift between the two. Its warnings are codes only, as in M15's header.
+
+## From CR-10 (M26–M29, 2026-12-23)
+
+- **A shared type is an output:** adding `measuredAt` to `Score` changed `search` and `fetch`, which return it as is; the recorded fixture caught it. Dated scores are a separate type (`DatedScore`).
+- **A finder's score is relevance, not fit:** the first run of `npm run discover` listed SDK guides, a cloud-cost skill and an unfinished template next to real marketing skills. The list needs a human review; `exclude` in `pipeline/external/config.json` keeps the reasons.
+- **GitHub's finder already pins commits** (`/tree/<sha>/…`); Hugging Face's results point to `main`, so they cannot be measured reproducibly and are skipped.
+- **The page cache is keyed by the catalog:** a page with other data needs its own `stamp` in `cachedPage`, or it stays stale after a run or a deploy.

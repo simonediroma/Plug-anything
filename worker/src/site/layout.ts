@@ -13,11 +13,12 @@ const BEACON_CSP = "default-src 'none'; style-src 'self'; script-src 'self' http
 // Edge cache keyed by catalog version: any ingest (new row or updated_at) changes the key, which purges every page.
 // Writers that change what a page shows (M7 status/scores) must bump `skills.updated_at`.
 // A company instance (M22) never uses the shared edge cache: index.ts marks its responses private, no-store.
-export async function cachedPage(env: Env, path: string, render: () => Promise<Response>): Promise<Response> {
+export async function cachedPage(env: Env, path: string, render: () => Promise<Response>, stamp = ""): Promise<Response> {
   if (isCompany(env)) return render();
   const v = await env.DB.prepare("SELECT count(*) AS n, max(updated_at) AS t FROM skills").first<{ n: number; t: string | null }>();
   const key = new URL(path, env.APP_URL);
   key.searchParams.set("__catalog", `${v?.n ?? 0}:${v?.t ?? ""}`);
+  if (stamp) key.searchParams.set("__stamp", stamp); // content that does not come from the catalog (M29)
   const hit = await caches.default.match(key);
   if (hit) return hit;
   const res = await render();
@@ -41,7 +42,7 @@ ${beacon && html`<script defer src="https://static.cloudflareinsights.com/beacon
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="site"><a class="brand" href="/">${SITE_NAME}</a><span>Agent skills you can load over MCP</span>
-<nav aria-label="Docs">${DOCS.map((d) => html`<a href="/docs/${d.slug}">${d.label}</a>`)}</nav></header>
+<nav aria-label="Docs">${DOCS.map((d) => html`<a href="/docs/${d.slug}">${d.label}</a>`)}${!isCompany(env) && html`<a href="/evaluations">Evaluations</a>`}</nav></header>
 <main id="main">
 ${main}
 </main>

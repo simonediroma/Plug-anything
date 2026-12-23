@@ -4,6 +4,7 @@ import { accessGate, instanceMode, MCP_PATH, type AccessIdentity } from "./lib/a
 import { AppError, errorResponse } from "./lib/errors";
 import { handle } from "./lib/router";
 import { routes } from "./routes";
+import { handleExternalJob, isExternalJob, type ExternalJob } from "./external/consumer";
 import { handleTestJob, type TestJob } from "./tests/consumer";
 
 export default {
@@ -39,6 +40,9 @@ export default {
   },
   // Measured tests (M7): max_batch_size = 1, one job per invocation.
   async queue(batch, env) {
-    for (const msg of batch.messages) await handleTestJob(env, msg);
+    for (const msg of batch.messages) {
+      if (isExternalJob(msg.body)) await handleExternalJob(env, msg as Message<ExternalJob>);
+      else await handleTestJob(env, msg as Message<TestJob>);
+    }
   },
-} satisfies ExportedHandler<Env, TestJob>;
+} satisfies ExportedHandler<Env, TestJob | ExternalJob>;

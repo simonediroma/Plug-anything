@@ -23,7 +23,7 @@ export type Score = {
   freeTier?: true;
 };
 
-type ScoreRow = {
+export type ScoreRow = {
   skill_id: string;
   model: string;
   kind: "text" | "behaviour";
@@ -34,9 +34,10 @@ type ScoreRow = {
   skill_use: number | null;
   tokens_with: number | null;
   tokens_without: number | null;
+  measured_at: string;
 };
 
-const toScore = (r: ScoreRow): Score => ({
+export const toScore = (r: ScoreRow): Score => ({
   model: r.model,
   kind: r.kind,
   with: r.score_with,
@@ -50,9 +51,17 @@ const toScore = (r: ScoreRow): Score => ({
   ...(isFreeTier(r.model) ? { freeTier: true as const } : {}),
 });
 
+// With its date, for the evaluation documents and the evaluations page (CR-10). Kept apart from Score, which `search`
+// and `fetch` return as is.
+export type DatedScore = Score & { measuredAt: string };
+export const toDatedScore = (r: ScoreRow): DatedScore => ({ ...toScore(r), measuredAt: r.measured_at });
+
+export const getScores = (env: Env, skillIds: string[]): Promise<Map<string, Score[]>> => readScores(env, skillIds, toScore);
+export const getDatedScores = (env: Env, skillIds: string[]): Promise<Map<string, DatedScore[]>> => readScores(env, skillIds, toDatedScore);
+
 // Scores of each skill's current version, text before behaviour, then by model.
-export async function getScores(env: Env, skillIds: string[]): Promise<Map<string, Score[]>> {
-  const out = new Map<string, Score[]>();
+async function readScores<T>(env: Env, skillIds: string[], map: (r: ScoreRow) => T): Promise<Map<string, T[]>> {
+  const out = new Map<string, T[]>();
   if (skillIds.length === 0) return out;
   const { results } = await env.DB.prepare(
     `SELECT sc.* FROM skill_scores sc JOIN skills s ON s.id = sc.skill_id AND s.current_version = sc.version_digest
@@ -60,7 +69,7 @@ export async function getScores(env: Env, skillIds: string[]): Promise<Map<strin
   )
     .bind(...skillIds)
     .all<ScoreRow>();
-  for (const r of results) out.set(r.skill_id, [...(out.get(r.skill_id) ?? []), toScore(r)]);
+  for (const r of results) out.set(r.skill_id, [...(out.get(r.skill_id) ?? []), map(r)]);
   return out;
 }
 

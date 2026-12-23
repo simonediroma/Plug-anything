@@ -1,0 +1,287 @@
+[
+  {
+    "id": "firecrawl/firecrawl-gemini-agent-plugin/skills/firecrawl-seo-audit",
+    "identifier": "urn:air:github.com:firecrawl:firecrawl-gemini-agent-plugin:firecrawl-seo-audit",
+    "repo": "firecrawl/firecrawl-gemini-agent-plugin",
+    "commit": "61546a85e89781e00e9b8e7f6c6ff3f1a9a1cf34",
+    "dir": "skills/firecrawl-seo-audit",
+    "finder": "GitHub Agent Finder",
+    "name": "firecrawl-seo-audit",
+    "description": "Inspects a website's titles, meta descriptions, headings, canonicals, structured data and internal links for on-page and technical SEO issues, and returns source-backed findings and prioritized fixes. Use when the user asks to \"run an SEO audit on\", \"check this page's meta tags\", \"find broken links on\" or \"compare these pages for a keyword\", even without an explicit request to scrape. Don't use for generic SEO explanations, standalone copywriting or functional website testing.",
+    "license": "MIT",
+    "version": "sha256:06473a50015cc5ed997051072d406369ed941a33ff84339f30a5c00a36b98318",
+    "files": [
+      {
+        "path": "SKILL.md",
+        "sha256": "9f9dd96b385ec5c5bb92c729c8a022317036e32296d2daf35fb4adeb47108a4b",
+        "size": 3659
+      }
+    ]
+  },
+  {
+    "id": "firecrawl/web-agent/agent-templates/next/agent-core/src/skills/definitions/competitor-analysis",
+    "identifier": "urn:air:github.com:firecrawl:web-agent:competitor-analysis",
+    "repo": "firecrawl/web-agent",
+    "commit": "cc73f9c834061917f3d8d320e1321a7e80d95883",
+    "dir": "agent-templates/next/agent-core/src/skills/definitions/competitor-analysis",
+    "finder": "GitHub Agent Finder",
+    "name": "competitor-analysis",
+    "description": "Compare two or more companies, products, or platforms across pricing, features, positioning, and docs. Use this skill whenever the user says \"compare X vs Y\", \"how does X stack up against Y\", \"alternatives to X\", \"competitive landscape of …\", \"X vs Y vs Z\", or asks for a competitor matrix. Uses search to discover competitors when the user only names a category, then scrape for each competitor's homepage, pricing page, and features/docs. Returns a normalized comparison matrix as JSON.\n",
+    "license": "MIT",
+    "version": "sha256:b873bbcb49315e4b5c74440b3d8c59a7f6e8a579ad37b707eabba0003d700c85",
+    "files": [
+      {
+        "path": "SKILL.md",
+        "sha256": "f74300e388c31f20075b6e8e9f1ba411acd4ca514ccb288c51c1972aecac3f8c",
+        "size": 4508
+      }
+    ]
+  },
+  {
+    "id": "github/awesome-copilot/skills/competitor-ad-intelligence",
+    "identifier": "urn:air:github.com:github:awesome-copilot:competitor-ad-intelligence",
+    "repo": "github/awesome-copilot",
+    "commit": "162f673bfd07588d9b5ae48517b5327cbe93dc54",
+    "dir": "skills/competitor-ad-intelligence",
+    "finder": "GitHub Agent Finder",
+    "name": "competitor-ad-intelligence",
+    "description": "Use this skill when the user asks to analyze, tear down, or reverse-engineer a competitor's paid ads. Trigger for prompts like \"what ads is [competitor] running\", \"tear down their ad strategy\", \"competitor ad analysis\", \"find ad angles we haven't tried\", or \"reverse-engineer their paid funnel\". Do not trigger for organic/SEO competitor research or website positioning analysis.",
+    "license": "MIT",
+    "version": "sha256:61abf1896d4c41edff1998fcb9780fe004effca7ebe752324d4f59f85bc797a3",
+    "files": [
+      {
+        "path": "SKILL.md",
+        "sha256": "d5720ec13f5eba3fc102b3218c8844537e95f63940b6d9b0674f7207895e47db",
+        "size": 13046
+      }
+    ]
+  },
+  {
+    "id": "github/awesome-copilot/skills/email-drafter",
+    "identifier": "urn:air:github.com:github:awesome-copilot:email-drafter",
+    "repo": "github/awesome-copilot",
+    "commit": "162f673bfd07588d9b5ae48517b5327cbe93dc54",
+    "dir": "skills/email-drafter",
+    "finder": "GitHub Agent Finder",
+    "name": "email-drafter",
+    "description": "Draft and review professional emails that match your personal writing style. Analyzes your sent emails for tone, greeting, structure, and sign-off patterns via WorkIQ, then generates context-aware drafts for any recipient. USE FOR: draft email, write email, compose email, reply email, follow-up email, analyze email tone, email style.",
+    "license": "MIT",
+    "version": "sha256:cd57796ed11fa6d6f4ac206817fb1edb4db01ece7bd1f86e321a232e90e19cc4",
+    "files": [
+      {
+        "path": "SKILL.md",
+        "sha256": "c3324d26f899149e5b664a02cad9fa4b1a615d9b2ce5bb7f6dfd908c17c622e8",
+        "size": 4603
+      }
+    ]
+  },
+  {
+    "id": "github/awesome-copilot/skills/gtm-0-to-1-launch",
+    "identifier": "urn:air:github.com:github:awesome-copilot:gtm-0-to-1-launch",
+    "repo": "github/awesome-copilot",
+    "commit": "162f673bfd07588d9b5ae48517b5327cbe93dc54",
+    "dir": "skills/gtm-0-to-1-launch",
+    "finder": "GitHub Agent Finder",
+    "name": "gtm-0-to-1-launch",
+    "description": "Launch new products from idea to first customers. Use when launching products, finding early adopters, building launch week playbooks, diagnosing why adoption stalls, or learning that press coverage does not equal growth. Includes the three-layer diagnosis, the 2-week experiment cycle, and the launch that got 50K impressions and 12 signups.",
+    "license": "MIT",
+    "version": "sha256:5afce4a94914fdf2a417c924e5965c80852614200a2d76d046f14e294dfe5ee3",
+    "files": [
+      {
+        "path": "SKILL.md",
+        "sha256": "3a919ad65a5537d81dcc245dec8062eb747d08e0f22991f25f87e6bee9f3230e",
+        "size": 12885
+      }
+    ]
+  },
+  {
+    "id": "langchain-ai/lca-managed-agents/skills/social-card",
+    "identifier": "urn:air:github.com:langchain-ai:lca-managed-agents:social-card",
+    "repo": "langchain-ai/lca-managed-agents",
+    "commit": "41f84283a18c7d20cdbf3024033ae1c298a4d12d",
+    "dir": "skills/social-card",
+    "finder": "GitHub Agent Finder",
+    "name": "social-card",
+    "description": "Layout recipe for announcement, launch, and event cards for social media. Use when someone asks for a card, post, or announcement graphic.",
+    "license": null,
+    "version": "sha256:3e7c24ddf3f3cb55c43275e3187d157a83b4056b01dee90f82f465dc99604962",
+    "files": [
+      {
+        "path": "SKILL.md",
+        "sha256": "dac77e36f0be3d22247b558869a098e4976b94eb545ac935e5ddebd32adb5a75",
+        "size": 1451
+      }
+    ]
+  },
+  {
+    "id": "langchain-ai/modular-workshops/agents/managed_agent/skills/linkedin-post",
+    "identifier": "urn:air:github.com:langchain-ai:modular-workshops:linkedin-post",
+    "repo": "langchain-ai/modular-workshops",
+    "commit": "721ceaaf2782a8bf198721c9a246cc666ba6aa3e",
+    "dir": "agents/managed_agent/skills/linkedin-post",
+    "finder": "GitHub Agent Finder",
+    "name": "linkedin-post",
+    "description": "Write a LinkedIn post based on research findings or a given topic. Use this skill when asked to create LinkedIn content, professional posts, or thought leadership pieces.",
+    "license": null,
+    "version": "sha256:93275afa05867b5abc46c28d515fd78959ccb9171e85b9691ded64cf081c3e95",
+    "files": [
+      {
+        "path": "SKILL.md",
+        "sha256": "877e23ae07578c980b53cb50b557889882b61f58a0368ff7d292e90e8c8c5e97",
+        "size": 933
+      }
+    ]
+  },
+  {
+    "id": "langchain-ai/modular-workshops/agents/managed_agent/skills/twitter-post",
+    "identifier": "urn:air:github.com:langchain-ai:modular-workshops:twitter-post",
+    "repo": "langchain-ai/modular-workshops",
+    "commit": "721ceaaf2782a8bf198721c9a246cc666ba6aa3e",
+    "dir": "agents/managed_agent/skills/twitter-post",
+    "finder": "GitHub Agent Finder",
+    "name": "twitter-post",
+    "description": "Write a Twitter/X post or thread based on research findings or a given topic. Use this skill when asked to create tweets, X posts, or social media threads.",
+    "license": null,
+    "version": "sha256:7ff24107ee9290e0b4093f7db1af378384d32aed5fb487a9b6e28e7175fb3b87",
+    "files": [
+      {
+        "path": "SKILL.md",
+        "sha256": "eae348677597504ef7bc42f2c5ba4e8fbe6d28cfc7b513e030af8c696c8dfc7b",
+        "size": 915
+      }
+    ]
+  },
+  {
+    "id": "laravel/agent-directory/agents/marketing-bot/resources/skills/distribution/email-campaign",
+    "identifier": "urn:air:github.com:laravel:agent-directory:email-campaign",
+    "repo": "laravel/agent-directory",
+    "commit": "9ea8b140b48324a928b5c59d77853915e9cadc46",
+    "dir": "agents/marketing-bot/resources/skills/distribution/email-campaign",
+    "finder": "GitHub Agent Finder",
+    "name": "email-campaign",
+    "description": "Email campaigns in Resend — subject line, preview text, body, and the segment to send to.",
+    "license": null,
+    "version": "sha256:66121ab23f0ce15af85115d7c3925a262dc703d903e86877d206f549fbb0a6fd",
+    "files": [
+      {
+        "path": "SKILL.md",
+        "sha256": "219adf18b4b0fac18b95dd84b3756fbb08797c739a910163d1ac37f296839f72",
+        "size": 501
+      }
+    ]
+  },
+  {
+    "id": "laravel/agent-directory/agents/marketing-bot/resources/skills/distribution/social-posts",
+    "identifier": "urn:air:github.com:laravel:agent-directory:social-posts",
+    "repo": "laravel/agent-directory",
+    "commit": "9ea8b140b48324a928b5c59d77853915e9cadc46",
+    "dir": "agents/marketing-bot/resources/skills/distribution/social-posts",
+    "finder": "GitHub Agent Finder",
+    "name": "social-posts",
+    "description": "Short-form posts for X, LinkedIn, Threads, Bluesky, and Mastodon, created as Typefully drafts, one per platform.",
+    "license": null,
+    "version": "sha256:66d49b09fb0f7e76cb85978d30315cb6076df29994e238969daf7f8e19273f3c",
+    "files": [
+      {
+        "path": "SKILL.md",
+        "sha256": "8ff978d1ebf0e68dc3fbc4eca324a74b9abe8d58d48a27afcf3c72d4c6ef09a1",
+        "size": 582
+      }
+    ]
+  },
+  {
+    "id": "laravel/agent-directory/agents/marketing-bot/resources/skills/marketing-team/long-form",
+    "identifier": "urn:air:github.com:laravel:agent-directory:long-form",
+    "repo": "laravel/agent-directory",
+    "commit": "9ea8b140b48324a928b5c59d77853915e9cadc46",
+    "dir": "agents/marketing-bot/resources/skills/marketing-team/long-form",
+    "finder": "GitHub Agent Finder",
+    "name": "long-form",
+    "description": "Long-form content — blog posts, landing pages, case studies, and guides — drafted as Notion pages.",
+    "license": null,
+    "version": "sha256:bd0b0b553cd648d650f22c5d35181b3928e680cc0a86216131dd8cbe1736c542",
+    "files": [
+      {
+        "path": "SKILL.md",
+        "sha256": "8d3bc96b194d474b9dce9b81267ffc003a2b766a7e6952c9ea0229584dd98e1c",
+        "size": 565
+      }
+    ]
+  },
+  {
+    "id": "laravel/agent-directory/agents/marketing-bot/resources/skills/marketing-team/positioning",
+    "identifier": "urn:air:github.com:laravel:agent-directory:positioning",
+    "repo": "laravel/agent-directory",
+    "commit": "9ea8b140b48324a928b5c59d77853915e9cadc46",
+    "dir": "agents/marketing-bot/resources/skills/marketing-team/positioning",
+    "finder": "GitHub Agent Finder",
+    "name": "positioning",
+    "description": "Positioning, messaging frameworks, value propositions, launch narratives, competitive angles, and the shared \"Brand Context\" page in Notion. Use it to create or update Brand Context.",
+    "license": null,
+    "version": "sha256:46add827ae9d40d9493fec309a42d18d9395595431c4d3e239184c057af86eca",
+    "files": [
+      {
+        "path": "SKILL.md",
+        "sha256": "4676a90b54609b02987f610a1e51a5e879e361daec11d4f45f9ffddcccf2ce55",
+        "size": 879
+      }
+    ]
+  },
+  {
+    "id": "laravel/agent-directory/agents/marketing-bot/resources/skills/marketing-team/seo-audit",
+    "identifier": "urn:air:github.com:laravel:agent-directory:seo-audit",
+    "repo": "laravel/agent-directory",
+    "commit": "9ea8b140b48324a928b5c59d77853915e9cadc46",
+    "dir": "agents/marketing-bot/resources/skills/marketing-team/seo-audit",
+    "finder": "GitHub Agent Finder",
+    "name": "seo-audit",
+    "description": "SEO audits of pages and content plans — titles and meta, heading hierarchy, internal linking, schema markup, and keyword clusters — written up as a Notion page.",
+    "license": null,
+    "version": "sha256:1bdddd9c7ad4ece9469bc3ee74546bc9af45cb9febcd8dae31b270f45a151dcb",
+    "files": [
+      {
+        "path": "SKILL.md",
+        "sha256": "503e6fbee8fa359d5588088abada1b049f7950b815820d53fcabd95a811fc1e2",
+        "size": 563
+      }
+    ]
+  },
+  {
+    "id": "microsoft/dataverse-business-skills/skills/competitive-intelligence",
+    "identifier": "urn:air:github.com:microsoft:dataverse-business-skills:competitive-intelligence",
+    "repo": "microsoft/dataverse-business-skills",
+    "commit": "10016dd09acfa5f4dfce84de4e34ef294961faaf",
+    "dir": "skills/competitive-intelligence",
+    "finder": "GitHub Agent Finder",
+    "name": "competitive-intelligence",
+    "description": "Analyzes opportunity data and activity notes to generate competitive intelligence including win/loss rates by competitor, patterns, and rep-ready battlecard talking points. Use when user asks \"how are we doing against [competitor]\", \"competitive analysis\", \"competitor win rate\", \"battlecard for [competitor]\", \"competitive landscape\", \"why are we losing to [competitor]\", or \"competitor intelligence\".",
+    "license": "MIT",
+    "version": "sha256:1f83fe2732b4f860f6fbea78fe8d52e6c5b585086cba743d7aab420a31290677",
+    "files": [
+      {
+        "path": "SKILL.md",
+        "sha256": "3ef10ea6b41d748053b31f12b06c9d72733b98dd05da9410b757e09f819c150f",
+        "size": 18894
+      }
+    ]
+  },
+  {
+    "id": "microsoft/dataverse-business-skills/skills/draft-outreach",
+    "identifier": "urn:air:github.com:microsoft:dataverse-business-skills:draft-outreach",
+    "repo": "microsoft/dataverse-business-skills",
+    "commit": "10016dd09acfa5f4dfce84de4e34ef294961faaf",
+    "dir": "skills/draft-outreach",
+    "finder": "GitHub Agent Finder",
+    "name": "draft-outreach",
+    "description": "Generates personalized outreach messages by pulling context from Dataverse records. Creates tailored emails for new prospects, re-engagement, follow-ups, or cross-sell. Use when user says \"draft an email to [contact]\", \"write outreach for\", \"help me reach out to\", \"compose email\", \"re-engage this contact\", \"follow-up email\", \"prospecting email\", or \"outreach message for\".",
+    "license": "MIT",
+    "version": "sha256:ce7cbca1fd12b6e5c187ad46e4e639a60f273c472733cd4b9bfef356fe41f1b0",
+    "files": [
+      {
+        "path": "SKILL.md",
+        "sha256": "15a17353b35a95e17f3149726a0f6062fe9548dfcaa59a2fcbc0ef58694f5788",
+        "size": 15125
+      }
+    ]
+  }
+]
