@@ -72,7 +72,7 @@ Imported skills are ingested without a GitHub id (`pipeline/skill-author.sh`): t
 
 ## Admin dashboard (`/admin/stats`)
 
-Private traffic dashboard behind HTTP Basic auth (any username), ported from claudeghostwriter.com. Code in `worker/src/admin/`. Tabs: Agents & MCP (request log in Analytics Engine, dataset `plug_anything_activity`, written on every request except static files, `/health` and `/admin/*`; no IPs, no search text), Web visitors, Cloudflare traffic, Search Console. Each tab says what is missing; nothing here blocks a deploy.
+Private traffic dashboard behind HTTP Basic auth (any username), ported from claudeghostwriter.com. Code in `worker/src/admin/`. Tabs: Agents & MCP (request log in Analytics Engine, dataset `plug_anything_activity`, written on every request except static files, `/health` and `/admin/*`; no full IPs (only the /24 or /48 prefix, M18), no search text), Web visitors, Cloudflare traffic, Search Console. Each tab says what is missing; nothing here blocks a deploy.
 
 Set directly on the Worker (`npx wrangler secret put <NAME>` or Cloudflare → Workers & Pages → plug-anything → Settings → Variables and Secrets):
 
@@ -81,6 +81,10 @@ Set directly on the Worker (`npx wrangler secret put <NAME>` or Cloudflare → W
 3. `CF_ANALYTICS_TOKEN` — My Profile → API Tokens → Custom token with Account → Account Analytics: Read, and Zone → Analytics: Read on `pluganything.com`.
 4. Web visitors tab: Cloudflare → Web Analytics → Add site `pluganything.com` (manual JS snippet, not automatic setup). Put the site tag in `CF_WEB_ANALYTICS_SITE_TAG` and the snippet's token in `CF_WEB_ANALYTICS_TOKEN` (`wrangler.toml` `[vars]`): the site then serves the beacon and widens its CSP for it.
 5. Search Console tab: add the domain property `pluganything.com` in Search Console (DNS verification on Cloudflare) and submit `https://pluganything.com/sitemap.xml`. Then a Google Cloud OAuth client (type "Web application", redirect URI `https://pluganything.com/admin/google/callback`, Search Console API enabled) → secrets `GSC_OAUTH_CLIENT_ID`, `GSC_OAUTH_CLIENT_SECRET`; open `/admin/google/connect` and save the token it shows as `GSC_REFRESH_TOKEN`. The claudeghostwriter.com OAuth client can be reused by adding this redirect URI to it.
+
+### Stop criterion: distinct outside agents (M18)
+
+Owner rule (PR #68 review, 2026-12-23): an outside agent is a distinct pair (MCP client name `blob13`, IP prefix `blob14`). It counts once it calls `search` and then loads a skill (`skills/get`, `resources/read`, `tools/call:fetch`, each `#ok` in `blob7`, or an export download with status 200; an export row has no client name, so join it on the prefix) within 24 hours. The owner's own calls, known bots (`blob2` crawler or monitor, `cf-verified:*` signals) and CI are excluded. The Worker computes no count yet; it only logs the inputs. When counting, drop rows whose ASN (`double6`) is in `COUNT_EXCLUDE_ASNS` or whose prefix is in `COUNT_EXCLUDE_PREFIXES` (`wrangler.toml` `[vars]`, comma-separated). Set them before the 60 days start: the owner's networks and the CI clouds' ASNs. Analytics Engine keeps 3 months of data and samples at volume (`_sample_interval`), so run or export the count before day 90.
 
 ## Re-test after a test-method change (M14, CR-5)
 

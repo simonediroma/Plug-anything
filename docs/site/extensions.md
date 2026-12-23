@@ -152,3 +152,42 @@ Add entries next to your text evals. An entry with the field is a scenario, neve
 
 The PR pipeline validates every scenario and refuses scenarios in a skill that is not embodied. The test reads the first three. With none, it generates three from `references/embodied.md`.
 
+
+## `io.pluganything/model`
+
+Status: declared proposal: an optional argument of the hub's `search` tool, not part of the OpenAI MCP `search`/`fetch` shape.
+
+The model the calling agent runs on. With it, among the relevant results (similarity at least half the best one in the response), skills with a measured gain on that model (text score with the skill above the score without) come first, by gain, each with its score on that model; every other skill follows in the usual order (verified first, then similarity). A gain never lifts a skill that does not match the query well. No skill is hidden. Without it, `search` behaves as if the extension did not exist.
+
+### How to use it
+
+Pass the model id your host uses, with or without a provider prefix or a date suffix:
+
+```json
+{ "name": "search", "arguments": { "query": "fry an egg", "io.pluganything/model": "claude-haiku-5-5" } }
+```
+
+The value is read as a vendor, a model and an optional snapshot date, and matched to the stored scores:
+
+- Case does not matter, and dots read as dashes: `claude-haiku-5.5` is `claude-haiku-5-5`.
+- A provider prefix is dropped: `anthropic:`, `openai:` and `google:` name the vendor; `nvidia:`, `openrouter:`, `azure:`, `bedrock:` and `vertex:` are hosts. Bedrock ids (`us.anthropic.claude-haiku-5-5-20261001-v1:0`), OpenRouter's `:free` variant and `-latest` are read too.
+- The vendor path counts: `qwen/qwen4-35b-a3b` matches its scores on NVIDIA and on OpenRouter, but `unsloth/qwen4-35b-a3b` is another model and matches neither. A name without a vendor matches any vendor's model of that name.
+- Dates: two dated snapshots are two models (`gpt-5-mini-2025-08-07` never matches `gpt-5-mini-2026-08-07`); an undated name matches any snapshot.
+
+Letters, digits and `. _ : / @ -`, at most 100 characters; anything else is a JSON-RPC `-32602` error. A model with no scores is accepted: each result then says `no score measured on <model>`, written as `vendor/model@date` with the parts that are known.
+
+A gain on a benchmark suite ranks before a gain on other tasks; behaviour scores never rank; when the same model was measured on two providers, the smaller gain counts. Every score line names its model and where its tasks came from. Clients that do not know the argument never send it.
+
+## `io.pluganything/format`
+
+Status: declared proposal: an optional argument of the hub's `fetch` tool, not part of the OpenAI MCP `search`/`fetch` shape.
+
+Returns the skill as a host rule file instead of its `SKILL.md`: the same text as the download at `/skills/<skill-id>/export/<format>` (see [Connect](/docs/connect)).
+
+### How to use it
+
+```json
+{ "name": "fetch", "arguments": { "id": "cooking/fry-an-egg", "io.pluganything/format": "cursor" } }
+```
+
+Values: `cursor`, `copilot`, `agents-md`, `system-prompt`; anything else is a JSON-RPC `-32602` error. The result's `text` is the export, and `metadata` adds `format`, `path` (where the host reads the file) and `exportWarnings`, warning codes only (`link_not_in_manifest`, `no_file_url`, `size_over_limit`); for Cursor and Copilot each warning's details are a comment in the file. The text is third-party skill content, as untrusted as `SKILL.md`. Without the argument, `fetch` returns `SKILL.md` as always.

@@ -2,7 +2,7 @@
 // skill page, its Markdown twin, `search` and `fetch` (lesson M14), so no surface can show a number without its
 // model, tasks and their origin, or a behaviour score without its declaration. No average across models, anywhere.
 
-import { isFreeTier } from "../lib/llm";
+import { isFreeTier, isProvider } from "../lib/llm";
 
 // CR-5: the behaviour score is never shown without its declaration, so it cannot read as a robot test.
 export const BEHAVIOUR_NOTE = "simulated tools — no physics, no robot";
@@ -93,3 +93,53 @@ export function scoreLine(s: Score): string {
   const c = scoreCells(s);
   return `${s.kind} score on ${c.model}: ${c.with} with / ${c.without} without (${c.tasks}${s.note ? `; ${s.note}` : ""}; skill use ${c.skillUse}; tokens ${c.tokens})`;
 }
+
+// M18 (CR-7): the caller's model in `search` (`io.pluganything/model`). Caller-controlled text: a strict pattern and a
+// length cap before anything else reads it.
+export const MODEL_ARG_RE = /^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,99}$/;
+
+// A model as the caller or a stored `provider:model` ref names it. `vendor` is the model's maker ("" when the name does
+// not say), `date` a snapshot ("" when undated). Two names are the same model when their bases are equal, their vendors
+// are equal or one is unknown, and their dates are equal or one is undated (PR #68 review: `unsloth/qwen4-35b-a3b` is
+// not `qwen/qwen4-35b-a3b`, and two dated snapshots are two models).
+export type ModelId = { vendor: string; base: string; date: string };
+
+// First-party APIs name the vendor; routers and hosts (OpenRouter, NVIDIA, Azure, Bedrock, Vertex) do not.
+const VENDOR_PREFIX: Record<string, string> = { anthropic: "anthropic", openai: "openai", google: "google" };
+const HOST_PREFIX = new Set(["nvidia", "openrouter", "azure", "bedrock", "vertex"]);
+// Bedrock ids: `[region.]vendor.model[-vN[:N]]`, e.g. `us.anthropic.claude-haiku-5-5-20261001-v1:0`.
+const BEDROCK = /^(?:(?:us|eu|apac|global|us-gov|ca|jp|au)\.)?(anthropic|meta|amazon|mistral|cohere|ai21|deepseek|qwen|openai|writer)\.(.+?)(?:-v\d+(?::\d+)?)?$/;
+const DATE = /[-@](\d{8}|\d{4}-\d{2}-\d{2})$/;
+
+export function parseModel(value: string): ModelId | null {
+  let m = value.trim().toLowerCase();
+  let vendor = "";
+  const prefix = /^([a-z0-9-]+):(.*)$/.exec(m);
+  if (prefix && (prefix[1]! in VENDOR_PREFIX || HOST_PREFIX.has(prefix[1]!))) {
+    vendor = VENDOR_PREFIX[prefix[1]!] ?? "";
+    m = prefix[2]!;
+  }
+  m = m.replace(/:free$/, ""); // OpenRouter's free variant of the same model
+  const bedrock = BEDROCK.exec(m);
+  if (bedrock) [vendor, m] = [bedrock[1]!, bedrock[2]!];
+  else if (m.includes("/")) [vendor, m] = [m.slice(0, m.lastIndexOf("/")), m.slice(m.lastIndexOf("/") + 1)];
+  m = m.replace(/-latest$/, "");
+  const date = DATE.exec(m)?.[1]?.replace(/-/g, "") ?? "";
+  const base = m.replace(DATE, "").replace(/\./g, "-");
+  return base ? { vendor, base, date } : null;
+}
+
+export const sameModel = (a: ModelId, b: ModelId): boolean =>
+  a.base === b.base && (!a.vendor || !b.vendor || a.vendor === b.vendor) && (!a.date || !b.date || a.date === b.date);
+
+// The model as the hub writes it back (search text, activity log): `[vendor/]base[@date]`.
+export const modelLabel = (m: ModelId): string => `${m.vendor ? `${m.vendor}/` : ""}${m.base}${m.date ? `@${m.date}` : ""}`;
+
+export const scoresOnModel = (scores: Score[], model: ModelId): Score[] =>
+  scores.filter((s) => {
+    const stored = parseModel(s.model);
+    return stored !== null && sameModel(model, stored);
+  });
+
+// The `io.pluganything/model` argument: pattern and length cap first, then parsed. null = invalid.
+export const readModelArg = (v: unknown): ModelId | null => (typeof v === "string" && MODEL_ARG_RE.test(v) ? parseModel(v) : null);

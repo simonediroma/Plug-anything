@@ -266,7 +266,7 @@ describe("usage logging", () => {
     vi.spyOn(env.AGENT_LOG, "writeDataPoint").mockImplementation((p) => void points.push(p!));
     await call(company, "/mcp", mcpInit(token));
     expect(points).toHaveLength(1);
-    expect(points[0]!.blobs![6]).toBe("tools/list");
+    expect(points[0]!.blobs![6]).toBe("tools/list#ok");
     expect(points[0]!.blobs![10]).toBe(id);
     expect(JSON.stringify(points)).not.toContain(token.slice(7));
     const used = await env.DB.prepare("SELECT last_used_at FROM agent_tokens WHERE id = ?").bind(id).first<string>("last_used_at");

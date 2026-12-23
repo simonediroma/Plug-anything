@@ -33,6 +33,11 @@ CF_ZONE_ID = "b870ffd52e8336a5ab9cc97f0b6db11d"
 CF_WEB_ANALYTICS_SITE_TAG = ""
 CF_WEB_ANALYTICS_TOKEN = ""
 GSC_SITE = "sc-domain:pluganything.com"
+# M18 stop criterion (owner rule, PR #68): exclusions applied when the "distinct outside agents" count is computed from
+# the activity log (nothing counts in the Worker yet). Comma-separated ASNs (e.g. CI clouds) and IP prefixes as logged
+# in blob14 (`a.b.c.0/24`, `x:y:z::/48`; the owner's own networks).
+COUNT_EXCLUDE_ASNS = ""
+COUNT_EXCLUDE_PREFIXES = ""
 # Company instance (M22, CR-9): INSTANCE_MODE, ACCESS_TEAM_DOMAIN, ACCESS_AUD stay unset here: this is the public hub.
 # A company instance sets them (docs/deploy-setup.md → "Company instance").
 

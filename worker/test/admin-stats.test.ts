@@ -1,5 +1,6 @@
 import { env, exports } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { skills } from "../src/admin/sources";
 import { routes } from "../src/admin/routes";
 import { handle } from "../src/lib/router";
 import { fakeAiAndVectorize } from "./fakes";
@@ -88,7 +89,17 @@ describe("request log", () => {
       body: JSON.stringify(body),
     });
     await vi.waitFor(() => expect(points).toHaveLength(1));
-    expect(points[0]!.blobs!.slice(1, 8)).toEqual(["agent", "Claude-User", "Anthropic", "mcp", "/mcp", "tools/call:search", "POST"]);
+    expect(points[0]!.blobs!.slice(1, 8)).toEqual(["agent", "Claude-User", "Anthropic", "mcp", "/mcp", "tools/call:search#ok", "POST"]);
     expect(JSON.stringify(points)).not.toContain("secret words");
+  });
+});
+
+describe("skills requested (M18 log format)", () => {
+  it("counts only successful MCP loads; rows logged before M18 (no outcome) still count", () => {
+    const rows = [
+      { resource: "mcp", detail: "tools/call:fetch:cooking/fry-an-egg#ok skills/get:cooking/fry-an-egg#err tools/call:fetch:invalid#err", hits: 2 },
+      { resource: "mcp", detail: "skills/get:cooking/fry-an-egg resources/read:cooking/fry-an-egg/references/a.md#ok", hits: 1 },
+    ];
+    expect(skills(rows)).toEqual([{ skill: "cooking/fry-an-egg", web: 0, mcp_fetch: 2, mcp_skill: 1, mcp_resource: 1, hits: 4 }]);
   });
 });
