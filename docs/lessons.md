@@ -195,3 +195,7 @@ Consolidated patterns and errors to avoid. Seeded from the translator prototype 
 - **A finder's score is relevance, not fit:** the first run of `npm run discover` listed SDK guides, a cloud-cost skill and an unfinished template next to real marketing skills. The list needs a human review; `exclude` in `pipeline/external/config.json` keeps the reasons.
 - **GitHub's finder already pins commits** (`/tree/<sha>/…`); Hugging Face's results point to `main`, so they cannot be measured reproducibly and are skipped.
 - **The page cache is keyed by the catalog:** a page with other data needs its own `stamp` in `cachedPage`, or it stays stale after a run or a deploy.
+
+## From CR-10 (2026-12-24)
+
+- **Measure a free tier before building on it:** NVIDIA's trial answered 524/504 to every production call in two re-tests (2026-12-23), so a fallback designed for refusals became the only path, at 9–43 min of waiting per run. One cheap re-test on a single skill would have shown it; the reference set now runs on OpenRouter (≈ $0.01 per skill, text + behaviour on both models).
