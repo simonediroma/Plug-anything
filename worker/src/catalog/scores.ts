@@ -51,7 +51,7 @@ export const toScore = (r: ScoreRow): Score => ({
   ...(isFreeTier(r.model) ? { freeTier: true as const } : {}),
 });
 
-// With its date, for the evaluation documents and the evaluations page (CR-10). Kept apart from Score, which `search`
+// With its date, for the evaluation documents and the evaluations page (CR-11). Kept apart from Score, which `search`
 // and `fetch` return as is.
 export type DatedScore = Score & { measuredAt: string };
 export const toDatedScore = (r: ScoreRow): DatedScore => ({ ...toScore(r), measuredAt: r.measured_at });

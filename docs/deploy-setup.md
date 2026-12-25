@@ -134,7 +134,7 @@ Changing a model: add its price to `PRICES` in `worker/src/lib/llm.ts` (a model 
 
 After the M16 deploy (migration 0007 moves existing scores to `skill_scores` under `anthropic:claude-haiku-5-5`): set `OPENAI_API_KEY`, run Re-test on the 3 embodied skills, check the spend per model (`SELECT model, SUM(cost_usd) FROM test_runs WHERE finished_at >= date('now','start of month') GROUP BY model`), then the rest of the catalog. Re-ingesting an already-tested version does not start runs on new models; only Re-test does.
 
-## ARD and external evaluations (M26–M29, CR-10)
+## ARD and external evaluations (M26–M29, CR-11)
 
 After the deploy that includes migration `0010_external_runs.sql`:
 

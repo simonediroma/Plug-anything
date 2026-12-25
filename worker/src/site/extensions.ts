@@ -13,7 +13,7 @@ export const EXTENSIONS = [
 export const MODEL_ARG = EXTENSIONS[3].id;
 export const FORMAT_ARG = EXTENSIONS[4].id;
 
-// CR-10: attestation type in ARD trust manifests, and the predicate type of the in-toto statement it points to. The
+// CR-11: attestation type in ARD trust manifests, and the predicate type of the in-toto statement it points to. The
 // predicate URI is a fixed name, the same on every deployment.
 export const EVALUATION = EXTENSIONS[5].id;
 export const EVALUATION_PREDICATE = "https://pluganything.com/docs/extensions#evaluation-v1";

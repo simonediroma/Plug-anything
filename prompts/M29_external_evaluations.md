@@ -1,7 +1,7 @@
 # M29 — Evaluate skills hosted elsewhere
 
 ## Context
-From CR-10 (`docs/change-requests.md`), written back to `project-spec.md` v4.1.
+From CR-11 (`docs/change-requests.md`), written back to `project-spec.md` v4.2.
 Depends on M27, M16, M19 (reference set and fallbacks). Read first: `worker/src/tests/{consumer,run,budget,context}.ts`, `pipeline/checks.ts`.
 
 ## Objective

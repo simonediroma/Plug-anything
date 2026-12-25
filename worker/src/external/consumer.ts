@@ -8,7 +8,7 @@ import { TASKS, type Ask } from "../tests/plan";
 import { runTest } from "../tests/run";
 import { externalSkills, rawUrl, type ExternalSkill } from "./list";
 
-// M29 (CR-10): measures one external skill on one reference model, with the hub's own method (tests/run.ts) and within
+// M29 (CR-11): measures one external skill on one reference model, with the hub's own method (tests/run.ts) and within
 // the same monthly cap. Text test only; the author's evals are not used, so every external skill gets the same kind of
 // tasks (independent, or generated from the skill when the verifier rejects them, labelled as such).
 export type ExternalJob = { runId: string; externalId: string; version: string; model: string };

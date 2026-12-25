@@ -1,13 +1,13 @@
 ---
-version: 4.1
+version: 4.2
 status: frozen
 created: 2026-12-14
 last_demolition_cycle: 2026-12-17
 demolition_cycles_count: 1
 version_history:
-  - version: 4.1
+  - version: 4.2
     date: 2026-12-23
-    notes: "Reopened by the author; CR-10 written back — ARD and AI Catalog: §3 objective 5 (evaluate skills hosted elsewhere), §7 new discovery channels, §8 ARD finders and differentiator (6), §9 discovery and external-evaluation constraints, §10 new limitations, §11 references. Minor: audience and core message unchanged. Frozen again 2026-12-23; the author confirmed the CR-10 decisions the same day (manual-only measurements stay an assumption)."
+    notes: "Reopened by the author; CR-11 written back — ARD and AI Catalog: §3 objective 5 (evaluate skills hosted elsewhere), §7 new discovery channels, §8 ARD finders and differentiator (6), §9 discovery and external-evaluation constraints, §10 new limitations, §11 references. Minor: audience and core message unchanged. Frozen again 2026-12-23; the author confirmed the CR-11 decisions the same day (manual-only measurements stay an assumption)."
   - version: 4.0
     date: 2026-12-21
     notes: "CR-9 written back via /cdp:integrate — company instance as a v1 goal: §1 and §4 company use, §2 new primary audience (companies running autonomous agents), §3 objective 4 (self-hosted instance, company MCP servers listed only, company reference set and keys, SSO + per-agent token) and stop criterion extended (5 outside agents on the public hub OR 1 company in production with 3+ agents, self-reported); §5 message 6; §7 company instance; §8 differentiator (5); §9 company-instance constraint (auth mandatory, no proxied credentials, MIT code); §10 third-party MCP indexing decided for instances, new limitation Company instances. Major: primary audience changed. Frozen 2026-12-21 (author asked; cycle 1 integrated, no ACT NOW open)."
@@ -74,7 +74,7 @@ version_history:
 2. **serves** each skill through its own SEP-2640-compliant MCP server (`skills/list`, `skills/get`, `resources/read`, `skill://...` URIs), hosted by us; logically N servers, physically one Worker routing by path (e.g. `/s/<skill>/mcp`);
 3. **teaches skill creation:** a meta-skill (itself a SEP-2640 skill) that teaches agents to write skills in the Agent Skills format, to turn a human-written explanation into an agent-ready one (including the embodied layer), the quality, safety and license rules, and the submission procedure.
 4. **runs as a company instance (CR-9):** the same code deployed by a company on its own Cloudflare account (still one Worker). The instance serves the company's private skills through the same pipeline, lists the company's MCP servers in its registry (agents discover them through the hub and connect to each directly with their own credentials; the hub never proxies their calls), and measures on the reference set the company configures with its own keys and cap. Every route requires the company's identity: SSO (Cloudflare Access) for people, a revocable per-agent token on `/mcp`, usage logged per token. Self-hosted only: we host no company instance.
-5. **evaluates skills hosted elsewhere (CR-10):** marketing skills found through public ARD finders are pinned to a commit, measured with the same with/without method on the reference set, and published as a link plus scores. They do not enter the catalog, are not served by the hub and are never "verified".
+5. **evaluates skills hosted elsewhere (CR-11):** marketing skills found through public ARD finders are pinned to a commit, measured with the same with/without method on the reference set, and published as a link plus scores. They do not enter the catalog, are not served by the hub and are never "verified".
 
 **Connecting to the skill found (v1):** the hub also acts as a proxy and serves the skill found via SEP-2640, citing its origin; it also returns the link to install the dedicated server manually. No dynamic connection (no protocol provides one). Installing the hub is the one-time enabling step; from then on loading happens at runtime, approved by the agent's human or, if the agent is autonomous, by its host's policy.
 
@@ -138,8 +138,8 @@ Technical and sober. No unmeasured promises. Site, code and README in English. T
 - Remote MCP hub (public endpoint, free, no authentication to use it).
 - One MCP endpoint per skill, with a `server.json` entry on the **MCP Registry** (name `io.github.<user>/<skill>`); the hub implements the registry OpenAPI as a sub-registry.
 - Installer catalog: `/.well-known/agent-skills/index.json` (Agent Skills Discovery RFC), read by `npx skills`.
-- ARD (CR-10): `/.well-known/ai-catalog.json` and `/.well-known/ard.json`, read by ARD finders, and `POST /ard/search`; measured skills carry their scores as an attestation.
-- Public page of evaluations of skills hosted elsewhere (`/evaluations`), with its own AI Catalog (CR-10).
+- ARD (CR-11): `/.well-known/ai-catalog.json` and `/.well-known/ard.json`, read by ARD finders, and `POST /ard/search`; measured skills carry their scores as an attestation.
+- Public page of evaluations of skills hosted elsewhere (`/evaluations`), with its own AI Catalog (CR-11).
 - Fallback for clients without SEP-2640: `search`/`fetch` tools, the server's `instructions`, and host-format exports of each skill (links on the skill page and in `fetch`).
 - The hub's MCP documents how to use the declared extension proposals.
 - GitHub repo: contributions via PR.
@@ -159,9 +159,9 @@ Technical and sober. No unmeasured promises. Site, code and README in English. T
 | MCP skill-search servers (Skills Hub on Smithery, AgentSkillsHub, agentskill.sh, Skillselion) | Search large skill catalogs over MCP, some load a skill mid-task | No measured score per model to decide what to load |
 | Anthropic `skill-creator` evals | With/without benchmark for a skill's author, run locally | Not a catalog; results are not published or comparable |
 | Format converters (SkillKit `translate`, Cursor `/migrate-to-skills`) | Convert skills and rules between host formats | No catalog, no measurement |
-| ARD finders (GitHub Agent Finder, Hugging Face Discover, Ora; CR-10) | Search skills, MCP servers and agents across publishers over one open API | Their score is relevance to the query (Ora also rates a product's agent-readiness); no measured benefit per skill found (checked 2026-12-23) |
+| ARD finders (GitHub Agent Finder, Hugging Face Discover, Ora; CR-11) | Search skills, MCP servers and agents across publishers over one open API | Their score is relevance to the query (Ora also rates a product's agent-readiness); no measured benefit per skill found (checked 2026-12-23) |
 
-**Differentiators:** we do not compete on catalog size. (1) Scores measured per model, with tasks declared, on fixed, versioned benchmark suites where they exist, reported with an interval, used to rank what an agent loads; (2) one skill reachable by any host: SEP-2640, `search`/`fetch`, or an export in the host's rule format; (3) embodied skills in Agent Skills format with a behaviour score; (4) agents that create and publish skills; (5) self-hostable by a company as one hub for all its agents, measured on its own models (CR-9); (6) independent measurements that travel with a skill through ARD, for our skills and for others' (CR-10). The catalog stays neutral across sources and domains.
+**Differentiators:** we do not compete on catalog size. (1) Scores measured per model, with tasks declared, on fixed, versioned benchmark suites where they exist, reported with an interval, used to rank what an agent loads; (2) one skill reachable by any host: SEP-2640, `search`/`fetch`, or an export in the host's rule format; (3) embodied skills in Agent Skills format with a behaviour score; (4) agents that create and publish skills; (5) self-hostable by a company as one hub for all its agents, measured on its own models (CR-9); (6) independent measurements that travel with a skill through ARD, for our skills and for others' (CR-11). The catalog stays neutral across sources and domains.
 
 ## 9. Constraints
 
@@ -186,8 +186,8 @@ Technical and sober. No unmeasured promises. Site, code and README in English. T
 - **Benchmark suites (CR-6):** suites live in the repo (`benchmarks/<name>/<version>/`), items in the existing formats (text tasks as `prompt` + `assertions`, behaviour scenarios as `io.pluganything/scenario`); a skill names its suite in frontmatter `metadata` (`io.pluganything/benchmark`, a declared extension). Items are never regenerated: any change is a new suite version, and every score names suite and version, model, runs and item count. Suites change only by PR with the owner's recorded approval. Suite tests run within the monthly cap.
 - **Model and format in `search`/`fetch` (CR-7):** the OpenAI MCP `search`/`fetch` shape has no field for the caller's model or an export format. Both are optional arguments declared as extensions under `io.pluganything/*`, documented in the hub's MCP and on the site; a client that ignores them gets today's behaviour.
 - **Company instance (CR-9):** same codebase and protocols, one Worker on the company's Cloudflare account; no multi-tenant hosting by us. Authentication is mandatory on every route of an instance (the public hub stays open). Listed MCP servers are registry entries only: the hub stores none of their credentials and never forwards their tool calls, and their descriptions are untrusted data like skill content. The company's API keys live only as secrets of its own Worker. The code is MIT-licensed; each skill keeps its own license and attribution.
-- **Discovery through ARD (CR-10):** AI Catalog 0.9 and ARD v1.0 as published, no field of ours outside `io.pluganything/evaluation`. The ARD `score` is relevance only and never includes our measurements. The hub does not query upstream registries on a user's behalf. The signing key is an optional Worker secret, never logged or returned.
-- **External evaluations (CR-10):** the list is a repo file approved by PR, each entry pinned to a commit and to the digest of every file read. The Worker fetches only from GitHub's raw host, checks the digests and never stores or serves the text. Same method, reference set and monthly cap as our own tests, started only by the owner. Every finished result is shown, losses included, with the limits of the test next to it.
+- **Discovery through ARD (CR-11):** AI Catalog 0.9 and ARD v1.0 as published, no field of ours outside `io.pluganything/evaluation`. The ARD `score` is relevance only and never includes our measurements. The hub does not query upstream registries on a user's behalf. The signing key is an optional Worker secret, never logged or returned.
+- **External evaluations (CR-11):** the list is a repo file approved by PR, each entry pinned to a commit and to the digest of every file read. The Worker fetches only from GitHub's raw host, checks the digests and never stores or serves the text. Same method, reference set and monthly cap as our own tests, started only by the owner. Every finished result is shown, losses included, with the limits of the test next to it.
 - **Method:** no code before the spec (CDP).
 
 ## 10. Declared Limitations
@@ -203,8 +203,8 @@ Technical and sober. No unmeasured promises. Site, code and README in English. T
 - **Verification of imported skills:** which imported skills get a measured test, in which order and how often the batch runs is not decided; until then they stay "unverified" (scanned, not guaranteed). Owner: author.
 - **Upstream sync of imported skills (out of v1):** an imported skill is a snapshot of its origin commit; later upstream changes, fixes included, are not pulled in. A re-import is a new version that goes through the full pipeline again. Owner: author (after v1).
 - **Indexing third-party MCP servers** in the hub: decided for company instances (listed only, CR-9); on the public hub still not decided. Owner: author.
-- **ARD (CR-10):** AI Catalog is a release candidate and may change before 1.0. Publishing the files does not guarantee indexing: each finder decides. GitHub's index takes skills by pull request to `github/agentfinder-catalog` and MCP servers from the GitHub MCP Registry; how Hugging Face adds publishers is not documented in what we found. Owner: author.
-- **External evaluations (CR-10):** the test is text only, so a skill built around scripts, tools or services can score lower than it deserves; a handful of tasks per model leaves noise; the list is a snapshot and goes stale when a source changes. How often to refresh and re-measure is not decided. Owner: author.
+- **ARD (CR-11):** AI Catalog is a release candidate and may change before 1.0. Publishing the files does not guarantee indexing: each finder decides. GitHub's index takes skills by pull request to `github/agentfinder-catalog` and MCP servers from the GitHub MCP Registry; how Hugging Face adds publishers is not documented in what we found. Owner: author.
+- **External evaluations (CR-11):** the test is text only, so a skill built around scripts, tools or services can score lower than it deserves; a handful of tasks per model leaves noise; the list is a snapshot and goes stale when a source changes. How often to refresh and re-measure is not decided. Owner: author.
 - **Company instances (CR-9):** self-hosted, so we see no usage from them and cannot count adoption without a report from the company (the stop criterion relies on that report); two modes of one codebase (open public hub, authenticated instance) can drift; an instance deployed without its access layer would expose private skills; the support cost of self-hosted deployments is unknown. Owner: author.
 - **State of the art of embodied skills:** to verify before claiming nobody offers them. Owner: research before launch.
 - **Divergence from standards:** the embodied `metadata` fields and the `io.pluganything/embodied` extension are our conventions; if Agent Skills or SEP-2640 introduce a different mechanism, embodied skills must be migrated. Owner: standards monitoring + upstream proposal once it works.
@@ -232,10 +232,10 @@ Technical and sober. No unmeasured promises. Site, code and README in English. T
 | Other | agentskills-modelcontextprotocol | https://pypi.org/project/agentskills-modelcontextprotocol/ |
 | Other | Test method (spike M4) | docs/archive/translator-v2/docs/spike-M4.md |
 | Other | Translator spec v2.0 (archived) | docs/archive/translator-v2/project-spec-v2.0.md |
-| Other | Change requests (CR-1…CR-10) | docs/change-requests.md |
+| Other | Change requests (CR-1…CR-11) | docs/change-requests.md |
 | Other | NVIDIA API catalog (open-weight models, CR-8) | https://build.nvidia.com |
 | Other | OpenSkillEval (method for independent tasks and skill-use check) | https://arxiv.org/abs/2605.23657 |
 | Other | SkillsBench (curated vs. self-generated skills) | https://arxiv.org/abs/2602.12670 |
 | Other | Tessl Registry (with/without skill evals) | https://tessl.io/registry |
-| Other | AI Catalog 0.9 (CR-10) | https://ai-catalog.io/spec/ |
-| Other | Agentic Resource Discovery v1.0 (CR-10) | https://agenticresourcediscovery.org/spec/ |
+| Other | AI Catalog 0.9 (CR-11) | https://ai-catalog.io/spec/ |
+| Other | Agentic Resource Discovery v1.0 (CR-11) | https://agenticresourcediscovery.org/spec/ |

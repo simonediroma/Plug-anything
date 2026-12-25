@@ -105,7 +105,7 @@ function setStatus(env: Env, runId: string, status: string) {
   return env.DB.prepare("UPDATE test_runs SET status = ? WHERE id = ?").bind(status, runId).run();
 }
 
-// CR-10: the AI Catalog carries scores, so its cached body goes when one lands. Best effort: the run stands without it.
+// CR-11: the AI Catalog carries scores, so its cached body goes when one lands. Best effort: the run stands without it.
 export async function catalogChanged(env: Env): Promise<void> {
   await invalidateRegistryCache(env).catch(() => console.error("test run: catalog cache not invalidated"));
 }

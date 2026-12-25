@@ -1,7 +1,7 @@
 # M26 — AI Catalog / ARD manifest
 
 ## Context
-From CR-10 (`docs/change-requests.md`), written back to `project-spec.md` v4.1.
+From CR-11 (`docs/change-requests.md`), written back to `project-spec.md` v4.2.
 Depends on M9 (skill files under `/.well-known/agent-skills/`, KV cache). Read first: `worker/src/hub/registry/{well-known,cache}.ts`, `worker/src/site/seo.ts`.
 
 ## Objective

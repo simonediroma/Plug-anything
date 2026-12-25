@@ -189,7 +189,7 @@ Consolidated patterns and errors to avoid. Seeded from the translator prototype 
 - **Ask for a broken plan once more, and say why:** `generatePlan` retries once (metered, like the judge) and names `plan truncated at max tokens` (the provider's finish reason), `plan has no JSON` or `plan JSON has wrong shape`, never the reply. Every reply cut at the cap is counted on the run's `reason` (`N replies cut at the 2000-token cap`), so a truncated answer is never read as the model's. The client mirrors the retry; its `ask` returns text only, so it cannot say "truncated".
 - **Not verified with a real call:** the session had no NVIDIA or OpenRouter key; the owner's next re-test is the check (watch `tokens_out` per run and the "cut" counts).
 
-## From CR-10 (M26–M29, 2026-12-23)
+## From CR-11 (M26–M29, 2026-12-23)
 
 - **A shared type is an output:** adding `measuredAt` to `Score` changed `search` and `fetch`, which return it as is; the recorded fixture caught it. Dated scores are a separate type (`DatedScore`).
 - **A finder's score is relevance, not fit:** the first run of `npm run discover` listed SDK guides, a cloud-cost skill and an unfinished template next to real marketing skills. The list needs a human review; `exclude` in `pipeline/external/config.json` keeps the reasons.

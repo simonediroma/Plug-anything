@@ -1,6 +1,6 @@
 import { b64url } from "./jcs";
 
-// Who we are in ARD (CR-10): the publisher domain is APP_URL's host, never a request value. Identifiers follow
+// Who we are in ARD (CR-11): the publisher domain is APP_URL's host, never a request value. Identifiers follow
 // `urn:air:<publisher>:<name>[:<kind>]` (ARD v1.0 Appendix C); a skill's <name> is its catalog id.
 export const publisherDomain = (env: Env): string => new URL(env.APP_URL).hostname.toLowerCase();
 export const did = (env: Env): string => `did:web:${publisherDomain(env)}`;

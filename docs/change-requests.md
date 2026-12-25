@@ -418,10 +418,10 @@ A company runs its own Plug-Anything instance: the same code, deployed in the co
 
 ---
 
-## CR-10 — new — Agentic Resource Discovery: be found, publish measured evaluations, evaluate skills hosted elsewhere
+## CR-11 — new — Agentic Resource Discovery: be found, publish measured evaluations, evaluate skills hosted elsewhere
 
 **Date:** 2026-12-23
-**Status:** APPLIED (spec v4.1, 2026-12-23) — implemented in M26–M29
+**Status:** APPLIED (spec v4.2, 2026-12-23) — implemented in M26–M29
 **Related:** M9 (registry and discovery), CR-7 (scores per model), CR-9 (company instance). Sources: AI Catalog 0.9 (release candidate), ARD v1.0 (2026-12-17).
 
 **Original requirement (from PRD)**
@@ -452,7 +452,7 @@ A company runs its own Plug-Anything instance: the same code, deployed in the co
 - Risks: AI Catalog may change before 1.0; publishing the files does not guarantee indexing; text-only tests undersell skills built around tools; authors may dispute a published result.
 
 **Action taken**
-- [x] PRD sections updated by hand following `/cdp:integrate` (spec v4.1, 2026-12-23)
+- [x] PRD sections updated by hand following `/cdp:integrate` (spec v4.2, 2026-12-23)
 - [x] Macro prompts: `prompts/M26_ard_manifest.md`, `M27_evaluation_attestations.md`, `M28_ard_search.md`, `M29_external_evaluations.md`
 - [x] Implemented on `claude/gifted-einstein-svypkk`
 - [ ] Owner steps in `docs/deploy-setup.md` → "ARD and external evaluations"

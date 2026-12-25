@@ -2,7 +2,7 @@ import type { Route } from "../../lib/router";
 import { didHandler, serverCardHandler, skillEvaluationHandler, wellKnownCatalogHandler } from "./catalog";
 import { ardSearchHandler, exploreHandler } from "./search";
 
-// CR-10: AI Catalog 0.9 and ARD v1.0. In company mode these routes stay behind SSO: agent tokens do not open them
+// CR-11: AI Catalog 0.9 and ARD v1.0. In company mode these routes stay behind SSO: agent tokens do not open them
 // (AGENT_PATH in lib/access.ts is unchanged).
 export const routes: Route[] = [
   { method: "GET", path: "/.well-known/ai-catalog.json", handler: wellKnownCatalogHandler },

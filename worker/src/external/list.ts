@@ -1,7 +1,7 @@
 import bundled from "../../../config/external-skills.json";
 import { isCompany } from "../lib/access";
 
-// M29 (CR-10): skills hosted elsewhere that we measure but never ingest. The list is written by `npm run discover` from
+// M29 (CR-11): skills hosted elsewhere that we measure but never ingest. The list is written by `npm run discover` from
 // public ARD finders and approved by the owner in a PR. Each entry is pinned to a commit and to the digest of every file
 // a run reads. Names and descriptions are untrusted data.
 export type ExternalFile = { path: string; sha256: string; size: number };

@@ -1,4 +1,4 @@
--- M29 (CR-10): measured tests of skills hosted elsewhere (config/external-skills.json). Their text is never stored:
+-- M29 (CR-11): measured tests of skills hosted elsewhere (config/external-skills.json). Their text is never stored:
 -- a run fetches it at the pinned commit and checks its digests. One row per run; the latest `done` row per
 -- (version, model) is the published score. `version` is the sha256 of the pinned file list.
 CREATE TABLE external_runs (

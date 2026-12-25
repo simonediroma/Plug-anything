@@ -8,7 +8,7 @@ import { publisherDomain, did, didDocument, signer, urn } from "./identity";
 
 export const CATALOG_TYPE = "application/ai-catalog+json";
 const CARD_TYPE = "application/mcp-server-card+json";
-// AI Catalog 0.9 is a release candidate: its implementations must send "0.9" (CR-10 limitation: revisit at 1.0).
+// AI Catalog 0.9 is a release candidate: its implementations must send "0.9" (CR-11 limitation: revisit at 1.0).
 export const SPEC_VERSION = "0.9";
 const HUB_DESCRIPTION = "Search agent skills, load them over MCP and see how much each one helps, measured per model with and without the skill.";
 

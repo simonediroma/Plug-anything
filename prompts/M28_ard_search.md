@@ -1,7 +1,7 @@
 # M28 — ARD search endpoint
 
 ## Context
-From CR-10 (`docs/change-requests.md`), written back to `project-spec.md` v4.1.
+From CR-11 (`docs/change-requests.md`), written back to `project-spec.md` v4.2.
 Depends on M26 and M3. Read first: `worker/src/hub/search.ts`, `worker/src/lib/{router,errors}.ts`.
 
 ## Objective

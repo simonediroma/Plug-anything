@@ -1,7 +1,7 @@
 # M27 — Measured scores as attestations
 
 ## Context
-From CR-10 (`docs/change-requests.md`), written back to `project-spec.md` v4.1.
+From CR-11 (`docs/change-requests.md`), written back to `project-spec.md` v4.2.
 Depends on M26 and M16 (scores per model). Read first: `worker/src/catalog/scores.ts`, `worker/src/tests/consumer.ts`, `docs/site/extensions.md`.
 
 ## Objective

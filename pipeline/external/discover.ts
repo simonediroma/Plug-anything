@@ -1,4 +1,4 @@
-// M29 (CR-10): finds skills hosted elsewhere through public ARD finders (`POST /search`, ARD v1.0) and pins them for
+// M29 (CR-11): finds skills hosted elsewhere through public ARD finders (`POST /search`, ARD v1.0) and pins them for
 // measurement. Everything read is data: nothing is executed, installed or written outside config/external-skills.json.
 import { createHash } from "node:crypto";
 import { parseSkillMd } from "../../worker/src/catalog/frontmatter";

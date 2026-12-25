@@ -5,7 +5,7 @@ import { b64url, jcs, sha256Hex } from "./jcs";
 
 export const SKILL_TYPE = "application/agent-skills+md";
 
-// An evaluation document (CR-10): an in-toto Statement v1 whose predicate is our declared extension. It binds the scores
+// An evaluation document (CR-11): an in-toto Statement v1 whose predicate is our declared extension. It binds the scores
 // to the artifact by digest, so they cannot be reattached to a modified skill. Deterministic (no build time): the
 // catalog's digest of it and the served document are the same bytes.
 export type Evaluated = {
