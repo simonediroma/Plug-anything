@@ -1,13 +1,13 @@
 ---
 version: 4.1
-status: hardened
+status: frozen
 created: 2026-12-14
 last_demolition_cycle: 2026-12-17
 demolition_cycles_count: 1
 version_history:
   - version: 4.1
     date: 2026-12-25
-    notes: "Reopened (text modified via /cdp:integrate): CR-10 written back — §3 open-weight reference set served through OpenRouter (not NVIDIA); §9 Reference-set providers: OpenRouter at list prices within the cap, NVIDIA dropped from the set after every production call timed out (2026-12-23), nvidia provider kept for contributor keys and company instances; §10 Test cost and provider terms (≈ $0.01 per skill, measured); §11 CR-1…CR-10. Not re-frozen."
+    notes: "Reopened (text modified via /cdp:integrate): CR-10 written back — §3 open-weight reference set served through OpenRouter (not NVIDIA); §9 Reference-set providers: OpenRouter at list prices within the cap, NVIDIA dropped from the set after every production call timed out (2026-12-23), nvidia provider kept for contributor keys and company instances; §10 Test cost and provider terms (≈ $0.01 per skill, measured); §11 CR-1…CR-10. Frozen 2026-12-25 (author asked; cycle 1 integrated, no ACT NOW open)."
   - version: 4.0
     date: 2026-12-21
     notes: "CR-9 written back via /cdp:integrate — company instance as a v1 goal: §1 and §4 company use, §2 new primary audience (companies running autonomous agents), §3 objective 4 (self-hosted instance, company MCP servers listed only, company reference set and keys, SSO + per-agent token) and stop criterion extended (5 outside agents on the public hub OR 1 company in production with 3+ agents, self-reported); §5 message 6; §7 company instance; §8 differentiator (5); §9 company-instance constraint (auth mandatory, no proxied credentials, MIT code); §10 third-party MCP indexing decided for instances, new limitation Company instances. Major: primary audience changed. Frozen 2026-12-21 (author asked; cycle 1 integrated, no ACT NOW open)."
