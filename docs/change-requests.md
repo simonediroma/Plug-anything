@@ -421,7 +421,7 @@ A company runs its own Plug-Anything instance: the same code, deployed in the co
 ## CR-10 — M19 — OpenRouter as the primary provider of the open-weight reference set
 
 **Date:** 2026-12-24
-**Status:** PROPOSED (owner decision taken 2026-12-24, ready for /cdp:integrate)
+**Status:** APPLIED (spec v4.1, 2026-12-25) — config change pending
 **Related:** CR-8 Part A (NVIDIA for open models, OpenRouter fallback).
 
 **Original requirement (from PRD)**
@@ -448,7 +448,7 @@ A company runs its own Plug-Anything instance: the same code, deployed in the co
 
 **Action taken**
 - [x] Owner decision above (2026-12-24)
-- [ ] PRD sections updated (via /cdp:integrate)
+- [x] PRD sections updated (via /cdp:integrate; spec v4.1, 2026-12-25)
 - [ ] Config change in a dedicated PR (no new macro: M19 follow-up)
 
 **Jira:** not connected — this entry is authoritative
