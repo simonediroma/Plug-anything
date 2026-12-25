@@ -8,7 +8,11 @@ export function monthStart(now: Date, offset = 0): Date {
 
 // Spend = sum of project-key test_runs.cost_usd this UTC month (BYOK runs are paid by the contributor): no separate counter.
 export async function spentThisMonth(env: Env, now: Date): Promise<number> {
-  const row = await env.DB.prepare("SELECT COALESCE(SUM(cost_usd), 0) AS spent FROM test_runs WHERE key_mode = 'project' AND finished_at >= ?")
+  // External evaluations (CR-11) are project-key spend too: same cap.
+  const row = await env.DB.prepare(
+    `SELECT (SELECT COALESCE(SUM(cost_usd), 0) FROM test_runs WHERE key_mode = 'project' AND finished_at >= ?1)
+          + (SELECT COALESCE(SUM(cost_usd), 0) FROM external_runs WHERE finished_at >= ?1) AS spent`,
+  )
     .bind(monthStart(now).toISOString())
     .first<{ spent: number }>();
   return row?.spent ?? 0;

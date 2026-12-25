@@ -19,7 +19,7 @@ export function rateLimit(request: Request, env: Env): Promise<void> {
 
 // `key` must be bounded (KV keys ≤ 512 bytes): callers validate every request-derived part first.
 // Only cache misses count against the rate limit; errors thrown by `build` are never cached.
-export async function cachedJson(request: Request, env: Env, key: string, build: () => Promise<unknown>): Promise<Response> {
+export async function cachedJson(request: Request, env: Env, key: string, build: () => Promise<unknown>, contentType = "application/json"): Promise<Response> {
   const kvKey = `registry:${(await env.CACHE.get(GEN_KEY)) ?? "0"}:${key}`;
   let body = await env.CACHE.get(kvKey);
   if (body === null) {
@@ -27,5 +27,5 @@ export async function cachedJson(request: Request, env: Env, key: string, build:
     body = JSON.stringify(await build());
     await env.CACHE.put(kvKey, body, { expirationTtl: TTL_SECONDS });
   }
-  return new Response(body, { headers: { ...PUBLIC_HEADERS, "content-type": "application/json" } });
+  return new Response(body, { headers: { ...PUBLIC_HEADERS, "content-type": contentType } });
 }

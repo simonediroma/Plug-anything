@@ -35,7 +35,8 @@ plug-anything/
 │   │   ├── lib/             # router, errors, sql, storage, crypto, ratelimit, access (M22 Access JWT gate)
 │   │   ├── catalog/         # ingest, manifest, skill store (M1)
 │   │   ├── skills/          # SEP-2640 per-skill servers (M2), proxy (M4)
-│   │   ├── hub/             # search/fetch (M3), registry + well-known (M9)
+│   │   ├── hub/             # search/fetch (M3), registry + well-known (M9), ard/ (AI Catalog, attestations, ARD search; M26–M28)
+│   │   ├── external/        # evaluations of skills hosted elsewhere (M29)
 │   │   ├── tests/           # measured tests: queue consumer (M7)
 │   │   ├── keys/            # contributor BYOK keys (M8)
 │   │   └── site/            # SSR pages (UI-1, UI-2)
@@ -64,6 +65,7 @@ plug-anything/
 | `TEST_MODEL` | Reference model for our tests (spike-M7-d1) | `claude-haiku-5-5` |
 | `ANTHROPIC_API_KEY` | Project key for measured tests (secret) | — |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | GitHub OAuth app for contributor sign-in (M8; secret) | — |
+| `ARD_SIGNING_KEY` | Optional P-256 private JWK that signs ARD trust manifests (M27; secret) | `npm run ard-key` |
 | `SESSION_SECRET` | HMAC key for the contributor session cookie (secret) | 64 hex chars |
 
 Local: `.dev.vars` (gitignored), template in `.dev.vars.example`.
@@ -105,6 +107,7 @@ npm run dev                          # wrangler dev (local D1/R2/KV/Queues)
 npm test                             # Vitest
 npm run typecheck                    # tsc --noEmit
 npm run pipeline -- skills/<id>      # run PR checks locally on one skill
+npm run discover                     # refresh config/external-skills.json from ARD finders (M29)
 npx wrangler d1 migrations apply DB --local   # apply migrations (--remote on prod)
 npx wrangler deploy                  # deploy
 ```

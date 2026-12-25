@@ -1,7 +1,9 @@
 import { routes as adminRoutes } from "./admin/routes";
 import { routes as agentRoutes } from "./agents/routes";
 import { ingestHandler } from "./catalog/admin";
+import { routes as ardRoutes } from "./hub/ard/routes";
 import { routes as registryRoutes } from "./hub/registry/routes";
+import { routes as externalRoutes } from "./external/routes";
 import { routes as exportRoutes } from "./exports/routes";
 import { mcpHandler } from "./hub/mcp";
 import { routes as keyRoutes } from "./keys/routes";
@@ -18,6 +20,8 @@ export const routes: Route[] = [
   { method: "POST", path: "/mcp", handler: mcpHandler },
   ...skillRoutes,
   ...registryRoutes,
+  ...ardRoutes,
+  ...externalRoutes,
   ...keyRoutes,
   ...exportRoutes, // before siteRoutes: /skills/:id+ would match export paths
   ...siteRoutes,

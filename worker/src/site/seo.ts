@@ -46,6 +46,7 @@ export function seoHead(env: Env, seo: Seo): SafeHtml {
 ${seo.noindex && html`<meta name="robots" content="noindex">`}
 <link rel="canonical" href="${url}">
 <link rel="alternate" type="text/markdown" href="${twinPath(seo.path)}">
+<link rel="ai-catalog" type="application/ai-catalog+json" href="/.well-known/ai-catalog.json">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -62,10 +63,11 @@ const SITEMAP_LIMIT = 50_000; // sitemaps.org maximum per file
 export function sitemapHandler(_request: Request, env: Env): Promise<Response> {
   return cachedPage(env, "/sitemap.xml", async () => {
     const { results } = await env.DB.prepare("SELECT id, updated_at FROM skills ORDER BY id LIMIT ?")
-      .bind(SITEMAP_LIMIT - 1 - DOCS.length)
+      .bind(SITEMAP_LIMIT - 2 - DOCS.length)
       .all<Pick<SkillRow, "id" | "updated_at">>();
     const urls = [
       `<url><loc>${escapeHtml(`${env.APP_URL}/`)}</loc></url>`,
+      `<url><loc>${escapeHtml(`${env.APP_URL}/evaluations`)}</loc></url>`,
       ...DOCS.map((d) => `<url><loc>${escapeHtml(`${env.APP_URL}/docs/${d.slug}`)}</loc></url>`),
       ...results.map(
         (r) => `<url><loc>${escapeHtml(env.APP_URL + skillPath(r.id))}</loc><lastmod>${escapeHtml(r.updated_at.slice(0, 10))}</lastmod></url>`,
@@ -77,6 +79,6 @@ export function sitemapHandler(_request: Request, env: Env): Promise<Response> {
 }
 
 export function robotsHandler(_request: Request, env: Env): Response {
-  const body = `User-agent: *\nAllow: /\nDisallow: /admin/\n\nSitemap: ${env.APP_URL}/sitemap.xml\n`;
+  const body = `User-agent: *\nAllow: /\nDisallow: /admin/\n\nAgentmap: ${env.APP_URL}/.well-known/ai-catalog.json\nSitemap: ${env.APP_URL}/sitemap.xml\n`;
   return new Response(body, { headers: { "content-type": "text/plain; charset=utf-8" } });
 }

@@ -1,11 +1,11 @@
 import type { AccessIdentity } from "./access";
-import { AppError, errorResponse } from "./errors";
+import { AppError, errorResponse, type ErrorShape } from "./errors";
 
 export type Params = Record<string, string>;
 // `identity` is the verified Access identity in company mode (M22), null on the public hub.
 export type Handler = (request: Request, env: Env, params: Params, identity: AccessIdentity | null) => Response | Promise<Response>;
 // `path` is literal, or has params: `:name` matches one segment, `:name+` one or more (skill ids contain `/`).
-export type Route = { method: string; path: string; handler: Handler };
+export type Route = { method: string; path: string; handler: Handler; errors?: ErrorShape };
 
 function match(pattern: string, pathname: string): Params | null {
   const names: string[] = [];
@@ -33,16 +33,19 @@ export async function handle(request: Request, env: Env, routes: Route[], identi
 // The only place that turns failures into HTTP error bodies.
 async function dispatch(request: Request, env: Env, routes: Route[], identity: AccessIdentity | null): Promise<Response> {
   const { pathname } = new URL(request.url);
+  let shape: ErrorShape | undefined;
   try {
     for (const route of routes) {
       if (route.method !== request.method) continue;
       const params = match(route.path, pathname);
-      if (params) return await route.handler(request, env, params, identity);
+      if (!params) continue;
+      shape = route.errors;
+      return await route.handler(request, env, params, identity);
     }
     throw new AppError("not_found", `No route for ${request.method} ${pathname}`, 404);
   } catch (err) {
-    if (err instanceof AppError) return errorResponse(err.code, err.message, err.status);
+    if (err instanceof AppError) return errorResponse(err.code, err.message, err.status, shape);
     console.error("unhandled error", err instanceof Error ? err.name : typeof err);
-    return errorResponse("internal", "Internal error", 500);
+    return errorResponse("internal", "Internal error", 500, shape);
   }
 }

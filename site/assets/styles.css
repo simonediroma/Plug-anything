@@ -58,7 +58,7 @@ pre { background: var(--code-bg); padding: .75rem; border-radius: 6px; overflow-
 .provenance dt { font-weight: 600; margin-top: .5rem; }
 .provenance dd { margin: 0; overflow-wrap: anywhere; }
 .provenance ul { margin: 0; padding-left: 1.2rem; }
-header.site nav { display: flex; gap: 1rem; margin-left: auto; }
+header.site nav { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin-left: auto; }
 table { border-collapse: collapse; width: 100%; display: block; overflow-x: auto; }
 th, td { border: 1px solid var(--line); padding: .4rem .6rem; text-align: left; vertical-align: top; }
 td:first-child code { overflow-wrap: normal; }

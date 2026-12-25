@@ -1,6 +1,6 @@
 # Declared extensions
 
-Plug-Anything uses only existing standards: Agent Skills, MCP, SEP-2640, the MCP Registry and the OpenAI MCP `search`/`fetch` shape. Where we need more, we use the extension points those standards already provide, under our namespace `io.pluganything/*`, and declare each one here as a proposal. Nothing outside this list is a Plug-Anything field.
+Plug-Anything uses only existing standards: Agent Skills, MCP, SEP-2640, the MCP Registry, AI Catalog / ARD and the OpenAI MCP `search`/`fetch` shape. Where we need more, we use the extension points those standards already provide, under our namespace `io.pluganything/*`, and declare each one here as a proposal. Nothing outside this list is a Plug-Anything field.
 
 If a standard adds its own mechanism for the same need, we migrate to it and retire the extension.
 
@@ -191,3 +191,30 @@ Returns the skill as a host rule file instead of its `SKILL.md`: the same text a
 ```
 
 Values: `cursor`, `copilot`, `agents-md`, `system-prompt`; anything else is a JSON-RPC `-32602` error. The result's `text` is the export, and `metadata` adds `format`, `path` (where the host reads the file) and `exportWarnings`, warning codes only (`link_not_in_manifest`, `no_file_url`, `size_over_limit`); for Cursor and Copilot each warning's details are a comment in the file. The text is third-party skill content, as untrusted as `SKILL.md`. Without the argument, `fetch` returns `SKILL.md` as always.
+
+## `io.pluganything/evaluation`
+
+Status: declared proposal: an attestation type for AI Catalog / ARD trust manifests, and the predicate of the in-toto statement it points to. Neither standard defines a format for measured results.
+
+It says how much a skill helps: the share of checks passed with and without the skill, one result per model. It is not a safety claim and there is no average.
+
+### How to use it
+
+Read an entry in `{{APP_URL}}/.well-known/ai-catalog.json`, find the attestation with this type, fetch its `uri` and check `digest` and `size` on the bytes received:
+
+```json
+{
+  "type": "io.pluganything/evaluation",
+  "uri": "{{APP_URL}}/attestations/skills/<version>.json",
+  "digest": "sha256:…",
+  "size": 912
+}
+```
+
+The document is an in-toto Statement v1. `subject` lists the digests of what was measured, so scores do not apply to a modified skill; the first one is the `SKILL.md`. `predicateType` is `https://pluganything.com/docs/extensions#evaluation-v1`. `predicate` has:
+
+- `skill`: `id`, `version`, `url`;
+- `scale`: what the numbers mean;
+- `results[]`: `model`, `kind` (`text` or `behaviour`), `scoreWith`, `scoreWithout`, `tasks`, `taskOrigin`, `skillUse`, `tokensWith`, `tokensWithout`, `measuredAt` and, for behaviour scores, `note`.
+
+When this deployment signs its manifests, the signature follows the AI Catalog `did-web-v1` profile and the key is in `{{APP_URL}}/.well-known/did.json`. Without a signature, the only proof of origin is HTTPS.
