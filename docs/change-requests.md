@@ -415,3 +415,40 @@ A company runs its own Plug-Anything instance: the same code, deployed in the co
 - [ ] Implement in dedicated PRs
 
 **Jira:** not connected — this entry is authoritative
+
+---
+
+## CR-10 — M19 — OpenRouter as the primary provider of the open-weight reference set
+
+**Date:** 2026-12-24
+**Status:** APPLIED (spec v4.1, frozen 2026-12-25) — config change in this PR
+**Related:** CR-8 Part A (NVIDIA for open models, OpenRouter fallback).
+
+**Original requirement (from PRD)**
+§3 "scores per model": the reference set is two open-weight models "served through NVIDIA's API with OpenRouter as fallback". §9 "Reference-set providers (CR-8)": open-weight models are called through NVIDIA; OpenRouter serves the same models only if NVIDIA's terms do not allow our use. §10 "Test cost and provider terms".
+
+**Problem (measured in production)**
+- Re-test of 2026-12-23 (12:37 UTC, 3 embodied skills, 6 runs): every NVIDIA call ended with 524/504 (origin timeout > 100 s), 0 scores, about 1.5 h of queue time.
+- Re-test of 2026-12-23 (21:22 UTC, `cooking/fry-an-egg`, after #69 and #71): all 4 NVIDIA runs again ended 504, each after 9–43 min; every score came from the OpenRouter fallback (text 100/62 Qwen, 100/87 GLM; behaviour 71/57 Qwen, 86/86 GLM), for about $0.01 in total. One skill took almost an hour.
+- NVIDIA's free tier is too slow for our runs. With it as the primary provider, the whole catalog would take hours and still be measured on OpenRouter.
+
+**Changed requirement**
+- The two open-weight reference models are called through **OpenRouter** as the primary provider (`openrouter:qwen/qwen4-35b-a3b`, `openrouter:z-ai/glm-5.3-flash`), at OpenRouter's list prices, within the monthly cap.
+- NVIDIA leaves the reference set and is not a fallback. The `nvidia` provider stays in the code for contributor keys (M20) and for company instances that choose it.
+- Existing scores stay, each under the ref that produced it (rule of M16/M19: refs are never merged).
+
+**Decisions (owner)**
+- DECIDED (2026-12-24): option A, OpenRouter primary; NVIDIA removed from the reference set (option B, NVIDIA primary with a 30 s timeout, not taken).
+
+**Impact**
+- Config only: `REFERENCE_MODELS` → the two `openrouter:` refs, `REFERENCE_FALLBACKS` → empty; `docs/deploy-setup.md` → "Open-weight reference set"; `NVIDIA_API_KEY` no longer needed for the public hub.
+- Cost: about $0.01 per skill for text + behaviour on both models (measured), so the current catalog costs < $0.10 per full re-test.
+- PRD sections to update: §3 scores per model (provider), §9 Reference-set providers, §10 Test cost and provider terms, §11 (NVIDIA reference row kept as history).
+- Risks: OpenRouter is paid (mitigated by the cap and the measured cost); a model withdrawn from OpenRouter needs a new ref with its price.
+
+**Action taken**
+- [x] Owner decision above (2026-12-24)
+- [x] PRD sections updated (via /cdp:integrate; spec v4.1, 2026-12-25)
+- [x] Config change (`REFERENCE_MODELS` → two `openrouter:` refs, `REFERENCE_FALLBACKS` empty; 2026-12-25)
+
+**Jira:** not connected — this entry is authoritative

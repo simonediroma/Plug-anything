@@ -109,6 +109,8 @@ Each new version is tested once per model of `REFERENCE_MODELS`, each run checke
 
 ### Open-weight reference set (M19, CR-8)
 
+**CR-10 (2026-12-24, spec v4.1): OpenRouter is the primary provider.** `REFERENCE_MODELS = "openrouter:qwen/qwen4-35b-a3b,openrouter:z-ai/glm-5.3-flash"`, `REFERENCE_FALLBACKS = ""`, secret `OPENROUTER_API_KEY` (`NVIDIA_API_KEY` is no longer needed by the public hub). Why: in both production re-tests of 2026-12-23 every NVIDIA call timed out (524/504, 9–43 min per run before the fallback), while the OpenRouter fallback measured fry-an-egg on both models (text and behaviour) for about $0.01. The `nvidia` provider, its fallback logic and `OPEN_REASONING` stay in the code for contributor keys and company instances. The text below describes the M19 setup and is kept as history.
+
 The public hub no longer pays for commercial models: the reference set is two open-weight models from different families, called through NVIDIA's OpenAI-compatible API (`https://integrate.api.nvidia.com/v1/chat/completions`, secret `NVIDIA_API_KEY`):
 
 | Reference ref | Family | OpenRouter fallback | OpenRouter price (USD / M tokens, in / out) |

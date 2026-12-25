@@ -51,22 +51,20 @@ describe("reference set (CR-7)", () => {
   });
 });
 
-describe("open-weight reference set (CR-8)", () => {
+describe("open-weight reference set (CR-8, CR-10)", () => {
   const publicEnv = { REFERENCE_MODELS: tomlVar("REFERENCE_MODELS"), REFERENCE_FALLBACKS: tomlVar("REFERENCE_FALLBACKS") } as unknown as Env;
 
-  it("wrangler.toml: two priced nvidia refs from different model families", () => {
+  it("wrangler.toml: two priced openrouter refs from different model families (CR-10)", () => {
     const set = referenceModels(publicEnv);
     expect(set).toHaveLength(2);
-    expect(set.every((m) => m.provider === "nvidia")).toBe(true);
+    expect(set.every((m) => m.provider === "openrouter")).toBe(true);
     const families = set.map((m) => m.model.split("/")[0]);
     expect(new Set(families).size).toBe(2);
   });
 
-  it("wrangler.toml: each one falls back to the same model on OpenRouter", () => {
-    const fallbacks = referenceFallbacks(publicEnv);
-    for (const m of referenceModels(publicEnv)) {
-      expect(fallbacks.get(m.ref)).toEqual({ ref: `openrouter:${m.model}`, provider: "openrouter", model: m.model });
-    }
+  it("wrangler.toml: no fallback, NVIDIA is out of the reference set (CR-10)", () => {
+    expect(referenceFallbacks(publicEnv).size).toBe(0);
+    expect(referenceModels(publicEnv).some((m) => m.provider === "nvidia")).toBe(false);
   });
 
   it("REFERENCE_FALLBACKS: ref=ref pairs; invalid pairs dropped with a log line", () => {
