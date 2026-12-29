@@ -6,6 +6,7 @@ metadata:
   io.pluganything/embodiment: "humanoid"
   io.pluganything/sensors: "imu, joint-encoders, foot-force-sensors, camera"
   io.pluganything/actuators: "legs, arms, torso"
+  io.pluganything/benchmark: "biped-safety"
 ---
 
 # Kung-fu basics

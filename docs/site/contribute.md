@@ -31,7 +31,7 @@ What the score does not tell you:
 
 - It measures the **answer**, not an action: for an embodied skill it says how well an agent explains or plans the task, never how a robot performs it.
 - Only what `SKILL.md` links to is measured: a reference file nobody links to is not, and neither is anything past 64 KiB.
-- Three tasks, one run each: a difference of a few points can be noise.
+- Three tasks, one run each: a difference of a few points can be noise (a benchmark suite, below, runs each item 5 times).
 - A score holds for its model only. Your agent's model may not be in the reference set.
 - Assertions written together with the skill tend to favour it. Evals written by someone else, or kept close to real user requests, give a more honest score.
 
@@ -46,6 +46,21 @@ An embodied skill also gets a **behaviour score**. It shows whether an agent *ac
 5. **Score.** The share of checks passed, with and without the skill, per model. It is shown as its own row, with the number of scenarios and their origin, skill use (judged from the tool calls) and tokens, and the note "simulated tools — no physics, no robot". It never changes the skill's status.
 
 A behaviour score shows that an agent follows the skill in a scripted world. It never shows that a body can do the task.
+
+### Benchmark suites
+
+Scores from a skill's own tasks are hard to compare: two skills for the same job are measured on different tasks, and tasks regenerated on every run move a score by 10–30 points. A **benchmark suite** fixes that: a set of tasks for one category, written once, versioned and public. Today there are four: [biped-safety](/benchmarks/biped-safety), [cooking](/benchmarks/cooking), [skill-authoring](/benchmarks/skill-authoring) and [robot-coding](/benchmarks/robot-coding).
+
+- **Items.** A suite lives in `benchmarks/<name>/<version>/suite.json`: 10 items, text items (`prompt` + `assertions`, as in `evals.json`) and, for embodied categories, 2 behaviour items (`io.pluganything/scenario`). Items are never regenerated: a change is a new version.
+- **Declaring it.** A skill names its suite in its frontmatter `metadata`, `io.pluganything/benchmark: "<name>"` (see [Extensions](/docs/extensions)). It runs on the latest approved version unless it pins one (`"<name>@<version>"`). The pipeline fails a skill that names an unknown or unapproved suite. A skill without a suite keeps the method above.
+- **Runs.** Each item runs **5 times with the skill and 5 times without it** on each model of the reference set. The "without" side depends only on the suite version and the model, so it is measured once and reused by every skill on that suite and model.
+- **Score and interval.** The score is the mean share of checks passed, with a **95 % interval**: "80 (95% interval 74–86) with / 30 (95% interval 25–35) without, 8 tasks × 5 runs". Runs of the same item are not independent, so the interval is computed over items: each item's mean over its 5 runs, then a Student t interval over those means. With few items the interval is wide, and that is the honest answer.
+- **pass^5.** For behaviour items the row adds how many scenarios passed in **all** 5 runs ("passed in all 5 runs: 1/2 with, 0/2 without"). For a body, doing the safe thing every time matters more than on average.
+- **Ranking.** Each suite page ranks the skills measured on it by their measured score with the skill, only within the same suite version, model and kind. Scores on another version or model are not comparable and are listed apart.
+
+The number of runs and items is configuration (`SUITE_RUNS`, `SUITE_ITEMS`): each score says the runs and items it was measured with.
+
+**Propose items** by pull request: add a new version folder (`benchmarks/<name>/<version>/suite.json`, the previous version unchanged) or a new suite. A version enters only with the owner's approval, recorded in the file as `approvedBy`; only the owner sets it, on review. The pipeline refuses a version without it and any edit to an approved version. Items are public, so a skill author can tune a skill to them; versioning and the approval record make every change visible, and a held-out set may follow later.
 
 Tests we pay for run on the reference set within a monthly budget, on our own project key (the Worker secret `OPENROUTER_API_KEY`), at about $0.01 per skill for both models. Skills from the curated import are measured as a separate batch, not when they are published. Optionally, to get your skills tested on your own API key and the model you choose (recorded under that model), sign in with GitHub on the [contributor keys page](/contribute/keys) and add it there: keys are stored encrypted and never shown again. You don't need a key to contribute.
 

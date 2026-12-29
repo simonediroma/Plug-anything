@@ -215,6 +215,32 @@ The document is an in-toto Statement v1. `subject` lists the digests of what was
 
 - `skill`: `id`, `version`, `url`;
 - `scale`: what the numbers mean;
-- `results[]`: `model`, `kind` (`text` or `behaviour`), `scoreWith`, `scoreWithout`, `tasks`, `taskOrigin`, `skillUse`, `tokensWith`, `tokensWithout`, `measuredAt` and, for behaviour scores, `note`.
+- `results[]`: `model`, `kind` (`text` or `behaviour`), `scoreWith`, `scoreWithout`, `tasks`, `taskOrigin`, `skillUse`, `tokensWith`, `tokensWithout`, `measuredAt`, for behaviour scores `note` and, for benchmark-suite scores, `suite` (`runs`, `withInterval`, `withoutInterval` and, for behaviour, `passAllWith`, `passAllWithout`; see `io.pluganything/benchmark`).
 
 When this deployment signs its manifests, the signature follows the AI Catalog `did-web-v1` profile and the key is in `{{APP_URL}}/.well-known/did.json`. Without a signature, the only proof of origin is HTTPS.
+
+## `io.pluganything/benchmark`
+
+Status: declared proposal: an Agent Skills `metadata` key, not part of that format.
+
+The benchmark suite a skill is measured on: a fixed, versioned set of tasks for its category (see [Contribute](/docs/contribute)). A skill with it is scored on the suite's items, 5 runs each with and without the skill, and the score is comparable with every other skill on the same suite version and model.
+
+### How to use it
+
+As a skill author, name the suite in the frontmatter:
+
+```yaml
+---
+name: walk-around-obstacles
+description: …
+license: MIT
+metadata:
+  io.pluganything/benchmark: "biped-safety"
+---
+```
+
+`"<name>"` uses the latest approved version; `"<name>@<major>.<minor>"` pins one. The suite must exist in `benchmarks/` and be approved, or the pipeline fails the skill.
+
+As a host or agent: a score measured on a suite has the task origin `suite:<name>@<version>`. In `fetch` metadata and in evaluation attestations it also carries `suite`: `runs`, `withInterval` and `withoutInterval` (the 95 % interval of each side, in percent) and, for behaviour scores, `passAllWith` and `passAllWithout` (the share of scenarios passed in every run). Each suite has a page at `{{APP_URL}}/benchmarks/<name>` with a Markdown twin, and its items at `{{APP_URL}}/benchmarks/<name>/suite.json` (latest approved version) or `{{APP_URL}}/benchmarks/<name>/<version>/suite.json`.
+
+Tools that do not know the key ignore it; the skill is then an ordinary skill.

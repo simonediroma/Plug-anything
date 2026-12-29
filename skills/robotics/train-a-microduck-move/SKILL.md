@@ -2,6 +2,8 @@
 name: train-a-microduck-move
 description: Turn an embodied skill (one with references/embodied.md, such as a kung-fu stance) into a new trained move for the Pollen Robotics Microduck biped, by writing a task in the microduck_rl training repo, training it in MuJoCo simulation, publishing the ONNX policy and installing it on the robot. Use when asked to teach Microduck a new move, pose or trick, or to convert a Plug-Anything embodied skill into a reinforcement learning task.
 license: MIT
+metadata:
+  io.pluganything/benchmark: "robot-coding"
 ---
 
 # Train a Microduck move from an embodied skill

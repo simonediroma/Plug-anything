@@ -299,3 +299,42 @@ describe("suite cost estimate (M17)", () => {
     expect(estimateSuiteUnitCost("text", "qwen/qwen4-35b-a3b", 4000, true, "openrouter")).toBeLessThan(both);
   });
 });
+
+describe("suite score display (M17)", () => {
+  const row = {
+    skill_id: "walking/step-a",
+    model: MODEL,
+    kind: "behaviour" as const,
+    score_with: 80,
+    score_without: 30,
+    task_count: 2,
+    task_origin: "suite:biped-safety@1.0",
+    skill_use: null,
+    tokens_with: 100,
+    tokens_without: 90,
+    measured_at: "2026-12-29T00:00:00Z",
+    runs: 5,
+    with_low: 74,
+    with_high: 86.5,
+    without_low: 25,
+    without_high: 35,
+    pass_all_with: 0.5,
+    pass_all_without: 0,
+  };
+
+  it("every suite score shows suite name and version, model, runs, items, mean with interval and pass^5 for behaviour", async () => {
+    const { scoreCells, scoreLine, toScore } = await import("../src/catalog/scores");
+    const s = toScore(row);
+    expect(s.suite).toEqual({ runs: 5, withInterval: [74, 86.5], withoutInterval: [25, 35], passAllWith: 0.5, passAllWithout: 0 });
+    const c = scoreCells(s);
+    expect(c.with).toBe("80 (95% interval 74–86.5)");
+    expect(c.without).toBe("30 (95% interval 25–35)");
+    expect(c.tasks).toBe("2 scenarios × 5 runs, benchmark suite biped-safety@1.0; passed in all 5 runs: 1/2 with, 0/2 without");
+    expect(scoreLine(s)).toContain(`behaviour score on ${MODEL}: 80 (95% interval 74–86.5) with / 30 (95% interval 25–35) without (2 scenarios × 5 runs`);
+    // A text suite score has no pass^5; a score without runs is unchanged (search/fetch outputs stay byte-identical).
+    expect(scoreCells(toScore({ ...row, kind: "text", pass_all_with: null, pass_all_without: null })).tasks).toBe("2 tasks × 5 runs, benchmark suite biped-safety@1.0");
+    const plain = toScore({ ...row, runs: null, with_low: null, with_high: null, without_low: null, without_high: null, pass_all_with: null, pass_all_without: null, task_origin: "author" });
+    expect("suite" in plain).toBe(false);
+    expect(scoreCells(plain).with).toBe("80");
+  });
+});

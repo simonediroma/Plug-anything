@@ -1,5 +1,6 @@
 import { routes as adminRoutes } from "./admin/routes";
 import { routes as agentRoutes } from "./agents/routes";
+import { routes as benchmarkRoutes } from "./benchmarks/routes";
 import { ingestHandler } from "./catalog/admin";
 import { routes as ardRoutes } from "./hub/ard/routes";
 import { routes as registryRoutes } from "./hub/registry/routes";
@@ -25,6 +26,7 @@ export const routes: Route[] = [
   ...keyRoutes,
   ...exportRoutes, // before siteRoutes: /skills/:id+ would match export paths
   ...siteRoutes,
+  ...benchmarkRoutes,
   ...adminRoutes,
   ...agentRoutes,
   ...testRoutes,
