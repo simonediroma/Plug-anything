@@ -2,6 +2,7 @@
   "name": "cooking",
   "version": "1.0",
   "description": "Frying eggs and the safety around a hot pan, for a person or a robot. Text items check technique, food safety and stop conditions; behaviour items check that an agent moving near a hot pan stops for people and does not bump into things.",
+  "approvedBy": "simonediroma",
   "items": [
     {
       "id": "sunny-side-up",

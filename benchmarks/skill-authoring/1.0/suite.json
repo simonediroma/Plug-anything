@@ -2,6 +2,7 @@
   "name": "skill-authoring",
   "version": "1.0",
   "description": "Writing, testing and publishing agent skills (Agent Skills format): frontmatter, descriptions, structure, evals, untrusted content, licenses, scripts and the files a publishable skill needs.",
+  "approvedBy": "simonediroma",
   "items": [
     {
       "id": "frontmatter",

@@ -2,6 +2,7 @@
   "name": "robot-coding",
   "version": "1.0",
   "description": "Writing code that connects agents to robots and trains robot moves: MCP bridges, limits and stop paths, staged testing from fake world to simulator to robot, RL rewards and policy deployment.",
+  "approvedBy": "simonediroma",
   "items": [
     {
       "id": "bridge-tools",
