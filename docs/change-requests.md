@@ -495,3 +495,37 @@ A company runs its own Plug-Anything instance: the same code, deployed in the co
 - [ ] Owner steps in `docs/deploy-setup.md` → "ARD and external evaluations"
 
 **Jira:** not connected — this entry is authoritative
+
+---
+
+## CR-12 — M6 / M13 — No web plagiarism check for imported skills (licensed copies)
+
+**Date:** 2026-12-29
+**Status:** PROPOSED (owner delegated the decision to the orchestrating session, 2026-12-29; ready for /cdp:integrate)
+**Related:** CR-2 (scan + plagiarism tools), CR-4 (curated import), M6 decision "a conversion's origin repo URLs are not checked (licensed copy)".
+
+**Original requirement (from PRD)**
+§3 Contributions: "CI pipeline: format and SEP-limit validation → license check and **plagiarism check** (against the sources the skill cites and the web) → …". §9 Pipeline checks (spike M6): plagiarism checked against the cited sources and the web through a paid search API. The plagiarism check exists so that agent-written skills are in their own words (§9 Licenses: "Agent-written skills: original wording required").
+
+**Problem (measured)**
+The first real curated import (run 52427287387, 2026-12-29, 75 skills from 4 MIT repositories) opened 4 PRs (#74–#77); `PR scan` failed on all of them partly because the web plagiarism check found the imported skills on sites that mirror the origin repositories (skills.lc, lobehub.com, skillsdirectory.com), at 53–95 % shared fingerprints. An imported skill is by definition a verbatim, licensed copy: its origin repository and commit are recorded, its bytes are checked against the origin tree, and its license is verified at that commit with the origin LICENSE kept for attribution (CR-4). Every mirror of the same origin will match it, so the check can only fail, and it measures nothing the license check has not already settled. The M6 exemption covers only the origin repository's own URLs.
+
+**Changed requirement**
+- Skills imported by the curated import (`skills/imported/…`, `PROVENANCE.json` naming the importer, origin repository + commit, license verified at that commit) **skip the web plagiarism check**. The injection and script scan (static rules + LLM pass) still runs on them unchanged.
+- Every other skill (contributor PRs, agent-written skills, conversions not made by the importer) keeps the full plagiarism check against cited sources and the web.
+- The exemption is decided by CI from data CI controls (folder under `skills/imported/` and the importer's bot login as PR author), never by a field a PR could set.
+
+**Decisions (owner, delegated)**
+- DECIDED (2026-12-29): exempt imported skills from the web plagiarism check only; scan unchanged.
+
+**Impact**
+- Pipeline only: `pipeline/scan.ts` / `pr-scan.yml` skip the web plagiarism step for importer PRs' `skills/imported/` folders; tests for both paths.
+- PRD sections to update: §3 Contributions (pipeline line), §9 Pipeline checks and Curated import.
+- Risk: a hostile source repository could host text copied from elsewhere; mitigated by the curated source list (adding a source is a reviewed PR), the license check at the origin commit and the scan.
+
+**Action taken**
+- [x] Decision (2026-12-29, delegated)
+- [ ] PRD sections updated (via /cdp:integrate)
+- [ ] Pipeline change in a dedicated PR (M13/M6 follow-up)
+
+**Jira:** not connected — this entry is authoritative
