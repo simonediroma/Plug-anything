@@ -1,0 +1,11 @@
+{
+  "onBehalfOf": "pluganything-importer[bot]",
+  "createdByAgent": "importer",
+  "sources": [
+    "https://github.com/hidao80/agent-skills/tree/945dcdf654edb5e52fe7faab0fe9aa772fb9343a/skills/phpunit-setup"
+  ],
+  "origin": {
+    "repo": "hidao80/agent-skills",
+    "commit": "945dcdf654edb5e52fe7faab0fe9aa772fb9343a"
+  }
+}

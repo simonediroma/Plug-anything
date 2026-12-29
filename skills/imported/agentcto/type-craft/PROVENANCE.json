@@ -1,0 +1,11 @@
+{
+  "onBehalfOf": "pluganything-importer[bot]",
+  "createdByAgent": "importer",
+  "sources": [
+    "https://github.com/AgentCTO/claude-skills/tree/704524e237a77a8b4ee75b633feb421a11b8ba26/skills/type-craft"
+  ],
+  "origin": {
+    "repo": "AgentCTO/claude-skills",
+    "commit": "704524e237a77a8b4ee75b633feb421a11b8ba26"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "onBehalfOf": "pluganything-importer[bot]",
+  "createdByAgent": "importer",
+  "sources": [
+    "https://github.com/rezendesfelipe/agent-skills/tree/6645d7097719b597c433cfdfd769fbe3bd157763/test/fixtures/repo/plugins/demo/skills/alpha"
+  ],
+  "origin": {
+    "repo": "rezendesfelipe/agent-skills",
+    "commit": "6645d7097719b597c433cfdfd769fbe3bd157763"
+  }
+}
