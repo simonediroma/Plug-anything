@@ -35,20 +35,22 @@
 - [x] M23 — Per-agent tokens for company instances (CR-9; needs M22) — `prompts/M23_agent_tokens.md`
 - [x] M24 — Company MCP servers listed in the instance registry (CR-9; needs M9, M22) — `prompts/M24_company_server_listing.md`
 - [x] M25 — Company deploy guide (CR-9; needs M22, M23, M24) — `prompts/M25_company_deploy_guide.md`
-- [ ] M26 — AI Catalog / ARD manifest (CR-11; needs M9) — `prompts/M26_ard_manifest.md` (implemented, not merged)
-- [ ] M27 — Measured scores as attestations (CR-11; needs M26, M16) — `prompts/M27_evaluation_attestations.md` (implemented, not merged)
-- [ ] M28 — ARD search endpoint (CR-11; needs M26) — `prompts/M28_ard_search.md` (implemented, not merged)
-- [ ] M29 — Evaluate skills hosted elsewhere (CR-11; needs M27, M19) — `prompts/M29_external_evaluations.md` (implemented, not merged; no measurement run yet)
+- [x] M26 — AI Catalog / ARD manifest (CR-11; needs M9) — `prompts/M26_ard_manifest.md`
+- [x] M27 — Measured scores as attestations (CR-11; needs M26, M16) — `prompts/M27_evaluation_attestations.md`
+- [x] M28 — ARD search endpoint (CR-11; needs M26) — `prompts/M28_ard_search.md`
+- [x] M29 — Evaluate skills hosted elsewhere (CR-11; needs M27, M19) — `prompts/M29_external_evaluations.md` (merged; no measurement run yet)
+- [ ] M30 — ARD listing and facets (CR-12; needs M28) — `prompts/M30_ard_browse.md` (implemented, not merged)
 
 ---
 
 ## Current Session
 
-**Last session:** 2026-12-23
+**Last session:** 2026-12-29
 **Branch:** `claude/gifted-einstein-svypkk`
-**Current PR:** #70 CR-11, M26–M29 (opened 2026-12-23, do not merge without review)
+**Current PR:** none yet for CR-12 / M30 (branch pushed)
 
 **Next session — start here:**
+CR-12 / M30 implemented 2026-12-29: `GET /ard/agents` and `POST /ard/explore` (`worker/src/hub/ard/browse.ts`). #70 merged and deployed 2026-12-29; the ARD conformance tool passes on pluganything.com (manifest and search), after a Cloudflare Configuration Rule turned Browser Integrity Check off on the agent routes (it answered 403 to `Python-urllib`). A new agent-facing path prefix must be added to that rule.
 CR-11 (ARD / AI Catalog) written, integrated (spec v4.2) and implemented 2026-12-23 on `claude/gifted-einstein-svypkk`: M26–M29. Owner confirmed the CR-11 decisions 2026-12-23. Owner steps after merge and deploy: `docs/deploy-setup.md` → "ARD and external evaluations" (signing key, check the live files, start the external measurements, PR to `github/agentfinder-catalog` for our skills). `POST /ard/search` was tested only with a fake Vectorize/Workers AI: run the ARD conformance tool against production after the deploy.
 CR-10 PROPOSED 2026-12-24 (branch `claude/cr10-openrouter-primary`): owner chose OpenRouter as primary provider of the open-weight reference set (NVIDIA 504 on every call in the 2026-12-23 re-tests; first scores came from the OpenRouter fallback, ~$0.01/skill). CR-10 integrated and spec v4.1 frozen 2026-12-25; config done on the same branch (`REFERENCE_MODELS` = `openrouter:qwen/qwen4-35b-a3b,openrouter:z-ai/glm-5.3-flash`, `REFERENCE_FALLBACKS` empty). Next after merge: Re-test of the whole catalog (`all`), check spend per model. (Old plan: a config PR (`REFERENCE_MODELS` = two `openrouter:` refs, `REFERENCE_FALLBACKS` empty), then Re-test of the catalog.)
 M19 follow-up 2 (2026-12-23) on `claude/plug-m19-reasoning-plan` (PR open, do not merge without review). Second re-test: fallback worked (nvidia:qwen 504 → openrouter run) but 2 runs failed `generated plan is invalid` (tokens_out 4000 / 3470: reasoning used up the 2000 cap). Fixes: `OPEN_REASONING` in `lib/llm.ts` (mirrored in `client/` providers.py): nvidia Qwen `chat_template_kwargs.enable_thinking: false`, nvidia GLM `reasoning_effort: "low"` (no documented off switch), openrouter both `reasoning: {effort: "low"}`; doc URLs in `docs/lessons.md`. `generatePlan` retries once (metered); reasons `plan truncated at max tokens` / `plan has no JSON` / `plan JSON has wrong shape`; `Usage.truncated` (finish_reason length / stop_reason max_tokens / Gemini MAX_TOKENS) counted on the run's `reason` (`N replies cut at the 2000-token cap`); `Ask.onTruncated` callback. Not verified with a real call (no keys). **TODO (owner note, 2026-12-23, record only):** `COUNT_EXCLUDE_ASNS` / `COUNT_EXCLUDE_PREFIXES` stay empty; when counting is implemented, fill with GitHub Actions + Cloudflare ASNs and the owner's own networks (Worker variable set from the Cloudflare dashboard, never in the repo) — also in `docs/deploy-setup.md`. **Owner after merge + deploy:** re-test fry-an-egg / the 3 embodied skills, check `tokens_out` and the "cut" counts.

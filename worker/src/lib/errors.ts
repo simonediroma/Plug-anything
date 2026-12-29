@@ -10,7 +10,7 @@ export class AppError extends Error {
 
 export type ErrorShape = "ard";
 // ARD v1.0 Appendix B codes, by HTTP status.
-const ARD_CODES: Record<number, string> = { 401: "UNAUTHENTICATED", 404: "NOT_FOUND", 429: "RATE_LIMIT_EXCEEDED", 500: "INTERNAL_ERROR", 501: "NOT_IMPLEMENTED" };
+const ARD_CODES: Record<number, string> = { 401: "UNAUTHENTICATED", 404: "NOT_FOUND", 429: "RATE_LIMIT_EXCEEDED", 500: "INTERNAL_ERROR" };
 
 // `shape` adds the members a route's own standard requires next to ours (CR-11: ARD wants `errorCode` and `message`).
 export function errorResponse(code: string, message: string, status: number, shape?: ErrorShape): Response {
