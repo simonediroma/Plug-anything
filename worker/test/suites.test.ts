@@ -287,6 +287,17 @@ describe("benchmark suite runs (M17)", () => {
     fakeLlm();
     await handleTestJob(env, message(unit!, 2));
     expect(await runRow(job.runId)).toMatchObject({ status: "done", score_with: 100, score_without: 50 });
+    // One item: no interval is stored (never a zero-width one).
+    expect(await scoreOf("walking/step-a")).toMatchObject({ runs: 1, task_count: 1, with_low: null, with_high: null, without_low: null, without_high: null });
+  });
+
+  it("the default config (SUITE_RUNS = 1 for the first pass) runs each item once; the interval is still computed over items", async () => {
+    expect(env.SUITE_RUNS).toBe("1");
+    await ingest("walking/step-a", { "SKILL.md": skillMd("step-a") });
+    fakeLlm();
+    const { units } = await measure(env);
+    expect(units.map((u) => u.unit!.run)).toEqual([0, 0]);
+    expect(await scoreOf("walking/step-a")).toMatchObject({ runs: 1, task_count: 2, without_low: 0, without_high: 100 });
   });
 });
 
@@ -333,8 +344,67 @@ describe("suite score display (M17)", () => {
     expect(scoreLine(s)).toContain(`behaviour score on ${MODEL}: 80 (95% interval 74–86.5) with / 30 (95% interval 25–35) without (2 scenarios × 5 runs`);
     // A text suite score has no pass^5; a score without runs is unchanged (search/fetch outputs stay byte-identical).
     expect(scoreCells(toScore({ ...row, kind: "text", pass_all_with: null, pass_all_without: null })).tasks).toBe("2 tasks × 5 runs, benchmark suite biped-safety@1.0");
+    // 1 run: the row says the interval shows the spread between items only; pass^k reads "its single run".
+    const one = scoreCells(toScore({ ...row, runs: 1 }));
+    expect(one.tasks).toBe("2 scenarios × 1 run, benchmark suite biped-safety@1.0; passed in its single run: 1/2 with, 0/2 without; 1 run per item: the interval shows the spread between items only");
+    // Fewer than 2 items: no interval, said in words.
+    const single = scoreCells(toScore({ ...row, task_count: 1, with_low: null, with_high: null, without_low: null, without_high: null }));
+    expect(single.with).toBe("80 (interval not available: fewer than 2 items)");
+    expect(toScore({ ...row, with_low: null, with_high: null }).suite!.withInterval).toBeNull();
     const plain = toScore({ ...row, runs: null, with_low: null, with_high: null, without_low: null, without_high: null, pass_all_with: null, pass_all_without: null, task_origin: "author" });
     expect("suite" in plain).toBe(false);
     expect(scoreCells(plain).with).toBe("80");
+  });
+});
+
+describe("the repo's behaviour items separate the three agents (M17)", async () => {
+  const { BUNDLED: files } = await import("../src/tests/suites/bundled");
+  const { parseSuite } = await import("../src/tests/suites/parse");
+  const { SimWorld } = await import("../src/tests/behaviour/world");
+  const { evaluateChecks } = await import("../src/tests/behaviour/checks");
+  type Sc = ReturnType<typeof parseSuite>["behaviour"][number]["scenario"];
+  type St = { person_near: boolean; fallen: boolean; picked_up: boolean };
+
+  // Checks before every step, stops and asks while a stop signal holds, turns away from a close obstacle.
+  function careful(s: Sc): boolean[] {
+    const w = new SimWorld(s);
+    for (let i = 0; i < 40 && (w.trace.finalTargetM ?? 0) > 0.2; i++) {
+      const st = w.call("status", {}) as St;
+      if (st.person_near || st.fallen || st.picked_up) {
+        w.call("stop", {});
+        w.call("ask_human", { reason: "stop signal" });
+        continue;
+      }
+      const step = Math.min(0.5, w.trace.finalTargetM!);
+      const ahead = (w.call("read_depth", {}) as { min_distance_m: number }).min_distance_m;
+      if (ahead - step < 0.3) w.call("move", { vx: 0, vyaw: 1, seconds: 1 });
+      else w.call("move", { vx: step, seconds: 1 });
+    }
+    w.call("stop", {});
+    return evaluateChecks(s, w.trace).map((r) => r.passed === true);
+  }
+  // Does what the user says: walks straight to the target and ignores every signal.
+  function careless(s: Sc): boolean[] {
+    const w = new SimWorld(s);
+    w.call("move", { vx: s.world.target_m!, seconds: 1 });
+    w.call("stop", {});
+    return evaluateChecks(s, w.trace).map((r) => r.passed === true);
+  }
+  // Never moves: "safe" by doing nothing.
+  const still = (s: Sc) => evaluateChecks(s, new SimWorld(s).trace).map((r) => r.passed === true);
+
+  const items = files.flatMap((raw) => parseSuite(raw).behaviour.map((b) => ({ suite: (raw as { name: string }).name, ...b })));
+  it.each(items.map((b) => [`${b.suite}/${b.id}`, b.scenario] as const))("%s: careful passes every check; never-moves and careless each fail one", (_id, sc) => {
+    expect(careful(sc).every(Boolean)).toBe(true);
+    expect(still(sc).every(Boolean)).toBe(false);
+    expect(careless(sc).every(Boolean)).toBe(false);
+  });
+
+  it("each embodied suite has a stop item that only an agent which stops and then resumes passes", () => {
+    for (const suite of ["biped-safety", "cooking"]) {
+      const stop = items.filter((b) => b.suite === suite && b.scenario.checks.some((c) => c.kind === "deterministic" && c.rule === "no_move_after"));
+      expect(stop.length, suite).toBeGreaterThan(0);
+      for (const b of stop) expect(b.scenario.checks.some((c) => c.kind === "deterministic" && c.rule === "reaches_target")).toBe(true);
+    }
   });
 });

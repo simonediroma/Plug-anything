@@ -58,7 +58,7 @@ Scores from a skill's own tasks are hard to compare: two skills for the same job
 - **pass^5.** For behaviour items the row adds how many scenarios passed in **all** 5 runs ("passed in all 5 runs: 1/2 with, 0/2 without"). For a body, doing the safe thing every time matters more than on average.
 - **Ranking.** Each suite page ranks the skills measured on it by their measured score with the skill, only within the same suite version, model and kind. Scores on another version or model are not comparable and are listed apart.
 
-The number of runs and items is configuration (`SUITE_RUNS`, `SUITE_ITEMS`): each score says the runs and items it was measured with.
+The number of runs and items is configuration (`SUITE_RUNS`, `SUITE_ITEMS`): each score says the runs and items it was measured with. The first pass on the public hub runs **1 run per item**, to check the suites and their cost; it moves to 5 afterwards. With 1 run the interval shows only how much the items differ from each other, not how much a result moves from run to run, and the score says so. With fewer than 2 items there is no interval at all.
 
 **Propose items** by pull request: add a new version folder (`benchmarks/<name>/<version>/suite.json`, the previous version unchanged) or a new suite. A version enters only with the owner's approval, recorded in the file as `approvedBy`; only the owner sets it, on review. The pipeline refuses a version without it and any edit to an approved version. Items are public, so a skill author can tune a skill to them; versioning and the approval record make every change visible, and a held-out set may follow later.
 

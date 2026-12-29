@@ -28,7 +28,8 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     test.add_argument("--model", action="append", required=True, help="provider:model, repeatable; providers: " + ", ".join(KEY_ENV))
     test.add_argument("--hub", default=DEFAULT_HUB, help=f"hub base URL (default {DEFAULT_HUB})")
     test.add_argument("--json", type=Path, help="also write the results to this local file")
-    test.add_argument("--runs", type=int, default=5, help="runs per item of a benchmark suite, 1-20 (default 5, as the hub)")
+    # The hub's SUITE_RUNS, mirrored: 1 for the first pass (TODO 2026-12-29: 5 when the hub raises it, CR-6).
+    test.add_argument("--runs", type=int, default=1, help="runs per item of a benchmark suite, 1-20 (default 1, as the hub for now)")
     test.add_argument(
         "--trust-env",
         action="store_true",
@@ -65,9 +66,10 @@ def run_model(client: httpx.Client, provider: str, model: str, key: str, files: 
 def report(ref: str, r: dict) -> str:
     use = "not measured" if r["skillUse"] is None else f"{r['skillUse']:.2f}"
     if "runs" in r:
-        wi, woi = r["withInterval"], r["withoutInterval"]
-        score = f"  score      with {r['scoreWith']} ({wi[0]}-{wi[1]}) / without {r['scoreWithout']} ({woi[0]}-{woi[1]}) (% of assertions passed, 95% interval over items)"
-        tasks = f"  tasks      {len(r['tasks'])} x {r['runs']} runs, origin: {r['taskOrigin']} (text items only)"
+        iv = lambda i: "interval not available: fewer than 2 items" if i is None else f"{i[0]}-{i[1]}"
+        score = f"  score      with {r['scoreWith']} ({iv(r['withInterval'])}) / without {r['scoreWithout']} ({iv(r['withoutInterval'])}) (% of assertions passed, 95% interval over items)"
+        one = "; 1 run per item: the interval shows the spread between items only" if r["runs"] == 1 else ""
+        tasks = f"  tasks      {len(r['tasks'])} x {r['runs']} run{'' if r['runs'] == 1 else 's'}, origin: {r['taskOrigin']} (text items only{one})"
     else:
         score = f"  score      with {r['scoreWith']} / without {r['scoreWithout']} (% of assertions passed)"
         tasks = f"  tasks      {len(r['tasks'])}, origin: {r['taskOrigin']}"

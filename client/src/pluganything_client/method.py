@@ -249,11 +249,14 @@ def _round1(x: float) -> float:
 
 
 def mean_interval(items: list[float]) -> dict:
-    """Mean pass rate in percent with its 95 % interval over items (each item's mean over its runs), clipped to 0..100."""
+    """Mean pass rate in percent with its 95 % interval over items (each item's mean over its runs), clipped to 0..100.
+    Fewer than 2 items: no interval (None), never a zero-width one."""
     if not items:
         raise ValueError("no items")
     n, m = len(items), sum(items) / len(items)
-    half = 0.0 if n < 2 else (T975[n - 2] if n - 1 <= len(T975) else 1.96) * (sum((x - m) ** 2 for x in items) / (n - 1) / n) ** 0.5
+    if n < 2:
+        return {"mean": _round1(100 * m), "low": None, "high": None}
+    half = (T975[n - 2] if n - 1 <= len(T975) else 1.96) * (sum((x - m) ** 2 for x in items) / (n - 1) / n) ** 0.5
     return {"mean": _round1(100 * m), "low": _round1(max(0.0, 100 * (m - half))), "high": _round1(min(100.0, 100 * (m + half)))}
 
 
@@ -275,8 +278,8 @@ def run_suite(ask: Ask, skill_text: str, items: list[dict], runs: int) -> dict:
     return {
         "scoreWith": _round(sw["mean"]),
         "scoreWithout": _round(swo["mean"]),
-        "withInterval": [sw["low"], sw["high"]],
-        "withoutInterval": [swo["low"], swo["high"]],
+        "withInterval": None if sw["low"] is None else [sw["low"], sw["high"]],
+        "withoutInterval": None if swo["low"] is None else [swo["low"], swo["high"]],
         "runs": runs,
         "skillUse": _round(100 * sum(measured) / len(measured)) / 100 if measured else None,
     }

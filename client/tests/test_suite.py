@@ -30,7 +30,8 @@ SUITE = {
         ([0.2, 0.4, 0.6, 0.8], {"mean": 50, "low": 8.9, "high": 91.1}),
         ([0.5, 1], {"mean": 75, "low": 0, "high": 100}),
         ([1, 0.75, 0.5, 0.9, 0.3, 0.65, 0.8, 0.55], {"mean": 68.1, "low": 49, "high": 87.2}),
-        ([0.35], {"mean": 35, "low": 35, "high": 35}),
+        ([0.35], {"mean": 35, "low": None, "high": None}),
+        ([0.8, 0.6, 0.4, 0.6], {"mean": 60, "low": 34, "high": 86}),
     ],
 )
 def test_interval_matches_the_worker(items, expected):
@@ -88,6 +89,19 @@ def test_cli_measures_a_suite_skill_on_the_suite_and_talks_only_to_hub_and_provi
     assert r["taskOrigin"] == "suite:cooking@1.0"
     assert (r["scoreWith"], r["scoreWithout"], r["runs"], len(r["tasks"])) == (100, 0, 2, 2)
     assert "2 x 2 runs, origin: suite:cooking@1.0" in capsys.readouterr().out
+
+
+def test_one_run_is_the_default_and_says_what_the_interval_covers(tmp_path, capsys):
+    from pluganything_client.cli import report
+
+    model = FakeModel()
+    _, items = suite_text_items(SUITE, "cooking", None)
+    r = {"model": "m", "taskOrigin": "suite:cooking@1.0", "tasks": items, **run_suite(model, "skill", items, 1), "tokensWith": 0, "tokensWithout": 0}
+    assert r["runs"] == 1 and r["withInterval"] == [100, 100]
+    assert "1 run per item: the interval shows the spread between items only" in report("m", r)
+    single = run_suite(FakeModel(), "skill", items[:1], 1)
+    assert single["withInterval"] is None
+    assert "interval not available: fewer than 2 items" in report("m", {**r, **single})
 
 
 def test_cli_rejects_runs_out_of_range():

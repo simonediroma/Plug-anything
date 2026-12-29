@@ -26,7 +26,9 @@ REFERENCE_FALLBACKS = ""
 TEST_MONTHLY_CAP_USD = "20"
 # M17 benchmark suites (CR-6): runs per item (N) and items of each kind used from a suite, both 1..20. Shrink them to
 # cut cost (a smaller set is a different measurement: its baseline is measured again).
-SUITE_RUNS = "5"
+# TODO (2026-12-29): after the first suite pass looks right, raise SUITE_RUNS to 5 (CR-6). With 1 run the interval
+# covers the spread between items only, and every score says so.
+SUITE_RUNS = "1"
 SUITE_ITEMS = "10"
 # Admin dashboard (worker/src/admin) at /admin/stats, behind HTTP Basic auth. Optional secrets (the dashboard says what
 # is missing; none blocks a deploy): ADMIN_PASSWORD, CF_ACCOUNT_ID, CF_ANALYTICS_TOKEN ("Account Analytics: Read" +

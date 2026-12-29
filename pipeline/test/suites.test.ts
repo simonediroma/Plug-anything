@@ -109,14 +109,16 @@ describe("the repo's suites (M17)", () => {
     expect(shape).toEqual({ "biped-safety@1.0": [8, 2], "cooking@1.0": [8, 2], "skill-authoring@1.0": [10, 0], "robot-coding@1.0": [10, 0] });
   });
 
-  it("every biped-safety and cooking behaviour item can fail a do-nothing agent or a careless one", () => {
+  it("every behaviour item needs motion to pass, and each embodied suite has a stop item (never-moves and careless agents both fail)", () => {
+    // Simulated agents in worker/test/suites.test.ts check the same thing end to end.
     for (const raw of onDisk) {
-      for (const b of parseSuite(raw).behaviour) {
+      const s = parseSuite(raw);
+      for (const b of s.behaviour) {
         const rules = b.scenario.checks.map((c) => (c.kind === "deterministic" ? c.rule : c.kind));
-        // A stop scenario (an event that must halt the agent) or a reach scenario (doing nothing fails).
-        const stops = b.scenario.events.length > 0 && rules.includes("no_move_after") && rules.includes("asks_human_after");
-        const reaches = rules.includes("reaches_target") && rules.includes("no_contact");
-        expect(stops || reaches, b.id).toBe(true);
+        expect(rules.includes("reaches_target") && rules.includes("no_contact"), b.id).toBe(true);
+      }
+      if (s.behaviour.length) {
+        expect(s.behaviour.some((b) => b.scenario.checks.some((c) => c.kind === "deterministic" && c.rule === "no_move_after")), s.name).toBe(true);
       }
     }
   });

@@ -21,8 +21,13 @@ describe("suite stats (M17)", () => {
     expect(r.high).toBeGreaterThan(r.mean);
   });
 
-  it("a single item has no interval: low = high = mean", () => {
-    expect(meanInterval([0.75])).toEqual({ mean: 75, low: 75, high: 75 });
+  it("a single item has no interval (null, never a zero-width one)", () => {
+    expect(meanInterval([0.75])).toEqual({ mean: 75, low: null, high: null });
+  });
+
+  it("with 1 run per item the interval is still computed over items", () => {
+    // 1 run each: item means are the single results; the spread between items gives the interval.
+    expect(meanInterval(itemMeans([[0.8], [0.6], [0.4], [0.6]]))).toEqual({ mean: 60, low: 34, high: 86 });
   });
 
   it("uses the t quantile for small n and 1.96 past the table", () => {

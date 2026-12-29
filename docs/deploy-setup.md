@@ -194,3 +194,12 @@ The same Worker runs as a self-hosted company instance. Three Worker variables t
 ## Notes
 
 - Vectorize dimensions must match the embedding model chosen in M3 (768 for `@cf/baai/bge-base-en-v1.5`).
+
+## Benchmark suites (M17)
+
+Suites live in `benchmarks/<name>/<version>/suite.json` and are bundled at deploy; a version runs only with `approvedBy` set (by the owner, on review), and never changes once approved (a change is a new version). A skill is measured on a suite once its `SKILL.md` declares `io.pluganything/benchmark`; its ingest then runs the suite on every reference model.
+
+- `SUITE_RUNS` (runs per item) and `SUITE_ITEMS` (items of each kind) are Worker variables in `wrangler.toml`, 1..20.
+- **TODO (2026-12-29): after the first suite pass looks right, raise SUITE_RUNS to 5 (CR-6).** The first pass runs 1 run per item to check items and cost; a changed `SUITE_RUNS` measures the suite baseline again.
+- Spend per suite run: sum of `suite_units.cost_usd` for its `run_id`; the baseline's own cost is in `suite_baselines.cost_usd`.
+- Re-test (Actions → Re-test) takes an optional `models` input to run only some reference models.

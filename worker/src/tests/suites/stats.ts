@@ -11,12 +11,14 @@ const round1 = (x: number) => Math.round(x * 10) / 10;
 // runs[item] = the item's pass fraction (0..1) in each run.
 export const itemMeans = (runs: number[][]): number[] => runs.map(mean);
 
-// Mean pass rate in percent with its 95 % interval over items, clipped to 0..100. One item: no interval.
-export function meanInterval(items: number[]): { mean: number; low: number; high: number } {
+// Mean pass rate in percent with its 95 % interval over items, clipped to 0..100. With fewer than 2 items there is no
+// interval (null): never a zero-width one. With 1 run per item the interval covers the spread between items only.
+export function meanInterval(items: number[]): { mean: number; low: number | null; high: number | null } {
   if (items.length === 0) throw new Error("no items");
   const m = mean(items);
   const n = items.length;
-  const half = n < 2 ? 0 : T975(n - 1) * Math.sqrt(items.reduce((a, x) => a + (x - m) ** 2, 0) / (n - 1) / n);
+  if (n < 2) return { mean: round1(100 * m), low: null, high: null };
+  const half = T975(n - 1) * Math.sqrt(items.reduce((a, x) => a + (x - m) ** 2, 0) / (n - 1) / n);
   return { mean: round1(100 * m), low: round1(Math.max(0, 100 * (m - half))), high: round1(Math.min(100, 100 * (m + half))) };
 }
 
