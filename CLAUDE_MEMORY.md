@@ -46,7 +46,7 @@
 
 **Last session:** 2026-12-29
 **Branch:** `claude/plug-m13-import-prechecks`
-**Current PR:** M13 import pre-checks (opened 2026-12-29, do not merge without review)
+**Current PR:** #80 M13 import pre-checks (opened 2026-12-29, do not merge without review)
 
 **Next session — start here:**
 M13 pre-checks 2026-12-29 (branch `claude/plug-m13-import-prechecks`, PR open, do not merge without review). First real import (run 52427287387) opened #74–#77 (75 skills); all failed and were closed. Fix: before batching, `pipeline/import/prechecks.ts` runs `agentskills validate` and skill-scanner's static pass twice (bundled rules = pr-checks, `--custom-rules pipeline/rules` = pr-scan) on each candidate, written to a temp folder named after the skill; new discard reasons `invalid_frontmatter` (field names / fixed labels, never values) and `scan` (rule ids only). `import.yml` installs the same pins as pr-checks (test keeps them equal). Found: `--custom-rules` REPLACES the bundled YARA rules, so pr-scan's static layer lacks them (owner decision, not changed). Web plagiarism vs mirror sites (skills.lc, lobehub.com, skillsdirectory.com) = CR-12, owner; not touched. Next after merge: run Actions → Curated import again, check the discards by reason and that the PRs pass `skills`; `PR scan` will still fail on web plagiarism until CR-12. M13 stays `[ ]`.
