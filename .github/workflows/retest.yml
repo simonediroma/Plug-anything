@@ -9,6 +9,11 @@ on:
         description: "Skill ids, comma-separated (e.g. cooking/fry-an-egg,martial-arts/kung-fu), or 'all'"
         required: true
         type: string
+      models:
+        description: "Optional: reference models only, comma-separated provider:model (e.g. openrouter:qwen/qwen4-35b-a3b); empty = all"
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -26,6 +31,7 @@ jobs:
           APP_URL: ${{ secrets.APP_URL }}
           INGEST_TOKEN: ${{ secrets.INGEST_TOKEN }}
           IDS: ${{ inputs.ids }}
+          MODELS: ${{ inputs.models }}
           # Company instance only (docs/company-instance.md): the CI service token that gets past Access.
           CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
@@ -56,6 +62,21 @@ jobs:
               exit 1
             fi
             body=$(jq -cn --argjson ids "$ids" '{ids: $ids}')
+          fi
+          # M17: optional subset of the reference set, e.g. a new benchmark suite measured on one model first.
+          if [ -n "$MODELS" ]; then
+            models='[]'
+            IFS=',' read -ra parts <<< "$MODELS"
+            for raw in "${parts[@]}"; do
+              m="${raw//[[:space:]]/}"
+              [ -z "$m" ] && continue
+              if ! [[ "$m" =~ ^[a-z]+:[A-Za-z0-9._/-]+$ ]]; then
+                echo "::error::invalid model in input"
+                exit 1
+              fi
+              models=$(jq -c --arg m "$m" '. + [$m]' <<< "$models")
+            done
+            body=$(jq -c --argjson models "$models" '. + {models: $models}' <<< "$body")
           fi
           access=()
           if [ -n "$CF_ACCESS_CLIENT_ID" ] && [ -n "$CF_ACCESS_CLIENT_SECRET" ]; then

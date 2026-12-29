@@ -4,7 +4,7 @@ import base64
 import hashlib
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from urllib.parse import unquote, urlsplit
 
 import httpx
@@ -18,6 +18,9 @@ DIGEST_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 # Response bodies are read up to a limit, never whole: the manifest, and each file at its declared size with room for
 # JSON escaping (up to 6 bytes per byte) or base64 (4/3), plus the envelope.
 LIST_LIMIT = 4 * 1024 * 1024
+SUITE_LIMIT = 1024 * 1024
+SUITE_NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+SUITE_VERSION_RE = re.compile(r"^\d{1,4}\.\d{1,4}$")
 ENVELOPE = 64 * 1024
 
 
@@ -30,6 +33,8 @@ class Skill:
     skill_id: str
     version_digest: str
     files: dict[str, bytes]
+    # The skills/list entry's frontmatter (JSON), read for io.pluganything/benchmark (M17).
+    frontmatter: dict = field(default_factory=dict)
 
 
 def check_hub_url(hub: str) -> str:
@@ -139,4 +144,24 @@ def fetch_skill(client: httpx.Client, hub: str, skill_id: str) -> Skill:
             raise FetchRefused(f"digest mismatch for {e['path']!r}")
         files[e["path"]] = data
     digest = version_digest([{k: e[k] for k in ("path", "digest", "size")} for e in entries])
-    return Skill(skill_id=skill_id, version_digest=digest, files=files)
+    frontmatter = skills[0].get("frontmatter")
+    return Skill(skill_id=skill_id, version_digest=digest, files=files, frontmatter=frontmatter if isinstance(frontmatter, dict) else {})
+
+
+def fetch_suite(client: httpx.Client, hub: str, name: str, version: str | None) -> dict:
+    """The benchmark suite file the hub serves (M17): <hub>/benchmarks/<name>[/<version>]/suite.json, read up to 1 MiB."""
+    if not SUITE_NAME_RE.fullmatch(name) or (version is not None and not SUITE_VERSION_RE.fullmatch(version)):
+        raise ValueError("invalid benchmark suite reference")
+    url = f"{check_hub_url(hub)}/benchmarks/{name}" + (f"/{version}" if version else "") + "/suite.json"
+    body = bytearray()
+    with client.stream("GET", url, headers={"accept": "application/json"}) as res:
+        if res.status_code != 200:
+            raise RuntimeError(f"hub answered HTTP {res.status_code} for benchmark suite {name}")
+        for chunk in res.iter_bytes():
+            body += chunk
+            if len(body) > SUITE_LIMIT:
+                raise FetchRefused(f"benchmark suite {name} is larger than {SUITE_LIMIT} bytes")
+    data = json.loads(body.decode("utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("benchmark suite is not a JSON object")
+    return data

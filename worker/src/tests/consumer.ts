@@ -69,9 +69,10 @@ export async function enqueueBehaviour(env: Env, skillId: string, versionDigest:
 
 // One text job per model of the reference set (CR-7), each its own run, checked against the cap when it starts.
 // Enqueue before recording: a failed send leaves no row, so nothing claims a test that never ran.
-export async function enqueueTest(env: Env, skillId: string, versionDigest: string): Promise<string[]> {
+// `only` (M17, /admin/retest) narrows the set to some of its refs.
+export async function enqueueTest(env: Env, skillId: string, versionDigest: string, only?: string[]): Promise<string[]> {
   const runIds: string[] = [];
-  for (const m of referenceModels(env)) {
+  for (const m of referenceModels(env).filter((r) => !only || only.includes(r.ref))) {
     const job: TestJob = { runId: crypto.randomUUID(), skillId, versionDigest, keyMode: "project", model: m.ref };
     await env.TEST_JOBS.send(job);
     await insertRun(env, job);

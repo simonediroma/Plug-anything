@@ -51,6 +51,16 @@ describe("POST /admin/retest (CR-5 one-off re-test)", () => {
     expect(((await res.json()) as { enqueued: unknown[] }).enqueued).toHaveLength(2);
   });
 
+  it("models: only those reference models are enqueued (M17: a first suite measured on one model); others are refused", async () => {
+    const res = await retest({ ids: ["a/one"], models: ["openai:gpt-5-mini"] });
+    expect(res.status).toBe(200);
+    expect(vi.mocked(env.TEST_JOBS.send).mock.calls.map((c) => (c[0] as TestJob).model)).toEqual(["openai:gpt-5-mini"]);
+    const bad = await retest({ ids: ["a/one"], models: ["openrouter:qwen/qwen4-35b-a3b"] });
+    expect(bad.status).toBe(400);
+    expect(await bad.json()).toEqual({ error: { code: "invalid_request", message: "models must be a list of reference models" } });
+    expect((await retest({ models: [] })).status).toBe(400);
+  });
+
   it("rejects a malformed or oversized body", async () => {
     expect((await retest({ ids: "a/one" })).status).toBe(400);
     expect((await retest({ ids: ["x".repeat(70 * 1024)] })).status).toBe(413);
