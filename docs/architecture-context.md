@@ -26,7 +26,7 @@
 | Hub MCP | worker/src/hub/ | `search` + `fetch` (OpenAI MCP shape), context filters, token budget, ranking (verified first) |
 | Skill servers | worker/src/skills/ | SEP-2640 `skills/list`, `skills/get`, `resources/read`, manifest with digests; hub proxy of the found skill |
 | Registry & discovery | worker/src/hub/registry/ | MCP Registry OpenAPI (sub-registry), `server.json` generation, `/.well-known/agent-skills/index.json` |
-| ARD | worker/src/hub/ard/ | AI Catalog / ARD manifest, evaluation attestations, `POST /ard/search` (CR-11) |
+| ARD | worker/src/hub/ard/ | AI Catalog / ARD manifest, evaluation attestations, `POST /ard/search` (CR-11), `GET /ard/agents` and `POST /ard/explore` (CR-12) |
 | External evaluations | worker/src/external/ + pipeline/external/ | Finds, pins and measures skills hosted elsewhere; never stores their text (CR-11) |
 | Contribution pipeline | pipeline/ + .github/workflows/ | Checks on each PR, publication as "unverified" |
 | Measured tests | worker/src/tests/ | M4 method (with/without skill, 3 tasks, assertions, judge); BYOK or our keys up to the global monthly cap |

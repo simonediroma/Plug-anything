@@ -35,21 +35,23 @@
 - [x] M23 — Per-agent tokens for company instances (CR-9; needs M22) — `prompts/M23_agent_tokens.md`
 - [x] M24 — Company MCP servers listed in the instance registry (CR-9; needs M9, M22) — `prompts/M24_company_server_listing.md`
 - [x] M25 — Company deploy guide (CR-9; needs M22, M23, M24) — `prompts/M25_company_deploy_guide.md`
-- [ ] M26 — AI Catalog / ARD manifest (CR-11; needs M9) — `prompts/M26_ard_manifest.md` (implemented, not merged)
-- [ ] M27 — Measured scores as attestations (CR-11; needs M26, M16) — `prompts/M27_evaluation_attestations.md` (implemented, not merged)
-- [ ] M28 — ARD search endpoint (CR-11; needs M26) — `prompts/M28_ard_search.md` (implemented, not merged)
-- [ ] M29 — Evaluate skills hosted elsewhere (CR-11; needs M27, M19) — `prompts/M29_external_evaluations.md` (implemented, not merged; no measurement run yet)
+- [x] M26 — AI Catalog / ARD manifest (CR-11; needs M9) — `prompts/M26_ard_manifest.md`
+- [x] M27 — Measured scores as attestations (CR-11; needs M26, M16) — `prompts/M27_evaluation_attestations.md`
+- [x] M28 — ARD search endpoint (CR-11; needs M26) — `prompts/M28_ard_search.md`
+- [x] M29 — Evaluate skills hosted elsewhere (CR-11; needs M27, M19) — `prompts/M29_external_evaluations.md` (merged; no measurement run yet)
+- [ ] M30 — ARD listing and facets (CR-12; needs M28) — `prompts/M30_ard_browse.md` (implemented, not merged)
 
 ---
 
 ## Current Session
 
-**Last session:** 2026-12-23
+**Last session:** 2026-12-29
 **Branch:** `claude/gifted-einstein-svypkk`
-**Current PR:** #70 CR-11, M26–M29 (opened 2026-12-23, do not merge without review)
+**Current PR:** #79 CR-12, M30
 
 **Next session — start here:**
-Import unblock 2026-12-29 (owner delegated): first import run 52427287387 opened #74–#77 (75 skills); all failed (5 skills with `triggers` frontmatter, HIGH static-scan findings, web plagiarism matches on mirror sites) and were closed. Fix in progress on `claude/plug-m13-import-prechecks` (importer pre-runs frontmatter validation + static scan and discards). CR-12 PROPOSED on `claude/cr12-import-plagiarism`: imported skills skip the web plagiarism check (scan unchanged); owner runs /cdp:integrate, then a pipeline PR, then re-run the import. M17 (#78): first pass with SUITE_RUNS=1, suite items approved by delegation after review.
+Import unblock 2026-12-29 (owner delegated): first import run 52427287387 opened #74–#77 (75 skills); all failed (5 skills with `triggers` frontmatter, HIGH static-scan findings, web plagiarism matches on mirror sites) and were closed. Fix in progress on `claude/plug-m13-import-prechecks` (importer pre-runs frontmatter validation + static scan and discards). CR-13 (renumbered: CR-12 on main is the ARD listing) PROPOSED on `claude/cr12-import-plagiarism`: imported skills skip the web plagiarism check (scan unchanged); owner runs /cdp:integrate, then a pipeline PR, then re-run the import. M17 (#78): first pass with SUITE_RUNS=1, suite items approved by delegation after review.
+CR-12 / M30 implemented 2026-12-29: `GET /ard/agents` and `POST /ard/explore` (`worker/src/hub/ard/browse.ts`). #70 merged and deployed 2026-12-29; the ARD conformance tool passes on pluganything.com (manifest and search), after a Cloudflare Configuration Rule turned Browser Integrity Check off on the agent routes (it answered 403 to `Python-urllib`). A new agent-facing path prefix must be added to that rule.
 M13 first sources 2026-12-29 (branch `claude/plug-m13-first-sources`): owner created the GitHub App `pluganything-importer`, set `IMPORTER_APP_ID`/`IMPORTER_APP_PRIVATE_KEY` and turned on auto-merge. `pipeline/import/sources.json` gets 4 MIT-licensed repos (root LICENSE checked by raw fetch 2026-12-29): `hidao80/agent-skills`, `AgentCTO/claude-skills`, `michaelboeding/skills`, `rezendesfelipe/agent-skills`. `anthropics/skills` left out: no root LICENSE and `license: Complete terms in LICENSE.txt` in SKILL.md, so the importer would discard every skill. Next: merge, run Actions → Curated import, check the summary (discards by reason) and that the opened PRs pass `skills` + `PR scan`; then mark M13 `[x]`.
 CR-11 (ARD / AI Catalog) written, integrated (spec v4.2) and implemented 2026-12-23 on `claude/gifted-einstein-svypkk`: M26–M29. Owner confirmed the CR-11 decisions 2026-12-23. Owner steps after merge and deploy: `docs/deploy-setup.md` → "ARD and external evaluations" (signing key, check the live files, start the external measurements, PR to `github/agentfinder-catalog` for our skills). `POST /ard/search` was tested only with a fake Vectorize/Workers AI: run the ARD conformance tool against production after the deploy.
 CR-10 PROPOSED 2026-12-24 (branch `claude/cr10-openrouter-primary`): owner chose OpenRouter as primary provider of the open-weight reference set (NVIDIA 504 on every call in the 2026-12-23 re-tests; first scores came from the OpenRouter fallback, ~$0.01/skill). CR-10 integrated and spec v4.1 frozen 2026-12-25; config done on the same branch (`REFERENCE_MODELS` = `openrouter:qwen/qwen4-35b-a3b,openrouter:z-ai/glm-5.3-flash`, `REFERENCE_FALLBACKS` empty). Next after merge: Re-test of the whole catalog (`all`), check spend per model. (Old plan: a config PR (`REFERENCE_MODELS` = two `openrouter:` refs, `REFERENCE_FALLBACKS` empty), then Re-test of the catalog.)

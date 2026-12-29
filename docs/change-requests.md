@@ -498,7 +498,31 @@ A company runs its own Plug-Anything instance: the same code, deployed in the co
 
 ---
 
-## CR-12 — M6 / M13 — No web plagiarism check for imported skills (licensed copies)
+## CR-12 — M28 — ARD listing and facets
+
+**Date:** 2026-12-29
+**Status:** APPLIED (spec v4.3, 2026-12-29) — implemented in M30
+**Related:** CR-11 (M28 left both endpoints out).
+
+**Original requirement (from PRD)**
+§7: the hub answers ARD clients with `POST /ard/search`. M28 put `/explore` (501) and `GET /agents` (404) out of scope: both are optional in ARD v1.0 and the catalog is small.
+
+**Changed requirement**
+- `GET /ard/agents`: every skill, filtered, ordered and paged, never ranked.
+- `POST /ard/explore`: counts per value of a field, over the set the search matches or the whole catalog.
+
+**Decisions**
+- DECIDED (owner, 2026-12-29): implement both now, because more skills are coming.
+- ASSUMED: both cover the same skills as the search (not the hub's own entries, nor skills hosted elsewhere).
+- ASSUMED: on a company instance they stay behind SSO, like the other ARD routes (CR-11).
+
+**Impact**
+- No D1 change. PRD section updated: §7.
+
+**Action taken**
+- [x] PRD section updated (spec v4.3)
+- [x] Macro prompt `prompts/M30_ard_browse.md`, implemented on `claude/gifted-einstein-svypkk`
+## CR-13 — M6 / M13 — No web plagiarism check for imported skills (licensed copies)
 
 **Date:** 2026-12-29
 **Status:** PROPOSED (owner delegated the decision to the orchestrating session, 2026-12-29; ready for /cdp:integrate)
