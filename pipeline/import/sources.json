@@ -1,3 +1,8 @@
 {
-  "sources": []
+  "sources": [
+    { "repo": "hidao80/agent-skills" },
+    { "repo": "AgentCTO/claude-skills" },
+    { "repo": "michaelboeding/skills" },
+    { "repo": "rezendesfelipe/agent-skills" }
+  ]
 }
