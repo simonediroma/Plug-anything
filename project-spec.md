@@ -1,10 +1,13 @@
 ---
-version: 4.2
+version: 4.3
 status: frozen
 created: 2026-12-14
 last_demolition_cycle: 2026-12-17
 demolition_cycles_count: 1
 version_history:
+  - version: 4.3
+    date: 2026-12-29
+    notes: "CR-12 written back — §7: the hub also serves ARD's two optional endpoints, listing (`GET /ard/agents`) and facets (`POST /ard/explore`), over its own skills. Minor: audience, objectives and constraints unchanged. Requested by the author."
   - version: 4.2
     date: 2026-12-25
     notes: "Written 2026-12-23 as v4.1 / CR-10, renumbered on merge with #72. Reopened by the author; CR-11 written back — ARD and AI Catalog: §3 objective 5 (evaluate skills hosted elsewhere), §7 new discovery channels, §8 ARD finders and differentiator (6), §9 discovery and external-evaluation constraints, §10 new limitations, §11 references. Minor: audience and core message unchanged. Frozen again 2026-12-23; the author confirmed the CR-11 decisions the same day (manual-only measurements stay an assumption)."
@@ -141,7 +144,7 @@ Technical and sober. No unmeasured promises. Site, code and README in English. T
 - Remote MCP hub (public endpoint, free, no authentication to use it).
 - One MCP endpoint per skill, with a `server.json` entry on the **MCP Registry** (name `io.github.<user>/<skill>`); the hub implements the registry OpenAPI as a sub-registry.
 - Installer catalog: `/.well-known/agent-skills/index.json` (Agent Skills Discovery RFC), read by `npx skills`.
-- ARD (CR-11): `/.well-known/ai-catalog.json` and `/.well-known/ard.json`, read by ARD finders, and `POST /ard/search`; measured skills carry their scores as an attestation.
+- ARD (CR-11): `/.well-known/ai-catalog.json` and `/.well-known/ard.json`, read by ARD finders, and `POST /ard/search`; measured skills carry their scores as an attestation. The catalog can also be listed (`GET /ard/agents`) and counted by field (`POST /ard/explore`) (CR-12).
 - Public page of evaluations of skills hosted elsewhere (`/evaluations`), with its own AI Catalog (CR-11).
 - Fallback for clients without SEP-2640: `search`/`fetch` tools, the server's `instructions`, and host-format exports of each skill (links on the skill page and in `fetch`).
 - The hub's MCP documents how to use the declared extension proposals.
@@ -235,7 +238,7 @@ Technical and sober. No unmeasured promises. Site, code and README in English. T
 | Other | agentskills-modelcontextprotocol | https://pypi.org/project/agentskills-modelcontextprotocol/ |
 | Other | Test method (spike M4) | docs/archive/translator-v2/docs/spike-M4.md |
 | Other | Translator spec v2.0 (archived) | docs/archive/translator-v2/project-spec-v2.0.md |
-| Other | Change requests (CR-1…CR-11) | docs/change-requests.md |
+| Other | Change requests (CR-1…CR-12) | docs/change-requests.md |
 | Other | NVIDIA API catalog (open-weight models, CR-8) | https://build.nvidia.com |
 | Other | OpenSkillEval (method for independent tasks and skill-use check) | https://arxiv.org/abs/2605.23657 |
 | Other | SkillsBench (curated vs. self-generated skills) | https://arxiv.org/abs/2602.12670 |

@@ -92,7 +92,9 @@ Skill names are unique across the catalog (the PR checks enforce it), so `<name>
 Following AI Catalog 0.9 and Agentic Resource Discovery (ARD) v1.0:
 
 - `{{APP_URL}}/.well-known/ai-catalog.json` and `{{APP_URL}}/.well-known/ard.json` — the same document: the hub, its search endpoint, the evaluations of skills hosted elsewhere, and every skill with its digest. Measured skills carry their scores as an attestation (see [Declared extensions](/docs/extensions)).
-- `{{APP_URL}}/ard/search` — ARD search, `POST {"query": {"text": "…", "filter": {…}}, "pageSize": 10}`. `score` is relevance to the query, not quality. Filters: ARD core terms, `publisher`, and `$` paths of the ARD filter profile. The hub does not query other registries. `{{APP_URL}}/ard/explore` answers 501.
+- `{{APP_URL}}/ard/search` — ARD search, `POST {"query": {"text": "…", "filter": {…}}, "pageSize": 10}`. `score` is relevance to the query, not quality. Filters: ARD core terms, `publisher`, and `$` paths of the ARD filter profile. The hub does not query other registries.
+- `{{APP_URL}}/ard/agents` — ARD listing, `GET ?filter=…&orderBy=displayName&pageSize=20&pageToken=…`. Every skill, in pages, with `total`. `filter` takes `displayName`, `type`, `publisherId` (`=`, comma-separated values for the last two), `createdAfter` and `updatedAfter`, joined by `AND`: `type = 'application/agent-skills+md' AND updatedAfter > '2026-01-01'`. URL-encode it (`+` as `%2B`).
+- `{{APP_URL}}/ard/explore` — ARD facets, `POST {"query": {"text": "…"}, "resultType": {"facets": [{"field": "tags"}]}}`. Counts skills per value of a field, over what `/ard/search` matches or, without `text`, over the whole catalog. Up to 10 facets; `limit` 1–100 (default 20) and `minCount` per facet.
 - `{{APP_URL}}/attestations/skills/<file>` — the evaluation document of a skill version.
 - `{{APP_URL}}/mcp/server-card` — the hub's MCP Server Card (SEP-2127, experimental).
 - `{{APP_URL}}/.well-known/did.json` — the key that signs our manifests; 404 when they are not signed.

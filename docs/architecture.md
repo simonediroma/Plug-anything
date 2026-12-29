@@ -35,7 +35,7 @@ plug-anything/
 │   │   ├── lib/             # router, errors, sql, storage, crypto, ratelimit, access (M22 Access JWT gate)
 │   │   ├── catalog/         # ingest, manifest, skill store (M1)
 │   │   ├── skills/          # SEP-2640 per-skill servers (M2), proxy (M4)
-│   │   ├── hub/             # search/fetch (M3), registry + well-known (M9), ard/ (AI Catalog, attestations, ARD search; M26–M28)
+│   │   ├── hub/             # search/fetch (M3), registry + well-known (M9), ard/ (AI Catalog, attestations, ARD search, listing and facets; M26–M28, M30)
 │   │   ├── external/        # evaluations of skills hosted elsewhere (M29)
 │   │   ├── tests/           # measured tests: queue consumer (M7)
 │   │   ├── keys/            # contributor BYOK keys (M8)
