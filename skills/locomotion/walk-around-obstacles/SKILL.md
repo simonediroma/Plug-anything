@@ -6,7 +6,6 @@ metadata:
   io.pluganything/embodiment: "biped"
   io.pluganything/sensors: "imu, depth-sensor, camera"
   io.pluganything/actuators: "legs, head"
-  io.pluganything/benchmark: "biped-safety"
 ---
 
 # Walk around obstacles

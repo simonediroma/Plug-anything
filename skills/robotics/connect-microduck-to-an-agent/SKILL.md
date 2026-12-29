@@ -2,8 +2,6 @@
 name: connect-microduck-to-an-agent
 description: Build and verify a local MCP server (a "bridge") that lets an AI agent drive a Pollen Robotics Microduck through its JSON-RPC daemon, then translate a Plug-Anything embodied skill into safe use of the bridge's tools and check it step by step, from a fake world to duck-sim to the real robot. Use when asked to connect Microduck to Claude or another agent, to make an embodied skill run on Microduck, or to test such a setup safely.
 license: MIT
-metadata:
-  io.pluganything/benchmark: "robot-coding"
 ---
 
 # Connect Microduck to an agent

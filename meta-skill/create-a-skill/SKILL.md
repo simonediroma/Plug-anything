@@ -2,8 +2,6 @@
 name: create-a-skill
 description: Create a skill, test it and submit it to Plug-Anything. Use when asked to create a new agent skill, write a SKILL.md, turn a how-to into a skill, or publish a skill to the Plug-Anything hub.
 license: MIT
-metadata:
-  io.pluganything/benchmark: "skill-authoring"
 ---
 
 # Create a skill
