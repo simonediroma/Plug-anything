@@ -41,13 +41,14 @@ describe("scanArgs", () => {
 describe("interpret", () => {
   it("passes with no high findings, and says a pass is not a guarantee", () => {
     const r = interpret(0, { findings: [finding("X", "LOW")], llm_usage: { total_tokens: 1234 } }, { llm: true });
-    expect(r).toEqual({ status: "pass", lines: ["no findings at high severity or above (no findings, not a guarantee of safety)"], tokens: 1234 });
+    expect(r).toEqual({ status: "pass", lines: ["no findings at high severity or above (no findings, not a guarantee of safety)"], tokens: 1234, ruleIds: [] });
   });
 
   it("flags high and critical findings", () => {
     const r = interpret(1, { findings: [finding("PROMPT_INJECTION", "CRITICAL", "Ignore instructions"), finding("Y", "MEDIUM"), finding("CURL_PIPE_SH", "HIGH", "curl | sh", "scripts/a.sh")] }, { llm: false });
     expect(r.status).toBe("flagged");
     expect(r.lines).toEqual(["CRITICAL PROMPT_INJECTION: Ignore instructions (SKILL.md)", "HIGH CURL_PIPE_SH: curl | sh (scripts/a.sh)"]);
+    expect(r.ruleIds).toEqual(["PROMPT_INJECTION", "CURL_PIPE_SH"]);
     expect(r.tokens).toBe(0);
   });
 
@@ -65,7 +66,7 @@ describe("interpret", () => {
   });
 
   it("is an error without a report, or on a non-zero exit with no high finding", () => {
-    expect(interpret(2, null, { llm: false })).toEqual({ status: "error", lines: ["scanner produced no report (exit 2)"], tokens: 0 });
+    expect(interpret(2, null, { llm: false })).toEqual({ status: "error", lines: ["scanner produced no report (exit 2)"], tokens: 0, ruleIds: [] });
     expect(interpret(1, { findings: [] }, { llm: false }).status).toBe("error");
   });
 

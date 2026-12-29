@@ -199,3 +199,9 @@ Consolidated patterns and errors to avoid. Seeded from the translator prototype 
 ## From CR-10 (2026-12-24)
 
 - **Measure a free tier before building on it:** NVIDIA's trial answered 524/504 to every production call in two re-tests (2026-12-23), so a fallback designed for refusals became the only path, at 9–43 min of waiting per run. One cheap re-test on a single skill would have shown it; the reference set now runs on OpenRouter (≈ $0.01 per skill, text + behaviour on both models).
+
+## From the first curated import run (M13 follow-up, 2026-12-29)
+
+- **Run the PR's checks before batching:** run 52427287387 opened 4 PRs of 18–19 skills and all failed, each blocked by a few skills: 5 with a `triggers` field that `agentskills validate` rejects (the importer's `validateBundle` accepts any field), others with HIGH static findings (`MDBLOCK_PYTHON_SUBPROCESS`, `CORRELATED_SENSITIVE_NETWORK_FLOW`). The importer now runs the same tools, pins and flags on each candidate (`pipeline/import/prechecks.ts`) and discards a failure as `invalid_frontmatter` (field names) or `scan` (rule ids). It calls the tools themselves, not a copy of their rules: skills-ref also parses with strictyaml, so it rejects YAML (`[a]` flow lists) that `yaml` accepts.
+- **`--custom-rules` replaces skill-scanner's bundled YARA rules, it does not add to them:** with `pipeline/rules`, `reverse-shell` (`YARA_command_injection_generic`) and `ignore-instructions` (`YARA_prompt_injection_generic`) lose those findings (checked with 2.3.3 on `pipeline/redteam/blatant`). pr-checks scans without our rules and pr-scan with them, so the importer runs both; pr-scan's static layer lacks the bundled YARA set (open: owner decision).
+- **A skipped `describe` still runs its body:** a call that needs a missing tool goes in `beforeAll`, or the file fails to load where the tool is absent.

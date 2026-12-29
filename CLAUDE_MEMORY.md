@@ -22,7 +22,7 @@
 - [x] UI-1 — SSR site: catalog and skill pages — `prompts/UI-1_site_catalog.md`
 - [x] UI-2 — Docs pages, `llms.txt`, Markdown versions — `prompts/UI-2_site_docs_agent_ready.md`
 - [x] M12 — Deploy — `prompts/M12_deploy.md`
-- [ ] M13 — Curated import of open-source skills — `prompts/M13_curated_import.md`
+- [ ] M13 — Curated import of open-source skills — `prompts/M13_curated_import.md` (first run 2026-12-29: 4 PRs #74–#77 failed and closed; pre-checks PR on `claude/plug-m13-import-prechecks`; web plagiarism vs mirror sites = CR-12, owner)
 - [x] M14 — Measured tests v2: references in context + behaviour test for embodied skills (CR-5) — `prompts/M14_behaviour_tests.md`
 - [x] M15 — Host-format exports (CR-7 Part B) — `prompts/M15_host_exports.md`
 - [x] M16 — Measured tests v3: per-model scores, task origin, skill-use check, token cost, no auto-test on import (CR-7 Part C) — `prompts/M16_measured_tests_v3.md`
@@ -44,11 +44,12 @@
 
 ## Current Session
 
-**Last session:** 2026-12-23
-**Branch:** `claude/gifted-einstein-svypkk`
-**Current PR:** #70 CR-11, M26–M29 (opened 2026-12-23, do not merge without review)
+**Last session:** 2026-12-29
+**Branch:** `claude/plug-m13-import-prechecks`
+**Current PR:** M13 import pre-checks (opened 2026-12-29, do not merge without review)
 
 **Next session — start here:**
+M13 pre-checks 2026-12-29 (branch `claude/plug-m13-import-prechecks`, PR open, do not merge without review). First real import (run 52427287387) opened #74–#77 (75 skills); all failed and were closed. Fix: before batching, `pipeline/import/prechecks.ts` runs `agentskills validate` and skill-scanner's static pass twice (bundled rules = pr-checks, `--custom-rules pipeline/rules` = pr-scan) on each candidate, written to a temp folder named after the skill; new discard reasons `invalid_frontmatter` (field names / fixed labels, never values) and `scan` (rule ids only). `import.yml` installs the same pins as pr-checks (test keeps them equal). Found: `--custom-rules` REPLACES the bundled YARA rules, so pr-scan's static layer lacks them (owner decision, not changed). Web plagiarism vs mirror sites (skills.lc, lobehub.com, skillsdirectory.com) = CR-12, owner; not touched. Next after merge: run Actions → Curated import again, check the discards by reason and that the PRs pass `skills`; `PR scan` will still fail on web plagiarism until CR-12. M13 stays `[ ]`.
 M13 first sources 2026-12-29 (branch `claude/plug-m13-first-sources`): owner created the GitHub App `pluganything-importer`, set `IMPORTER_APP_ID`/`IMPORTER_APP_PRIVATE_KEY` and turned on auto-merge. `pipeline/import/sources.json` gets 4 MIT-licensed repos (root LICENSE checked by raw fetch 2026-12-29): `hidao80/agent-skills`, `AgentCTO/claude-skills`, `michaelboeding/skills`, `rezendesfelipe/agent-skills`. `anthropics/skills` left out: no root LICENSE and `license: Complete terms in LICENSE.txt` in SKILL.md, so the importer would discard every skill. Next: merge, run Actions → Curated import, check the summary (discards by reason) and that the opened PRs pass `skills` + `PR scan`; then mark M13 `[x]`.
 CR-11 (ARD / AI Catalog) written, integrated (spec v4.2) and implemented 2026-12-23 on `claude/gifted-einstein-svypkk`: M26–M29. Owner confirmed the CR-11 decisions 2026-12-23. Owner steps after merge and deploy: `docs/deploy-setup.md` → "ARD and external evaluations" (signing key, check the live files, start the external measurements, PR to `github/agentfinder-catalog` for our skills). `POST /ard/search` was tested only with a fake Vectorize/Workers AI: run the ARD conformance tool against production after the deploy.
 CR-10 PROPOSED 2026-12-24 (branch `claude/cr10-openrouter-primary`): owner chose OpenRouter as primary provider of the open-weight reference set (NVIDIA 504 on every call in the 2026-12-23 re-tests; first scores came from the OpenRouter fallback, ~$0.01/skill). CR-10 integrated and spec v4.1 frozen 2026-12-25; config done on the same branch (`REFERENCE_MODELS` = `openrouter:qwen/qwen4-35b-a3b,openrouter:z-ai/glm-5.3-flash`, `REFERENCE_FALLBACKS` empty). Next after merge: Re-test of the whole catalog (`all`), check spend per model. (Old plan: a config PR (`REFERENCE_MODELS` = two `openrouter:` refs, `REFERENCE_FALLBACKS` empty), then Re-test of the catalog.)

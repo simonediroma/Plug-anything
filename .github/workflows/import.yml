@@ -3,6 +3,8 @@
 # (PRs opened with GITHUB_TOKEN would not trigger "PR checks" / "PR scan") and auto-merged only once the required
 # `skills` check and `PR scan` status are green. Never pushes to main.
 # Source repositories are data: read at a pinned commit through the API, never checked out, installed or run.
+# Before batching, each candidate goes through the secret-free PR checks (agentskills validate, static scan), so a
+# batch holds only skills that can pass them; the LLM layer and web plagiarism still run in pr-scan only.
 # The planning step runs with the read-only GITHUB_TOKEN; only the git push / PR step gets the App token.
 name: Curated import
 
@@ -42,8 +44,15 @@ jobs:
         if: steps.gate.outputs.skip != 'true'
         with:
           node-version: 22
+      - uses: actions/setup-python@v5
+        if: steps.gate.outputs.skip != 'true'
+        with:
+          python-version: "3.12"
       - if: steps.gate.outputs.skip != 'true'
         run: npx -y npm@11 ci
+      # Pre-checks (pipeline/import/prechecks.ts): same pins as pr-checks.yml (a test keeps them equal).
+      - if: steps.gate.outputs.skip != 'true'
+        run: pip install skills-ref==0.1.1 cisco-ai-skill-scanner==2.3.3
 
       - name: Plan the import and write the skill folders
         if: steps.gate.outputs.skip != 'true'

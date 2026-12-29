@@ -6,6 +6,7 @@ import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path";
 import { github } from "./github";
 import { planImport, prBody, readCatalog, summary, writePlan } from "./importer";
+import { prechecks } from "./prechecks";
 import { parseSources } from "./sources";
 
 async function main(): Promise<void> {
@@ -17,7 +18,7 @@ async function main(): Promise<void> {
 
   const sources = parseSources(JSON.parse(readFileSync("pipeline/import/sources.json", "utf8")));
   const gh = github(fetch, { self, token: process.env.GH_TOKEN || undefined });
-  const plan = await planImport({ sources, gh, catalog: await readCatalog(".", gh), now: new Date() });
+  const plan = await planImport({ sources, gh, catalog: await readCatalog(".", gh), now: new Date(), precheck: prechecks() });
   writePlan(".", plan);
 
   mkdirSync(out, { recursive: true });
