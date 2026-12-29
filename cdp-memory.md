@@ -75,3 +75,4 @@ belong in `project-spec.md` alone.
 | 2026-12-23 | Spec reopened by the author; CR-11 integrated: spec v4.2 — ARD / AI Catalog discovery, measured scores as attestations, ARD search, evaluation of skills hosted elsewhere. Frozen. Macro prompts M26–M29 generated and implemented | Review and merge; owner steps in `docs/deploy-setup.md` |
 | 2026-12-25 | /cdp:integrate CR-10: spec v4.1 — open-weight reference set served through OpenRouter (§3, §9), NVIDIA dropped from the set after production timeouts; §10 test cost ≈ $0.01/skill; §11. Reopened to hardened | Freeze if the author asks; config PR (`REFERENCE_MODELS` → openrouter refs) and catalog re-test |
 | 2026-12-25 | Spec v4.1 frozen (author asked; cycle 1 integrated, no ACT NOW open) | Config PR for CR-10, catalog re-test |
+| 2026-12-29 | CR-12 integrated: spec v4.3 — ARD listing and facets (§7). Frozen. Macro prompt M30 generated and implemented | Review and merge |

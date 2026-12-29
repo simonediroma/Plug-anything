@@ -12,7 +12,8 @@ type Selector = string | typeof WILDCARD;
 type Scalar = string | number | boolean | null;
 
 const bad = (message: string) => new AppError("invalid_request", message, 400);
-const isScalar = (v: unknown): v is Scalar => v === null || ["string", "number", "boolean"].includes(typeof v);
+export const publisherOf = (e: ArdEntry) => e.identifier.split(":")[2]!;
+export const isScalar = (v: unknown): v is Scalar => v === null || ["string", "number", "boolean"].includes(typeof v);
 
 export function parsePath(key: string): Selector[] {
   const out: Selector[] = [];
@@ -43,6 +44,18 @@ function select(root: unknown, path: Selector[]): unknown[] {
 
 export type Filter = (entry: ArdEntry) => boolean;
 
+// The values a filter key or an Explore facet field (same syntax) selects in an entry.
+export function termNodes(key: string): (e: ArdEntry) => unknown[] {
+  if (key.length > MAX_KEY_CHARS) throw bad("Filter key too long");
+  if (key.startsWith("$")) {
+    const path = parsePath(key);
+    return (e) => select(e, path);
+  }
+  if (key === "publisher") return (e) => [publisherOf(e)];
+  if (TERMS.has(key)) return (e) => [e[key]].flat();
+  throw bad("Unsupported filter term: use a core ARD term, publisher or a $ path");
+}
+
 export function parseFilter(filter: unknown): Filter {
   if (filter === undefined) return () => true;
   if (typeof filter !== "object" || filter === null || Array.isArray(filter)) throw bad("query.filter must be an object");
@@ -51,14 +64,7 @@ export function parseFilter(filter: unknown): Filter {
   const tests = keys.map(([key, raw]): Filter => {
     const values = Array.isArray(raw) ? raw : [raw];
     if (values.length > MAX_VALUES || !values.every(isScalar)) throw bad(`Filter values must be at most ${MAX_VALUES} strings, numbers, booleans or nulls`);
-    if (key.length > MAX_KEY_CHARS) throw bad("Filter key too long");
-    let nodes: (e: ArdEntry) => unknown[];
-    if (key.startsWith("$")) {
-      const path = parsePath(key);
-      nodes = (e) => select(e, path);
-    } else if (key === "publisher") nodes = (e) => [e.identifier.split(":")[2]];
-    else if (TERMS.has(key)) nodes = (e) => [e[key]].flat();
-    else throw bad("Unsupported filter term: use a core ARD term, publisher or a $ path");
+    const nodes = termNodes(key);
     return (e) => nodes(e).some((n) => values.includes(n as Scalar));
   });
   return (entry) => tests.every((t) => t(entry));

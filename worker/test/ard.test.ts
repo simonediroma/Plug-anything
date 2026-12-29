@@ -203,9 +203,6 @@ describe("POST /ard/search (M28)", () => {
       expect(await res.json()).toEqual({ error: { code: "invalid_request", message: expect.any(String) }, errorCode: "INVALID_ARGUMENT", message: expect.any(String) });
     }
     expect((await post("/ard/search", "x".repeat(17_000))).status).toBe(413);
-    const explore = await post("/ard/explore", {});
-    expect(explore.status).toBe(501);
-    expect(await explore.json()).toMatchObject({ errorCode: "NOT_IMPLEMENTED" });
     // Other routes keep the project's shape alone.
     expect(Object.keys(await (await get("/attestations/skills/x.json")).json<object>())).toEqual(["error"]);
   });
@@ -225,5 +222,111 @@ describe("POST /ard/search (M28)", () => {
     expect(parseFilter({ "$.metadata.a": null })(e)).toBe(true);
     expect(parseFilter({ "$.metadata.missing": null })(e)).toBe(false);
     expect(parseFilter({ "$.metadata.constructor": "x" })(e)).toBe(false);
+  });
+});
+
+describe("GET /ard/agents (M30)", () => {
+  type List = { items: Entry[]; total: number; pageToken?: string };
+  const list = async (params: Record<string, string> = {}) => {
+    const res = await get(`/ard/agents?${new URLSearchParams(params)}`);
+    expect(res.status, await res.clone().text()).toBe(200);
+    return res.json<List>();
+  };
+  const names = (l: List) => l.items.map((e) => e.identifier.split(":")[3]);
+
+  it("lists the skills the search covers as valid entries, in pages, with the total", async () => {
+    for (const id of ["a/one", "a/two", "b/three"]) await ingest(id);
+    const p1 = await list({ pageSize: "2" });
+    expect([names(p1), p1.total, p1.pageToken]).toEqual([["a/one", "a/two"], 3, "2"]);
+    for (const e of p1.items) expect(check("ArdEntry", e)).toEqual([]);
+    const p2 = await list({ pageSize: "2", pageToken: "2" });
+    expect([names(p2), p2.total, p2.pageToken]).toEqual([["b/three"], 3, undefined]);
+    expect(await list({ pageToken: "50" })).toEqual({ items: [], total: 3 });
+  });
+
+  it("filters with the Appendix A expression and orders", async () => {
+    for (const id of ["a/one", "a/two", "b/three"]) await ingest(id);
+    await env.DB.batch([
+      env.DB.prepare("UPDATE skills SET created_at = '2026-01-01T00:00:00.000Z', updated_at = '2026-03-01T00:00:00.000Z' WHERE id = 'a/one'"),
+      env.DB.prepare("UPDATE skills SET created_at = '2026-02-01T00:00:00.000Z', updated_at = '2026-02-01T00:00:00.000Z' WHERE id = 'a/two'"),
+    ]);
+    await invalidateRegistryCache(env);
+    const type = "application/agent-skills+md";
+    expect(names(await list({ filter: "displayName = 'ONE'" }))).toEqual(["a/one"]);
+    expect(names(await list({ filter: `type = 'x/y, ${type}' AND publisherId = ${HOST}` }))).toHaveLength(3);
+    expect(names(await list({ filter: "type = 'x/y'" }))).toEqual([]);
+    expect(names(await list({ filter: "createdAfter > '2026-01-15' AND updatedAfter = '2026-02-15T00:00:00Z'" }))).toEqual(["b/three"]);
+    expect(names(await list({ orderBy: "displayName" }))).toEqual(["a/one", "b/three", "a/two"]);
+    expect(names(await list({ orderBy: "updatedAt DESC" }))).toEqual(["b/three", "a/one", "a/two"]);
+    expect(names(await list({ orderBy: "type desc, created_at" }))).toEqual(["a/one", "a/two", "b/three"]);
+  });
+
+  it("shows a new skill at once: ingest drops the cached list", async () => {
+    await ingest("a/one");
+    expect((await list()).total).toBe(1);
+    await ingest("a/two");
+    expect((await list()).total).toBe(2);
+  });
+
+  it("answers bad parameters in the ARD shape", async () => {
+    const bad: Record<string, string>[] = [
+      { pageSize: "101" }, { pageSize: "-1" }, { pageSize: "x" }, { pageToken: "x" }, { orderBy: "nope" }, { orderBy: "displayName UP" },
+      ...["nope = 'x'", "type > 'x'", "type = 'x' OR type = 'y'", "type = 'x", "type", "type = ''", "createdAfter > 'soon'", "type = 'x' AND", "x".repeat(2001)].map((filter) => ({ filter })),
+    ];
+    for (const p of bad) {
+      const res = await get(`/ard/agents?${new URLSearchParams(p)}`);
+      expect(res.status, JSON.stringify(p).slice(0, 80)).toBe(400);
+      expect(await res.json()).toMatchObject({ errorCode: "INVALID_ARGUMENT" });
+    }
+  });
+});
+
+describe("POST /ard/explore (M30)", () => {
+  type Facets = Record<string, { buckets: { value: string; count: number }[]; otherCount?: number }>;
+  const explore = async (facets: unknown[], query?: unknown) => {
+    const res = await post("/ard/explore", { ...(query ? { query } : {}), resultType: { facets } });
+    expect(res.status, await res.clone().text()).toBe(200);
+    const body = await res.json<{ resultType: string; facets: Facets }>();
+    expect(body.resultType).toBe("facets");
+    return body.facets;
+  };
+
+  it("counts the whole catalog without a query", async () => {
+    for (const id of ["cooking/one", "cooking/two", "marketing/three"]) await ingest(id);
+    const f = await explore([{ field: "tags" }, { field: "publisher" }, { field: "$.tags[*]", limit: 1 }]);
+    expect(f.tags).toEqual({ buckets: [{ value: "MIT", count: 3 }, { value: "cooking", count: 2 }, { value: "marketing", count: 1 }] });
+    expect(f.publisher).toEqual({ buckets: [{ value: HOST, count: 3 }] });
+    // Every entry has a tag beyond the first bucket: entries are counted, not buckets.
+    expect(f["$.tags[*]"]).toEqual({ buckets: [{ value: "MIT", count: 3 }], otherCount: 3 });
+    expect((await explore([{ field: "tags", minCount: 2 }])).tags!.buckets.map((b) => b.value)).toEqual(["MIT", "cooking"]);
+    expect((await explore([{ field: "version" }])).version).toEqual({ buckets: [] });
+  });
+
+  it("counts the set Search matches: same cutoff, same filters", async () => {
+    for (const id of ["a/one", "a/two", "b/far"]) await ingest(id);
+    vi.spyOn(env.VECTORIZE, "query").mockResolvedValue({ matches: [{ id: "a/one", score: 0.8 }, { id: "a/two", score: 0.7 }, { id: "b/far", score: 0.1 }], count: 3 } as never);
+    expect((await explore([{ field: "tags" }], { text: "x" })).tags!.buckets).toEqual([{ value: "MIT", count: 2 }, { value: "a", count: 2 }]);
+    expect((await explore([{ field: "displayName" }], { text: "x", filter: { displayName: "two" } })).displayName!.buckets).toEqual([{ value: "two", count: 1 }]);
+    expect((await explore([{ field: "displayName" }], { filter: { tags: "b" } })).displayName!.buckets).toEqual([{ value: "far", count: 1 }]);
+  });
+
+  it("answers bad requests in the ARD shape", async () => {
+    const ok = { facets: [{ field: "type" }] };
+    const bad = [
+      {}, { resultType: "facets" }, { resultType: {} }, { resultType: { facets: [] } }, { resultType: { facets: [{}] } }, { resultType: { facets: [{ field: "nope" }] } },
+      { resultType: { facets: [{ field: "type", limit: 0 }] } }, { resultType: { facets: [{ field: "type", minCount: 1.5 }] } }, { resultType: { facets: [{ field: "type" }, { field: "type" }] } },
+      { resultType: { facets: Array.from({ length: 11 }, (_, i) => ({ field: `$.a${i}` })) } }, { resultType: ok, query: "x" }, { resultType: ok, query: { text: " " } }, { resultType: ok, query: { filter: [] } },
+    ];
+    for (const b of bad) {
+      const res = await post("/ard/explore", b);
+      expect(res.status, JSON.stringify(b).slice(0, 80)).toBe(400);
+      expect(await res.json()).toMatchObject({ errorCode: "INVALID_ARGUMENT" });
+    }
+  });
+
+  it("is rate limited per IP", async () => {
+    let last = 0;
+    for (let i = 0; i < 61; i++) last = (await exports.default.fetch("http://x/ard/explore", { method: "POST", headers: { "cf-connecting-ip": "10.78.0.1" }, body: "{}" })).status;
+    expect(last).toBe(429);
   });
 });
