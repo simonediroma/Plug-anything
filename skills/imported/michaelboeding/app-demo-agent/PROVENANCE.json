@@ -1,0 +1,11 @@
+{
+  "onBehalfOf": "pluganything-importer[bot]",
+  "createdByAgent": "importer",
+  "sources": [
+    "https://github.com/michaelboeding/skills/tree/d7428bb082c4f092b6e5a63ac4a9b61036cd11c4/skills/app-demo-agent"
+  ],
+  "origin": {
+    "repo": "michaelboeding/skills",
+    "commit": "d7428bb082c4f092b6e5a63ac4a9b61036cd11c4"
+  }
+}
