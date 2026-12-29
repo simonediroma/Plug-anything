@@ -1,0 +1,30 @@
+{
+  "note": "Synthetic Resource Graph answer. Rows of the violations query may carry extra fields; the engine must drop them.",
+  "evaluated": {
+    "pages": [
+      {
+        "rows": [
+          {
+            "n": 1
+          }
+        ]
+      }
+    ]
+  },
+  "violations": {
+    "pages": [
+      {
+        "rows": [
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Compute/snapshots/snap-old-01",
+            "name": "snap-old-01",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "location": "brazilsouth",
+            "diskSizeGb": 128
+          }
+        ]
+      }
+    ]
+  }
+}

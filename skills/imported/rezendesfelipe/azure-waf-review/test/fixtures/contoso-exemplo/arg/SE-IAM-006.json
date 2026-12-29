@@ -1,0 +1,31 @@
+{
+  "note": "Synthetic ARG user list for graph-read check.",
+  "evaluated": {
+    "pages": [
+      {
+        "rows": [
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000001/providers/Microsoft.Authorization/roleAssignments/00000000-0000-0000-0000-000000000701",
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "principalId": "00000000-0000-0000-0000-000000000101"
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-app/providers/Microsoft.Authorization/roleAssignments/00000000-0000-0000-0000-000000000703",
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "principalId": "00000000-0000-0000-0000-000000000103"
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/providers/Microsoft.Authorization/roleAssignments/00000000-0000-0000-0000-000000000705",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "principalId": "00000000-0000-0000-0000-000000000105"
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-app/providers/Microsoft.Authorization/roleAssignments/00000000-0000-0000-0000-000000000706",
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "principalId": "00000000-0000-0000-0000-000000000106"
+          }
+        ]
+      }
+    ]
+  }
+}

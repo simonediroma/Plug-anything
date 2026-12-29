@@ -1,0 +1,281 @@
+{
+  "note": "The inventory read set: a fixed, minimal list of Azure Resource Graph queries that pass the same KQL allowlist and the same reviewed scalar paths as the checks. It lists no tag, no property bag and no secret-bearing type. `count` queries aggregate (no resource is listed); `rows` queries project only the declared fields of network resources. Adding a query or a field is a reviewed change of this file and changes the catalog hash. Every query ends in a total order (n desc then the by-columns, or id), so a cut at the row ceiling and a paging by skip token are the same on every run.",
+  "inventoryVersion": 1,
+  "limits": {
+    "maxRows": 5000,
+    "maxPages": 10,
+    "maxParts": 5
+  },
+  "queries": [
+    {
+      "id": "IV-CNT-001",
+      "title": "Resource count per subscription, resource group and type",
+      "kind": "count",
+      "query": "resources | summarize n=count() by subscriptionId, resourceGroup, type | order by n desc, subscriptionId asc, resourceGroup asc, type asc",
+      "outputFields": [
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "resourceGroup",
+          "type": "string",
+          "alias": "resourceGroup"
+        },
+        {
+          "name": "type",
+          "type": "string"
+        },
+        {
+          "name": "n",
+          "type": "number"
+        }
+      ],
+      "doesNotProve": "What each resource is called or how it is configured; only how many exist. Rows beyond the row ceiling (smallest groups last) are cut and the cut is declared."
+    },
+    {
+      "id": "IV-CNT-002",
+      "title": "Resource count per subscription and type (totals that survive a cut of IV-CNT-001)",
+      "kind": "count",
+      "query": "resources | summarize n=count() by subscriptionId, type | order by n desc, subscriptionId asc, type asc",
+      "outputFields": [
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "type",
+          "type": "string"
+        },
+        {
+          "name": "n",
+          "type": "number"
+        }
+      ],
+      "doesNotProve": "A subscription with no resource has no row: zero rows is read together with the inventory state, never alone."
+    },
+    {
+      "id": "IV-NET-001",
+      "title": "Network resources that carry edges (VNets, NSGs, firewalls, gateways, Private Endpoints, Private DNS zones)",
+      "kind": "rows",
+      "query": "resources | where type in~ ('microsoft.network/virtualnetworks', 'microsoft.network/networksecuritygroups', 'microsoft.network/azurefirewalls', 'microsoft.network/virtualnetworkgateways', 'microsoft.network/privateendpoints', 'microsoft.network/privatednszones') | extend rtype = tolower(type) | project id, name, subscriptionId, resourceGroup, rtype | order by id asc",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "alias": "resource"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "resourceGroup",
+          "type": "string",
+          "alias": "resourceGroup"
+        },
+        {
+          "name": "rtype",
+          "type": "string",
+          "source": "tolower(type)"
+        }
+      ],
+      "doesNotProve": "Configuration, rules, address ranges, or whether a resource is healthy or in use."
+    },
+    {
+      "id": "IV-NET-002",
+      "title": "Subnets of each VNet and the NSG each subnet references",
+      "kind": "rows",
+      "query": "resources | where type =~ 'microsoft.network/virtualnetworks' | mv-expand snet = properties.subnets | project id, subscriptionId, resourceGroup, subnetId = tostring(snet.id), nsgId = tostring(snet.properties.networkSecurityGroup.id) | order by id asc",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "resourceGroup",
+          "type": "string",
+          "alias": "resourceGroup"
+        },
+        {
+          "name": "subnetId",
+          "type": "string",
+          "source": "snet.id"
+        },
+        {
+          "name": "nsgId",
+          "type": "string",
+          "source": "snet.properties.networkSecurityGroup.id"
+        }
+      ],
+      "doesNotProve": "Address ranges, route tables, delegations or service endpoints. A VNet without subnets has no row."
+    },
+    {
+      "id": "IV-NET-003",
+      "title": "VNet peerings and the remote VNet",
+      "kind": "rows",
+      "query": "resources | where type =~ 'microsoft.network/virtualnetworks' | mv-expand peer = properties.virtualNetworkPeerings | project id, subscriptionId, resourceGroup, remoteVnetId = tostring(peer.properties.remoteVirtualNetwork.id), peeringState = tostring(peer.properties.peeringState) | order by id asc",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "resourceGroup",
+          "type": "string",
+          "alias": "resourceGroup"
+        },
+        {
+          "name": "remoteVnetId",
+          "type": "string",
+          "source": "peer.properties.remoteVirtualNetwork.id"
+        },
+        {
+          "name": "peeringState",
+          "type": "string",
+          "source": "peer.properties.peeringState"
+        }
+      ],
+      "doesNotProve": "Traffic, forwarding or gateway-transit settings, or routes. Virtual WAN hubs and VPN or ExpressRoute connections are not peerings."
+    },
+    {
+      "id": "IV-NET-004",
+      "title": "Subnet of each Private Endpoint",
+      "kind": "rows",
+      "query": "resources | where type =~ 'microsoft.network/privateendpoints' | project id, subscriptionId, resourceGroup, subnetId = tostring(properties.subnet.id) | order by id asc",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "resourceGroup",
+          "type": "string",
+          "alias": "resourceGroup"
+        },
+        {
+          "name": "subnetId",
+          "type": "string",
+          "source": "properties.subnet.id"
+        }
+      ],
+      "doesNotProve": "The approval state of the connection or the DNS records behind it."
+    },
+    {
+      "id": "IV-NET-005",
+      "title": "Target resource of each Private Endpoint (automatic connections)",
+      "kind": "rows",
+      "query": "resources | where type =~ 'microsoft.network/privateendpoints' | mv-expand plsc = properties.privateLinkServiceConnections | project id, subscriptionId, resourceGroup, targetId = tostring(plsc.properties.privateLinkServiceId) | order by id asc",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "resourceGroup",
+          "type": "string",
+          "alias": "resourceGroup"
+        },
+        {
+          "name": "targetId",
+          "type": "string",
+          "source": "plsc.properties.privateLinkServiceId"
+        }
+      ],
+      "doesNotProve": "Manual-approval connections (manualPrivateLinkServiceConnections) are not read: a Private Endpoint that has only those has no row here."
+    },
+    {
+      "id": "IV-NET-006",
+      "title": "Subnet of each NIC, firewall and gateway, and the VM a NIC is attached to",
+      "kind": "rows",
+      "query": "resources | where type in~ ('microsoft.network/networkinterfaces', 'microsoft.network/azurefirewalls', 'microsoft.network/virtualnetworkgateways') | mv-expand ipc = properties.ipConfigurations | extend rtype = tolower(type) | project id, subscriptionId, resourceGroup, rtype, subnetId = tostring(ipc.properties.subnet.id), vmId = tostring(properties.virtualMachine.id) | order by id asc",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "resourceGroup",
+          "type": "string",
+          "alias": "resourceGroup"
+        },
+        {
+          "name": "rtype",
+          "type": "string",
+          "source": "tolower(type)"
+        },
+        {
+          "name": "subnetId",
+          "type": "string",
+          "source": "ipc.properties.subnet.id"
+        },
+        {
+          "name": "vmId",
+          "type": "string",
+          "source": "properties.virtualMachine.id"
+        }
+      ],
+      "doesNotProve": "Private IPs, public IPs, load balancer or Application Gateway attachment. A NIC with no IP configuration has no row; a NIC may repeat once per IP configuration."
+    },
+    {
+      "id": "IV-NET-007",
+      "title": "Virtual network links of Private DNS zones",
+      "kind": "rows",
+      "query": "resources | where type =~ 'microsoft.network/privatednszones/virtualnetworklinks' | project id, subscriptionId, resourceGroup, vnetId = tostring(properties.virtualNetwork.id) | order by id asc",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "resourceGroup",
+          "type": "string",
+          "alias": "resourceGroup"
+        },
+        {
+          "name": "vnetId",
+          "type": "string",
+          "source": "properties.virtualNetwork.id"
+        }
+      ],
+      "doesNotProve": "DNS records, resolution or forwarding. Whether Azure Resource Graph exposes this child type for every tenant was not validated: zero rows does not prove that no zone is linked."
+    }
+  ]
+}

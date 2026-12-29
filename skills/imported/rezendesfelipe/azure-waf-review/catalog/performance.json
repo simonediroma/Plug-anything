@@ -1,0 +1,466 @@
+{
+  "pillar": "performance",
+  "checks": [
+    {
+      "id": "PE-ASP-001",
+      "pillar": "performance",
+      "title": "App Service plans without an autoscale setting",
+      "waf": [
+        {
+          "id": "PE:05",
+          "framework": "azure-waf",
+          "docDate": "2026-05-06",
+          "url": "https://learn.microsoft.com/azure/well-architected/performance-efficiency/checklist",
+          "relation": "primary",
+          "why": "Scaling should follow demand."
+        },
+        {
+          "id": "PE:03",
+          "framework": "azure-waf",
+          "docDate": "2026-05-06",
+          "url": "https://learn.microsoft.com/azure/well-architected/performance-efficiency/checklist",
+          "relation": "related",
+          "why": "Capacity choices are part of the performance targets."
+        }
+      ],
+      "chain": [
+        "collector"
+      ],
+      "sources": {
+        "collector": {
+          "kind": "arg",
+          "scope": "tenant",
+          "evaluated": "resources | where type =~ 'microsoft.web/serverfarms' | where tostring(sku.tier) !in~ ('Free','Shared','Basic') | summarize n=count()",
+          "violations": "resources | where type =~ 'microsoft.web/serverfarms' | where tostring(sku.tier) !in~ ('Free','Shared','Basic') | extend planKey=tolower(id) | join kind=leftouter (resources | where type =~ 'microsoft.insights/autoscalesettings' | extend planKey=tolower(tostring(properties.targetResourceUri)), hitR='y' | project planKey, hitR) on planKey | where isempty(hitR) | project id, name, subscriptionId, resourceGroup, location, skuName=tostring(sku.name)"
+        }
+      },
+      "proves": "No autoscale setting targets the App Service plan.",
+      "doesNotProve": "Whether the plan needs to scale, or whether scaling is done another way (manual, schedule in another resource). Only the Free, Shared and Basic tiers are left out of both counts: other plans that cannot autoscale (for example Consumption, 'Dynamic') are not excluded and show up as plans without an autoscale setting. If the right side of the join were cut by a limit that is not documented, plans would be reported for the wrong reason (not verified; manual test M-3).",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "alias": "resource"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "resourceGroup",
+          "type": "string",
+          "alias": "resourceGroup"
+        },
+        {
+          "name": "location",
+          "type": "string"
+        },
+        {
+          "name": "skuName",
+          "type": "string",
+          "source": "sku.name"
+        }
+      ],
+      "redact": [],
+      "limits": {
+        "maxRows": 20000,
+        "maxPages": 20,
+        "maxParts": 40,
+        "timeoutSec": 30
+      },
+      "requires": [
+        "Reader"
+      ]
+    },
+    {
+      "id": "PE-ADV-001",
+      "pillar": "performance",
+      "title": "Advisor performance recommendations",
+      "waf": [
+        {
+          "id": "PE:03",
+          "framework": "azure-waf",
+          "docDate": "2026-05-06",
+          "url": "https://learn.microsoft.com/azure/well-architected/performance-efficiency/checklist",
+          "relation": "related",
+          "why": "Advisor performance recommendations point at capacity and configuration choices."
+        }
+      ],
+      "chain": [
+        "collector"
+      ],
+      "sources": {
+        "collector": {
+          "kind": "arg",
+          "scope": "tenant",
+          "evaluated": "advisorresources | where type =~ 'microsoft.advisor/recommendations' | where tostring(properties.category) =~ 'Performance' | summarize n=count()",
+          "violations": "advisorresources | where type =~ 'microsoft.advisor/recommendations' | where tostring(properties.category) =~ 'Performance' | project id, subscriptionId, impact=tostring(properties.impact), problem=tostring(properties.shortDescription.problem)"
+        }
+      },
+      "proves": "Azure Advisor lists a recommendation in the Performance category for the resource.",
+      "doesNotProve": "That the workload is slow, or that the recommendation fits it.",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "impact",
+          "type": "enum",
+          "values": [
+            "High",
+            "Medium",
+            "Low"
+          ],
+          "source": "properties.impact"
+        },
+        {
+          "name": "problem",
+          "type": "string",
+          "source": "properties.shortDescription.problem"
+        }
+      ],
+      "redact": [],
+      "limits": {
+        "maxRows": 20000,
+        "maxPages": 20,
+        "maxParts": 40,
+        "timeoutSec": 30
+      },
+      "requires": [
+        "Reader"
+      ]
+    },
+    {
+      "id": "PE-MON-001",
+      "pillar": "performance",
+      "title": "Saturated IaaS and PaaS resources over 90 days (Azure Monitor)",
+      "waf": [
+        {
+          "id": "PE:04",
+          "framework": "azure-waf",
+          "docDate": "2026-05-06",
+          "url": "https://learn.microsoft.com/azure/well-architected/performance-efficiency/checklist",
+          "relation": "primary",
+          "why": "Collecting 90-day performance metrics reveals sustained CPU saturation."
+        },
+        {
+          "id": "PE:02",
+          "framework": "azure-waf",
+          "docDate": "2026-05-06",
+          "url": "https://learn.microsoft.com/azure/well-architected/performance-efficiency/checklist",
+          "relation": "related",
+          "why": "High utilization informs capacity planning and scale-out decisions."
+        }
+      ],
+      "chain": [
+        "collector"
+      ],
+      "sources": {
+        "collector": {
+          "kind": "monitor-metrics",
+          "scope": "tenant",
+          "resourceQuery": "resources | where type in~ ('microsoft.compute/virtualmachines','microsoft.compute/virtualmachinescalesets','microsoft.web/serverfarms','microsoft.sql/servers/databases') | extend resourceType=tolower(type) | project id, name, subscriptionId, resourceGroup, location, resourceType",
+          "targets": {
+            "microsoft.compute/virtualmachines": {
+              "metric": "Percentage CPU"
+            },
+            "microsoft.compute/virtualmachinescalesets": {
+              "metric": "Percentage CPU"
+            },
+            "microsoft.web/serverfarms": {
+              "metric": "CpuPercentage"
+            },
+            "microsoft.sql/servers/databases": {
+              "metric": "cpu_percent"
+            }
+          },
+          "mode": "saturated",
+          "avgThreshold": 70,
+          "maxThreshold": 85
+        }
+      },
+      "proves": "Azure Monitor 90-day daily metrics (UTC, P1D) report average CPU >= 70% or maximum CPU >= 85%.",
+      "doesNotProve": "Whether the workload experienced user-visible latency, or whether short sub-day bursts were smoothed by P1D aggregation.",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "alias": "resource"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "resourceGroup",
+          "type": "string",
+          "alias": "resourceGroup"
+        },
+        {
+          "name": "location",
+          "type": "string"
+        },
+        {
+          "name": "resourceType",
+          "type": "string"
+        },
+        {
+          "name": "metricName",
+          "type": "string"
+        },
+        {
+          "name": "avgUtilization",
+          "type": "number"
+        },
+        {
+          "name": "maxUtilization",
+          "type": "number"
+        },
+        {
+          "name": "sampleDays",
+          "type": "number"
+        }
+      ],
+      "redact": [],
+      "limits": {
+        "maxRows": 5000,
+        "maxPages": 20,
+        "maxParts": 20,
+        "timeoutSec": 30
+      },
+      "requires": [
+        "Reader"
+      ]
+    },
+    {
+      "id": "PE-AKS-001",
+      "pillar": "performance",
+      "title": "AKS clusters with single-node default pool or autoscaling disabled",
+      "waf": [
+        {
+          "id": "PE:05",
+          "framework": "azure-waf",
+          "docDate": "2026-05-06",
+          "url": "https://learn.microsoft.com/azure/well-architected/performance-efficiency/checklist",
+          "relation": "primary",
+          "why": "AKS node pools should support scaling and multi-node capacity to handle demand and node upgrades."
+        },
+        {
+          "id": "PE:03",
+          "framework": "azure-waf",
+          "docDate": "2026-05-06",
+          "url": "https://learn.microsoft.com/azure/well-architected/performance-efficiency/checklist",
+          "relation": "related",
+          "why": "Node pool sizing and Kubernetes version choices affect performance and supportability."
+        }
+      ],
+      "chain": [
+        "collector"
+      ],
+      "sources": {
+        "collector": {
+          "kind": "arg",
+          "scope": "tenant",
+          "evaluated": "resources | where type =~ 'microsoft.containerservice/managedclusters' | summarize n=count()",
+          "violations": "resources | where type =~ 'microsoft.containerservice/managedclusters' | where toint(properties.agentPoolProfiles[0].count) < 2 or tostring(properties.agentPoolProfiles[0].enableAutoScaling) !~ 'true' | project id, name, subscriptionId, resourceGroup, location, kubernetesVersion=tostring(properties.kubernetesVersion)"
+        }
+      },
+      "proves": "The first agent pool of the AKS cluster has fewer than 2 nodes or does not have cluster autoscaler enabled.",
+      "doesNotProve": "Whether additional user node pools have autoscaling enabled, or whether KEDA/HPA or Karpenter (NAP) is used instead.",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "alias": "resource"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "resourceGroup",
+          "type": "string",
+          "alias": "resourceGroup"
+        },
+        {
+          "name": "location",
+          "type": "string"
+        },
+        {
+          "name": "kubernetesVersion",
+          "type": "string",
+          "source": "properties.kubernetesVersion"
+        }
+      ],
+      "redact": [],
+      "limits": {
+        "maxRows": 20000,
+        "maxPages": 20,
+        "maxParts": 40,
+        "timeoutSec": 30
+      },
+      "requires": [
+        "Reader"
+      ]
+    },
+    {
+      "id": "PE-MON-002",
+      "pillar": "performance",
+      "title": "Saturated PaaS memory or DTU over 90 days (Azure Monitor)",
+      "waf": [
+        {
+          "id": "PE:04",
+          "framework": "azure-waf",
+          "docDate": "2026-05-06",
+          "url": "https://learn.microsoft.com/azure/well-architected/performance-efficiency/checklist",
+          "relation": "primary",
+          "why": "Collecting 90-day memory and DTU metrics reveals sustained PaaS saturation."
+        },
+        {
+          "id": "PE:12",
+          "framework": "azure-waf",
+          "docDate": "2026-05-06",
+          "url": "https://learn.microsoft.com/azure/well-architected/performance-efficiency/checklist",
+          "relation": "related",
+          "why": "Continuous performance optimization relies on tracking memory and database saturation trends."
+        }
+      ],
+      "chain": [
+        "collector"
+      ],
+      "sources": {
+        "collector": {
+          "kind": "monitor-metrics",
+          "scope": "tenant",
+          "resourceQuery": "resources | where type in~ ('microsoft.web/serverfarms','microsoft.sql/servers/databases') | extend resourceType=tolower(type) | project id, name, subscriptionId, resourceGroup, location, resourceType",
+          "targets": {
+            "microsoft.web/serverfarms": {
+              "metric": "MemoryPercentage"
+            },
+            "microsoft.sql/servers/databases": {
+              "metric": "dtu_consumption_percent"
+            }
+          },
+          "mode": "saturated",
+          "avgThreshold": 75,
+          "maxThreshold": 90
+        }
+      },
+      "proves": "Azure Monitor 90-day daily metrics (UTC, P1D) report average memory/DTU >= 75% or maximum >= 90%.",
+      "doesNotProve": "Whether short sub-day spikes were smoothed by P1D aggregation, or whether vCore SQL databases use CPU/storage metrics instead of DTU.",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "alias": "resource"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "resourceGroup",
+          "type": "string",
+          "alias": "resourceGroup"
+        },
+        {
+          "name": "location",
+          "type": "string"
+        },
+        {
+          "name": "resourceType",
+          "type": "string"
+        },
+        {
+          "name": "metricName",
+          "type": "string"
+        },
+        {
+          "name": "avgUtilization",
+          "type": "number"
+        },
+        {
+          "name": "maxUtilization",
+          "type": "number"
+        },
+        {
+          "name": "sampleDays",
+          "type": "number"
+        }
+      ],
+      "redact": [],
+      "limits": {
+        "maxRows": 5000,
+        "maxPages": 20,
+        "maxParts": 20,
+        "timeoutSec": 30
+      },
+      "requires": [
+        "Reader"
+      ]
+    },
+    {
+      "id": "PE-Q-001",
+      "pillar": "performance",
+      "title": "Performance targets and load tests",
+      "waf": [
+        {
+          "id": "PE:01",
+          "framework": "azure-waf",
+          "docDate": "2026-05-06",
+          "url": "https://learn.microsoft.com/azure/well-architected/performance-efficiency/checklist",
+          "relation": "primary",
+          "why": "Performance targets are a design practice."
+        },
+        {
+          "id": "PE:06",
+          "framework": "azure-waf",
+          "docDate": "2026-05-06",
+          "url": "https://learn.microsoft.com/azure/well-architected/performance-efficiency/checklist",
+          "relation": "related",
+          "why": "Load testing validates the targets."
+        }
+      ],
+      "chain": [
+        "questionnaire"
+      ],
+      "sources": {
+        "questionnaire": {
+          "id": "Q-PE-Q-001",
+          "text": {
+            "en": "Are performance targets defined for each workload, and has a load test been run against them?",
+            "pt-BR": "As metas de desempenho estão definidas para cada carga de trabalho, e um teste de carga foi executado contra elas?"
+          }
+        }
+      },
+      "proves": "The answer of the person who knows the practice.",
+      "doesNotProve": "Whether the targets are met; no API shows it."
+    }
+  ]
+}

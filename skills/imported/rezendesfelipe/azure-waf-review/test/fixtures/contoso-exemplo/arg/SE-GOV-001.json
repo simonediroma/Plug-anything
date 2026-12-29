@@ -1,0 +1,32 @@
+{
+  "left": {
+    "pages": [
+      {
+        "rows": [
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000001",
+            "name": "sub-prod",
+            "subscriptionId": "00000000-0000-0000-0000-000000000001"
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002",
+            "name": "sub-nonprod",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002"
+          }
+        ]
+      }
+    ]
+  },
+  "right": {
+    "pages": [
+      {
+        "rows": [
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000001/providers/Microsoft.Authorization/policyAssignments/baseline",
+            "subscriptionId": "00000000-0000-0000-0000-000000000001"
+          }
+        ]
+      }
+    ]
+  }
+}

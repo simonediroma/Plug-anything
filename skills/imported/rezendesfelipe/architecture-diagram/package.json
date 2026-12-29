@@ -1,0 +1,14 @@
+{
+  "name": "architecture-diagram-engine",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Deterministic draw.io generator of the skill architecture-diagram (OpenSpec change add-azure-waf-review-agent). No runtime dependencies.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node test/run-all.mjs"
+  },
+  "license": "MIT"
+}

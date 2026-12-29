@@ -1,0 +1,69 @@
+{
+  "note": "Synthetic 90-day Azure Monitor metrics.",
+  "byResourceId": {
+    "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-app/providers/Microsoft.Web/serverfarms/asp-prod": {
+      "value": [
+        {
+          "timeseries": [
+            {
+              "data": [
+                {
+                  "average": 82,
+                  "maximum": 94
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Web/serverfarms/asp-np": {
+      "value": [
+        {
+          "timeseries": [
+            {
+              "data": [
+                {
+                  "average": 40,
+                  "maximum": 60
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Web/serverfarms/asp-free": {
+      "value": [
+        {
+          "timeseries": [
+            {
+              "data": [
+                {
+                  "average": 40,
+                  "maximum": 60
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-data/providers/Microsoft.Sql/servers/sql-contoso-prod/databases/sqldb-contoso-prod": {
+      "value": [
+        {
+          "timeseries": [
+            {
+              "data": [
+                {
+                  "average": 40,
+                  "maximum": 60
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

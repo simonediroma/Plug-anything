@@ -1,0 +1,41 @@
+{
+  "note": "Synthetic Microsoft Graph responses for RBAC users (signInActivity and memberOf/$count).",
+  "byUser": {
+    "00000000-0000-0000-0000-000000000101": {
+      "user": {
+        "id": "00000000-0000-0000-0000-000000000101",
+        "signInActivity": {
+          "lastSignInDateTime": "2026-11-23T12:00:00.000Z"
+        }
+      },
+      "groupCount": 3
+    },
+    "00000000-0000-0000-0000-000000000103": {
+      "user": {
+        "id": "00000000-0000-0000-0000-000000000103",
+        "signInActivity": {
+          "lastSignInDateTime": "2026-07-28T12:00:00.000Z"
+        }
+      },
+      "groupCount": 12
+    },
+    "00000000-0000-0000-0000-000000000105": {
+      "user": {
+        "id": "00000000-0000-0000-0000-000000000105",
+        "signInActivity": {
+          "lastSignInDateTime": "2026-11-20T12:00:00.000Z"
+        }
+      },
+      "groupCount": 2
+    },
+    "00000000-0000-0000-0000-000000000106": {
+      "user": {
+        "id": "00000000-0000-0000-0000-000000000106",
+        "signInActivity": {
+          "lastSignInDateTime": "2026-11-15T12:00:00.000Z"
+        }
+      },
+      "groupCount": 4
+    }
+  }
+}

@@ -1,0 +1,875 @@
+{
+  "note": "Synthetic Resource Graph answer of the inventory query.",
+  "violations": {
+    "pages": [
+      {
+        "rows": [
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-hub/providers/Microsoft.Network/azureFirewalls/azfw-hub",
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "resourceGroup": "rg-hub",
+            "rtype": "microsoft.network/azurefirewalls",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-hub/providers/Microsoft.Network/virtualNetworks/vnet-hub/subnets/AzureFirewallSubnet",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-hub/providers/Microsoft.Network/virtualNetworkGateways/vgw-hub",
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "resourceGroup": "rg-hub",
+            "rtype": "microsoft.network/virtualnetworkgateways",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-hub/providers/Microsoft.Network/virtualNetworks/vnet-hub/subnets/GatewaySubnet",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-app/providers/Microsoft.Network/networkInterfaces/nic-app-01",
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "resourceGroup": "rg-app",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-spoke1/providers/Microsoft.Network/virtualNetworks/vnet-spoke1/subnets/snet-app",
+            "vmId": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-app/providers/Microsoft.Compute/virtualMachines/vm-app-01"
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-app/providers/Microsoft.Network/networkInterfaces/nic-app-02",
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "resourceGroup": "rg-app",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-spoke1/providers/Microsoft.Network/virtualNetworks/vnet-spoke1/subnets/snet-app",
+            "vmId": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-app/providers/Microsoft.Compute/virtualMachines/vm-app-02"
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-app/providers/Microsoft.Network/networkInterfaces/nic-app-03",
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "resourceGroup": "rg-app",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-spoke1/providers/Microsoft.Network/virtualNetworks/vnet-spoke1/subnets/snet-app",
+            "vmId": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-app/providers/Microsoft.Compute/virtualMachines/vm-app-03"
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-app/providers/Microsoft.Network/networkInterfaces/nic-app-04",
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "resourceGroup": "rg-app",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-spoke1/providers/Microsoft.Network/virtualNetworks/vnet-spoke1/subnets/snet-app",
+            "vmId": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-app/providers/Microsoft.Compute/virtualMachines/vm-app-04"
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-app/providers/Microsoft.Network/networkInterfaces/nic-app-05",
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "resourceGroup": "rg-app",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-spoke1/providers/Microsoft.Network/virtualNetworks/vnet-spoke1/subnets/snet-app",
+            "vmId": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-app/providers/Microsoft.Compute/virtualMachines/vm-app-05"
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-app/providers/Microsoft.Network/networkInterfaces/nic-app-06",
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "resourceGroup": "rg-app",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-spoke1/providers/Microsoft.Network/virtualNetworks/vnet-spoke1/subnets/snet-app",
+            "vmId": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-app/providers/Microsoft.Compute/virtualMachines/vm-app-06"
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-001",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-002",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-003",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-004",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-005",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-006",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-007",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-008",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-009",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-010",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-011",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-012",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-013",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-014",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-015",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-016",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-017",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-018",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-019",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-020",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-021",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-022",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-023",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-024",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-025",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-026",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-027",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-028",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-029",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-030",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-031",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-032",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-033",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-034",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-035",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-036",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-037",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-038",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-039",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-040",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-041",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-042",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-043",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-044",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-045",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-046",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-047",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-048",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-049",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-050",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-051",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-052",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-053",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-054",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-055",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-056",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-057",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-058",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-059",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-060",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-061",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-062",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-063",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-064",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-065",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-066",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-067",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-068",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-069",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-070",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-071",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-072",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-073",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-074",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-075",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-076",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-077",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-078",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-079",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-080",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-081",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-082",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-083",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-084",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-085",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-086",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-087",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-088",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-089",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-090",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-091",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-092",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-093",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-094",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-095",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-096",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-097",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-098",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-099",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Network/networkInterfaces/nic-np-100",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "rtype": "microsoft.network/networkinterfaces",
+            "subnetId": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2/subnets/snet-np",
+            "vmId": ""
+          }
+        ]
+      }
+    ]
+  }
+}

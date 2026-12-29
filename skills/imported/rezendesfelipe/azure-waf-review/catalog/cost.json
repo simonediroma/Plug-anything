@@ -1,0 +1,1235 @@
+{
+  "pillar": "cost",
+  "checks": [
+    {
+      "id": "CO-ORP-001",
+      "pillar": "cost",
+      "title": "Unattached managed disks",
+      "waf": [
+        {
+          "id": "CO:07",
+          "framework": "azure-waf",
+          "docDate": "2025-10-30",
+          "url": "https://learn.microsoft.com/azure/well-architected/cost-optimization/checklist",
+          "relation": "primary",
+          "why": "An unattached disk is a component that costs without serving."
+        }
+      ],
+      "chain": [
+        "collector"
+      ],
+      "sources": {
+        "collector": {
+          "kind": "arg",
+          "scope": "tenant",
+          "evaluated": "resources | where type =~ 'microsoft.compute/disks' | summarize n=count()",
+          "violations": "resources | where type =~ 'microsoft.compute/disks' | where isempty(managedBy) and tostring(properties.diskState) =~ 'Unattached' | project id, name, subscriptionId, resourceGroup, location, diskSizeGb=tolong(properties.diskSizeGB), diskState=tostring(properties.diskState)"
+        }
+      },
+      "proves": "The managed disk has no owner VM and its state is Unattached.",
+      "doesNotProve": "How much it costs, or whether someone keeps it on purpose (for example a snapshot source).",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "alias": "resource"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "resourceGroup",
+          "type": "string",
+          "alias": "resourceGroup"
+        },
+        {
+          "name": "location",
+          "type": "string"
+        },
+        {
+          "name": "diskSizeGb",
+          "type": "number",
+          "source": "properties.diskSizeGB"
+        },
+        {
+          "name": "diskState",
+          "type": "string",
+          "source": "properties.diskState"
+        }
+      ],
+      "redact": [],
+      "limits": {
+        "maxRows": 20000,
+        "maxPages": 20,
+        "maxParts": 40,
+        "timeoutSec": 30
+      },
+      "requires": [
+        "Reader"
+      ]
+    },
+    {
+      "id": "CO-ORP-002",
+      "pillar": "cost",
+      "title": "Public IP addresses not associated",
+      "waf": [
+        {
+          "id": "CO:07",
+          "framework": "azure-waf",
+          "docDate": "2025-10-30",
+          "url": "https://learn.microsoft.com/azure/well-architected/cost-optimization/checklist",
+          "relation": "primary",
+          "why": "An unassociated address is a component that costs without serving."
+        }
+      ],
+      "chain": [
+        "collector"
+      ],
+      "sources": {
+        "collector": {
+          "kind": "arg",
+          "scope": "tenant",
+          "evaluated": "resources | where type =~ 'microsoft.network/publicipaddresses' | summarize n=count()",
+          "violations": "resources | where type =~ 'microsoft.network/publicipaddresses' | where isnull(properties.ipConfiguration) | project id, name, subscriptionId, resourceGroup, location, allocation=tostring(properties.publicIPAllocationMethod)"
+        }
+      },
+      "proves": "The public IP address has no IP configuration.",
+      "doesNotProve": "How much it costs, or whether a DNS record points at it.",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "alias": "resource"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "resourceGroup",
+          "type": "string",
+          "alias": "resourceGroup"
+        },
+        {
+          "name": "location",
+          "type": "string"
+        },
+        {
+          "name": "allocation",
+          "type": "string",
+          "source": "properties.publicIPAllocationMethod"
+        }
+      ],
+      "redact": [],
+      "limits": {
+        "maxRows": 20000,
+        "maxPages": 20,
+        "maxParts": 40,
+        "timeoutSec": 30
+      },
+      "requires": [
+        "Reader"
+      ]
+    },
+    {
+      "id": "CO-ORP-003",
+      "pillar": "cost",
+      "title": "Unattached network interfaces",
+      "waf": [
+        {
+          "id": "CO:07",
+          "framework": "azure-waf",
+          "docDate": "2025-10-30",
+          "url": "https://learn.microsoft.com/azure/well-architected/cost-optimization/checklist",
+          "relation": "primary",
+          "why": "Unattached network interfaces clutter address space and can retain paid public IPs."
+        }
+      ],
+      "chain": [
+        "collector"
+      ],
+      "sources": {
+        "collector": {
+          "kind": "arg",
+          "scope": "tenant",
+          "evaluated": "resources | where type =~ 'microsoft.network/networkinterfaces' | summarize n=count()",
+          "violations": "resources | where type =~ 'microsoft.network/networkinterfaces' | where isnull(properties.virtualMachine) | project id, name, subscriptionId, resourceGroup, location"
+        }
+      },
+      "proves": "The network interface has no attached virtualMachine property.",
+      "doesNotProve": "Whether it is attached to a Private Endpoint or kept intentionally for a standby VM.",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "alias": "resource"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "resourceGroup",
+          "type": "string",
+          "alias": "resourceGroup"
+        },
+        {
+          "name": "location",
+          "type": "string"
+        }
+      ],
+      "redact": [],
+      "limits": {
+        "maxRows": 20000,
+        "maxPages": 20,
+        "maxParts": 40,
+        "timeoutSec": 30
+      },
+      "requires": [
+        "Reader"
+      ]
+    },
+    {
+      "id": "CO-ORP-004",
+      "pillar": "cost",
+      "title": "Unassociated network security groups",
+      "waf": [
+        {
+          "id": "CO:14",
+          "framework": "azure-waf",
+          "docDate": "2025-10-30",
+          "url": "https://learn.microsoft.com/azure/well-architected/cost-optimization/checklist",
+          "relation": "related",
+          "why": "Unused network security groups add operational clutter without serving any subnet or NIC."
+        }
+      ],
+      "chain": [
+        "collector"
+      ],
+      "sources": {
+        "collector": {
+          "kind": "arg",
+          "scope": "tenant",
+          "evaluated": "resources | where type =~ 'microsoft.network/networksecuritygroups' | summarize n=count()",
+          "violations": "resources | where type =~ 'microsoft.network/networksecuritygroups' | where (isnull(properties.subnets) or array_length(properties.subnets) == 0) and (isnull(properties.networkInterfaces) or array_length(properties.networkInterfaces) == 0) | project id, name, subscriptionId, resourceGroup, location"
+        }
+      },
+      "proves": "The network security group has no associated subnets and no associated network interfaces.",
+      "doesNotProve": "Whether it is reserved as a template or pending deployment.",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "alias": "resource"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "resourceGroup",
+          "type": "string",
+          "alias": "resourceGroup"
+        },
+        {
+          "name": "location",
+          "type": "string"
+        }
+      ],
+      "redact": [],
+      "limits": {
+        "maxRows": 20000,
+        "maxPages": 20,
+        "maxParts": 40,
+        "timeoutSec": 30
+      },
+      "requires": [
+        "Reader"
+      ]
+    },
+    {
+      "id": "CO-ORP-005",
+      "pillar": "cost",
+      "title": "Empty App Service plans",
+      "waf": [
+        {
+          "id": "CO:07",
+          "framework": "azure-waf",
+          "docDate": "2025-10-30",
+          "url": "https://learn.microsoft.com/azure/well-architected/cost-optimization/checklist",
+          "relation": "primary",
+          "why": "An App Service plan with zero hosted apps still bills for its compute instances."
+        }
+      ],
+      "chain": [
+        "collector"
+      ],
+      "sources": {
+        "collector": {
+          "kind": "arg",
+          "scope": "tenant",
+          "evaluated": "resources | where type =~ 'microsoft.web/serverfarms' | summarize n=count()",
+          "violations": "resources | where type =~ 'microsoft.web/serverfarms' | where toint(properties.numberOfSites) == 0 | project id, name, subscriptionId, resourceGroup, location, skuName=tostring(sku.name), numberOfSites=tolong(properties.numberOfSites)"
+        }
+      },
+      "proves": "The App Service plan reports numberOfSites equal to zero.",
+      "doesNotProve": "How much it costs (Free tier plans also have zero sites), or whether it is kept as a warm deployment target.",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "alias": "resource"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "resourceGroup",
+          "type": "string",
+          "alias": "resourceGroup"
+        },
+        {
+          "name": "location",
+          "type": "string"
+        },
+        {
+          "name": "skuName",
+          "type": "string",
+          "source": "sku.name"
+        },
+        {
+          "name": "numberOfSites",
+          "type": "number",
+          "source": "properties.numberOfSites"
+        }
+      ],
+      "redact": [],
+      "limits": {
+        "maxRows": 20000,
+        "maxPages": 20,
+        "maxParts": 40,
+        "timeoutSec": 30
+      },
+      "requires": [
+        "Reader"
+      ]
+    },
+    {
+      "id": "CO-ORP-006",
+      "pillar": "cost",
+      "title": "Load Balancers with empty backend address pools",
+      "waf": [
+        {
+          "id": "CO:07",
+          "framework": "azure-waf",
+          "docDate": "2025-10-30",
+          "url": "https://learn.microsoft.com/azure/well-architected/cost-optimization/checklist",
+          "relation": "primary",
+          "why": "Standard Load Balancers incur fixed hourly and rule charges even with no backend pool targets."
+        }
+      ],
+      "chain": [
+        "collector"
+      ],
+      "sources": {
+        "collector": {
+          "kind": "arg",
+          "scope": "tenant",
+          "evaluated": "resources | where type =~ 'microsoft.network/loadbalancers' | summarize n=count()",
+          "violations": "resources | where type =~ 'microsoft.network/loadbalancers' | where isnull(properties.backendAddressPools) or array_length(properties.backendAddressPools) == 0 | project id, name, subscriptionId, resourceGroup, location, skuName=tostring(sku.name)"
+        }
+      },
+      "proves": "The Load Balancer has no backend address pools.",
+      "doesNotProve": "Whether it is a Basic SKU (no hourly charge) or staged for an upcoming deployment.",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "alias": "resource"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "resourceGroup",
+          "type": "string",
+          "alias": "resourceGroup"
+        },
+        {
+          "name": "location",
+          "type": "string"
+        },
+        {
+          "name": "skuName",
+          "type": "string",
+          "source": "sku.name"
+        }
+      ],
+      "redact": [],
+      "limits": {
+        "maxRows": 20000,
+        "maxPages": 20,
+        "maxParts": 40,
+        "timeoutSec": 30
+      },
+      "requires": [
+        "Reader"
+      ]
+    },
+    {
+      "id": "CO-VM-001",
+      "pillar": "cost",
+      "title": "Deallocated virtual machines still retaining disks and IPs",
+      "waf": [
+        {
+          "id": "CO:07",
+          "framework": "azure-waf",
+          "docDate": "2025-10-30",
+          "url": "https://learn.microsoft.com/azure/well-architected/cost-optimization/checklist",
+          "relation": "primary",
+          "why": "Deallocated VMs stop compute billing but continue incurring storage and static IP costs."
+        }
+      ],
+      "chain": [
+        "collector"
+      ],
+      "sources": {
+        "collector": {
+          "kind": "arg",
+          "scope": "tenant",
+          "evaluated": "resources | where type =~ 'microsoft.compute/virtualmachines' | summarize n=count()",
+          "violations": "resources | where type =~ 'microsoft.compute/virtualmachines' | where tostring(properties.extended.instanceView.powerState.code) =~ 'PowerState/deallocated' | project id, name, subscriptionId, resourceGroup, location, powerState=tostring(properties.extended.instanceView.powerState.code)"
+        }
+      },
+      "proves": "The virtual machine instance view reports PowerState/deallocated.",
+      "doesNotProve": "Whether the VM is intentionally kept deallocated for DR/standby, scheduled off-hours, or batch processing.",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "alias": "resource"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "resourceGroup",
+          "type": "string",
+          "alias": "resourceGroup"
+        },
+        {
+          "name": "location",
+          "type": "string"
+        },
+        {
+          "name": "powerState",
+          "type": "string",
+          "source": "properties.extended.instanceView.powerState.code"
+        }
+      ],
+      "redact": [],
+      "limits": {
+        "maxRows": 20000,
+        "maxPages": 20,
+        "maxParts": 40,
+        "timeoutSec": 30
+      },
+      "requires": [
+        "Reader"
+      ]
+    },
+    {
+      "id": "CO-SNP-001",
+      "pillar": "cost",
+      "title": "Standalone managed snapshots for cleanup review",
+      "waf": [
+        {
+          "id": "CO:10",
+          "framework": "azure-waf",
+          "docDate": "2025-10-30",
+          "url": "https://learn.microsoft.com/azure/well-architected/cost-optimization/checklist",
+          "relation": "primary",
+          "why": "Accumulated standalone snapshots incur ongoing storage charges if not pruned by lifecycle rules."
+        }
+      ],
+      "chain": [
+        "collector"
+      ],
+      "sources": {
+        "collector": {
+          "kind": "arg",
+          "scope": "tenant",
+          "evaluated": "resources | where type =~ 'microsoft.compute/snapshots' | summarize n=count()",
+          "violations": "resources | where type =~ 'microsoft.compute/snapshots' | project id, name, subscriptionId, resourceGroup, location, diskSizeGb=tolong(properties.diskSizeGB)"
+        }
+      },
+      "proves": "A standalone managed snapshot exists in the evaluated scope.",
+      "doesNotProve": "Whether the snapshot is intentionally retained for backup, compliance, or pre-change recovery.",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "alias": "resource"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "resourceGroup",
+          "type": "string",
+          "alias": "resourceGroup"
+        },
+        {
+          "name": "location",
+          "type": "string"
+        },
+        {
+          "name": "diskSizeGb",
+          "type": "number",
+          "source": "properties.diskSizeGB"
+        }
+      ],
+      "redact": [],
+      "limits": {
+        "maxRows": 20000,
+        "maxPages": 20,
+        "maxParts": 40,
+        "timeoutSec": 30
+      },
+      "requires": [
+        "Reader"
+      ]
+    },
+    {
+      "id": "CO-DUP-001",
+      "pillar": "cost",
+      "title": "Possibly duplicate resources sharing name and type",
+      "waf": [
+        {
+          "id": "CO:14",
+          "framework": "azure-waf",
+          "docDate": "2025-10-30",
+          "url": "https://learn.microsoft.com/azure/well-architected/cost-optimization/checklist",
+          "relation": "related",
+          "why": "Resources sharing the same name and type across scopes may indicate forgotten copies that can be consolidated."
+        }
+      ],
+      "chain": [
+        "collector"
+      ],
+      "sources": {
+        "collector": {
+          "kind": "arg",
+          "scope": "tenant",
+          "evaluated": "resources | summarize n=count()",
+          "violations": "resources | extend dupKey=strcat(tolower(name),'|',tolower(type)) | join kind=inner (resources | extend dupKey=strcat(tolower(name),'|',tolower(type)) | summarize dupCount=count() by dupKey | where dupCount > 1 | project dupKey) on dupKey | extend resourceType=tolower(type) | project id, name, subscriptionId, resourceGroup, location, resourceType"
+        }
+      },
+      "proves": "More than one resource in the evaluated scope shares the exact same lower-cased name and resource type.",
+      "doesNotProve": "That the resources are actually redundant: intentional multi-region HA, blue-green, or multi-environment deployments require human confirmation. If the right side of the join were cut by a limit that is not documented, duplicates could be missed (not verified; manual test M-3).",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "alias": "resource"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "resourceGroup",
+          "type": "string",
+          "alias": "resourceGroup"
+        },
+        {
+          "name": "location",
+          "type": "string"
+        },
+        {
+          "name": "resourceType",
+          "type": "string",
+          "source": "tolower(type)"
+        }
+      ],
+      "redact": [],
+      "limits": {
+        "maxRows": 20000,
+        "maxPages": 20,
+        "maxParts": 40,
+        "timeoutSec": 30
+      },
+      "requires": [
+        "Reader"
+      ]
+    },
+    {
+      "id": "CO-STG-001",
+      "pillar": "cost",
+      "title": "Legacy Storage Account v1 (kind Storage)",
+      "waf": [
+        {
+          "id": "CO:07",
+          "framework": "azure-waf",
+          "docDate": "2025-10-30",
+          "url": "https://learn.microsoft.com/azure/well-architected/cost-optimization/checklist",
+          "relation": "related",
+          "why": "General-purpose v1 storage accounts lack modern tiering and lifecycle management features."
+        }
+      ],
+      "chain": [
+        "collector"
+      ],
+      "sources": {
+        "collector": {
+          "kind": "arg",
+          "scope": "tenant",
+          "evaluated": "resources | where type =~ 'microsoft.storage/storageaccounts' | summarize n=count()",
+          "violations": "resources | where type =~ 'microsoft.storage/storageaccounts' | where kind =~ 'Storage' | project id, name, subscriptionId, resourceGroup, location, accountKind=tostring(kind)"
+        }
+      },
+      "proves": "The storage account has kind equal to Storage (general-purpose v1).",
+      "doesNotProve": "Whether upgrading to StorageV2 would lower or raise transaction costs for the specific access pattern.",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "alias": "resource"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "resourceGroup",
+          "type": "string",
+          "alias": "resourceGroup"
+        },
+        {
+          "name": "location",
+          "type": "string"
+        },
+        {
+          "name": "accountKind",
+          "type": "string",
+          "source": "kind"
+        }
+      ],
+      "redact": [],
+      "limits": {
+        "maxRows": 20000,
+        "maxPages": 20,
+        "maxParts": 40,
+        "timeoutSec": 30
+      },
+      "requires": [
+        "Reader"
+      ]
+    },
+    {
+      "id": "CO-MON-001",
+      "pillar": "cost",
+      "title": "Underutilized IaaS and PaaS resources over 90 days (Azure Monitor)",
+      "waf": [
+        {
+          "id": "CO:07",
+          "framework": "azure-waf",
+          "docDate": "2025-10-30",
+          "url": "https://learn.microsoft.com/azure/well-architected/cost-optimization/checklist",
+          "relation": "primary",
+          "why": "90-day utilization metrics identify oversized compute and database resources."
+        },
+        {
+          "id": "CO:12",
+          "framework": "azure-waf",
+          "docDate": "2025-10-30",
+          "url": "https://learn.microsoft.com/azure/well-architected/cost-optimization/checklist",
+          "relation": "related",
+          "why": "Low sustained utilization indicates opportunities to right-size or scale down."
+        }
+      ],
+      "chain": [
+        "collector"
+      ],
+      "sources": {
+        "collector": {
+          "kind": "monitor-metrics",
+          "scope": "tenant",
+          "resourceQuery": "resources | where type in~ ('microsoft.compute/virtualmachines','microsoft.compute/virtualmachinescalesets','microsoft.web/serverfarms','microsoft.sql/servers/databases') | extend resourceType=tolower(type) | project id, name, subscriptionId, resourceGroup, location, resourceType",
+          "targets": {
+            "microsoft.compute/virtualmachines": {
+              "metric": "Percentage CPU"
+            },
+            "microsoft.compute/virtualmachinescalesets": {
+              "metric": "Percentage CPU"
+            },
+            "microsoft.web/serverfarms": {
+              "metric": "CpuPercentage"
+            },
+            "microsoft.sql/servers/databases": {
+              "metric": "cpu_percent"
+            }
+          },
+          "mode": "underutilized",
+          "avgThreshold": 5,
+          "maxThreshold": 10
+        }
+      },
+      "proves": "Azure Monitor 90-day daily metrics (UTC, P1D) report average CPU <= 5% and maximum CPU <= 10%.",
+      "doesNotProve": "Memory, disk IOPS, or licensing constraints that may require the current SKU, or bursty sub-day spikes averaged out by P1D.",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "alias": "resource"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "resourceGroup",
+          "type": "string",
+          "alias": "resourceGroup"
+        },
+        {
+          "name": "location",
+          "type": "string"
+        },
+        {
+          "name": "resourceType",
+          "type": "string"
+        },
+        {
+          "name": "metricName",
+          "type": "string"
+        },
+        {
+          "name": "avgUtilization",
+          "type": "number"
+        },
+        {
+          "name": "maxUtilization",
+          "type": "number"
+        },
+        {
+          "name": "sampleDays",
+          "type": "number"
+        }
+      ],
+      "redact": [],
+      "limits": {
+        "maxRows": 5000,
+        "maxPages": 20,
+        "maxParts": 20,
+        "timeoutSec": 30
+      },
+      "requires": [
+        "Reader"
+      ]
+    },
+    {
+      "id": "CO-ADV-001",
+      "pillar": "cost",
+      "title": "Advisor cost recommendations",
+      "waf": [
+        {
+          "id": "CO:07",
+          "framework": "azure-waf",
+          "docDate": "2025-10-30",
+          "url": "https://learn.microsoft.com/azure/well-architected/cost-optimization/checklist",
+          "relation": "related",
+          "why": "Advisor cost recommendations point at components to optimize."
+        }
+      ],
+      "chain": [
+        "collector"
+      ],
+      "sources": {
+        "collector": {
+          "kind": "arg",
+          "scope": "tenant",
+          "evaluated": "advisorresources | where type =~ 'microsoft.advisor/recommendations' | where tostring(properties.category) =~ 'Cost' | summarize n=count()",
+          "violations": "advisorresources | where type =~ 'microsoft.advisor/recommendations' | where tostring(properties.category) =~ 'Cost' | project id, subscriptionId, impact=tostring(properties.impact), problem=tostring(properties.shortDescription.problem)"
+        }
+      },
+      "proves": "Azure Advisor lists a recommendation in the Cost category for the resource.",
+      "doesNotProve": "Savings in money (no Cost Management data in v1), or that the recommendation is right for the workload.",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "impact",
+          "type": "enum",
+          "values": [
+            "High",
+            "Medium",
+            "Low"
+          ],
+          "source": "properties.impact"
+        },
+        {
+          "name": "problem",
+          "type": "string",
+          "source": "properties.shortDescription.problem"
+        }
+      ],
+      "redact": [],
+      "limits": {
+        "maxRows": 20000,
+        "maxPages": 20,
+        "maxParts": 40,
+        "timeoutSec": 30
+      },
+      "requires": [
+        "Reader"
+      ]
+    },
+    {
+      "id": "CO-TAG-001",
+      "pillar": "cost",
+      "title": "Resources without a cost center tag",
+      "waf": [
+        {
+          "id": "CO:02",
+          "framework": "azure-waf",
+          "docDate": "2025-10-30",
+          "url": "https://learn.microsoft.com/azure/well-architected/cost-optimization/checklist",
+          "relation": "related",
+          "why": "Tags are one input of a cost allocation model; this is a supporting measure, not a mapping to CO:04."
+        },
+        {
+          "id": "CO:03",
+          "framework": "azure-waf",
+          "docDate": "2025-10-30",
+          "url": "https://learn.microsoft.com/azure/well-architected/cost-optimization/checklist",
+          "relation": "related",
+          "why": "They feed the cost data that is reviewed."
+        }
+      ],
+      "chain": [
+        "collector"
+      ],
+      "sources": {
+        "collector": {
+          "kind": "arg",
+          "scope": "tenant",
+          "evaluated": "resources | summarize n=count()",
+          "violations": "resources | where isempty(tostring(tags['costcenter'])) | project id, name, subscriptionId, resourceGroup, location, owner=tostring(tags['owner'])"
+        }
+      },
+      "proves": "The resource has no non-empty tag named costcenter.",
+      "doesNotProve": "That cost is allocated correctly, or that the tag value is right. The tag key is matched exactly as costcenter (Resource Graph compares tag names case-sensitively), so a tag named CostCenter is reported as missing; the evaluated count is every resource of the table, including types that cannot carry tags, so the failing count is an upper bound. The owner tag value is pseudonymized by a hash, never shown.",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "alias": "resource"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "resourceGroup",
+          "type": "string",
+          "alias": "resourceGroup"
+        },
+        {
+          "name": "location",
+          "type": "string"
+        },
+        {
+          "name": "owner",
+          "type": "string",
+          "tagKey": "owner",
+          "source": "tags['owner']"
+        }
+      ],
+      "redact": [],
+      "limits": {
+        "maxRows": 20000,
+        "maxPages": 20,
+        "maxParts": 40,
+        "timeoutSec": 30
+      },
+      "requires": [
+        "Reader"
+      ]
+    },
+    {
+      "id": "CO-AHB-001",
+      "pillar": "cost",
+      "title": "Windows virtual machines without Azure Hybrid Benefit",
+      "waf": [
+        {
+          "id": "CO:05",
+          "framework": "azure-waf",
+          "docDate": "2025-10-30",
+          "url": "https://learn.microsoft.com/azure/well-architected/cost-optimization/checklist",
+          "relation": "primary",
+          "why": "Azure Hybrid Benefit applies existing Windows Server licenses with Software Assurance to reduce VM compute rates."
+        },
+        {
+          "id": "CO:07",
+          "framework": "azure-waf",
+          "docDate": "2025-10-30",
+          "url": "https://learn.microsoft.com/azure/well-architected/cost-optimization/checklist",
+          "relation": "related",
+          "why": "Licensing choices directly affect per-VM component costs."
+        }
+      ],
+      "chain": [
+        "collector"
+      ],
+      "sources": {
+        "collector": {
+          "kind": "arg",
+          "scope": "tenant",
+          "evaluated": "resources | where type =~ 'microsoft.compute/virtualmachines' | where tostring(properties.storageProfile.osDisk.osType) =~ 'Windows' | summarize n=count()",
+          "violations": "resources | where type =~ 'microsoft.compute/virtualmachines' | where tostring(properties.storageProfile.osDisk.osType) =~ 'Windows' and isempty(properties.licenseType) | project id, name, subscriptionId, resourceGroup, location, osType=tostring(properties.storageProfile.osDisk.osType)"
+        }
+      },
+      "proves": "The Windows virtual machine has an empty licenseType, indicating Azure Hybrid Benefit is not enabled.",
+      "doesNotProve": "Whether the organization holds eligible Windows Server licenses with Software Assurance or CSP subscription benefits.",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "alias": "resource"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "resourceGroup",
+          "type": "string",
+          "alias": "resourceGroup"
+        },
+        {
+          "name": "location",
+          "type": "string"
+        },
+        {
+          "name": "osType",
+          "type": "string",
+          "source": "properties.storageProfile.osDisk.osType"
+        }
+      ],
+      "redact": [],
+      "limits": {
+        "maxRows": 20000,
+        "maxPages": 20,
+        "maxParts": 40,
+        "timeoutSec": 30
+      },
+      "requires": [
+        "Reader"
+      ]
+    },
+    {
+      "id": "CO-PRK-001",
+      "pillar": "cost",
+      "title": "Virtual machines without an auto-shutdown schedule",
+      "waf": [
+        {
+          "id": "CO:08",
+          "framework": "azure-waf",
+          "docDate": "2025-10-30",
+          "url": "https://learn.microsoft.com/azure/well-architected/cost-optimization/checklist",
+          "relation": "primary",
+          "why": "Parking non-production or intermittent VMs outside business hours reduces environment costs."
+        },
+        {
+          "id": "CO:12",
+          "framework": "azure-waf",
+          "docDate": "2025-10-30",
+          "url": "https://learn.microsoft.com/azure/well-architected/cost-optimization/checklist",
+          "relation": "related",
+          "why": "Scheduled shutdown aligns compute capacity to active usage hours."
+        }
+      ],
+      "chain": [
+        "collector"
+      ],
+      "sources": {
+        "collector": {
+          "kind": "arg",
+          "scope": "tenant",
+          "evaluated": "resources | where type =~ 'microsoft.compute/virtualmachines' | summarize n=count()",
+          "violations": "resources | where type =~ 'microsoft.compute/virtualmachines' | extend vmKey=tolower(id) | join kind=leftouter (resources | where type =~ 'microsoft.devtestlab/schedules' | where tostring(properties.taskType) =~ 'ComputeVmShutdownTask' | extend vmKey=tolower(tostring(properties.targetResourceId)), hitR='y' | project vmKey, hitR) on vmKey | where isempty(hitR) | project id, name, subscriptionId, resourceGroup, location"
+        }
+      },
+      "proves": "No microsoft.devtestlab/schedules ComputeVmShutdownTask resource targets the virtual machine.",
+      "doesNotProve": "That auto-shutdown is appropriate: 24x7 production VMs are intentionally always-on, and external automation (Azure Automation, Logic Apps, FinOps runbooks) is not detected here. If the right side of the join were cut by a limit that is not documented, VMs would be reported as unscheduled for the wrong reason (not verified; manual test M-3).",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "alias": "resource"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "resourceGroup",
+          "type": "string",
+          "alias": "resourceGroup"
+        },
+        {
+          "name": "location",
+          "type": "string"
+        }
+      ],
+      "redact": [],
+      "limits": {
+        "maxRows": 20000,
+        "maxPages": 20,
+        "maxParts": 40,
+        "timeoutSec": 30
+      },
+      "requires": [
+        "Reader"
+      ]
+    },
+    {
+      "id": "CO-BUD-001",
+      "pillar": "cost",
+      "title": "Subscriptions without Cost Management budgets",
+      "waf": [
+        {
+          "id": "CO:04",
+          "framework": "azure-waf",
+          "docDate": "2025-10-30",
+          "url": "https://learn.microsoft.com/azure/well-architected/cost-optimization/checklist",
+          "relation": "primary",
+          "why": "Cost Management budgets establish spending guardrails and alert thresholds at subscription scope."
+        }
+      ],
+      "chain": [
+        "collector"
+      ],
+      "sources": {
+        "collector": {
+          "kind": "rest-get",
+          "scope": "subscription",
+          "url": "https://management.azure.com/subscriptions/{subscriptionId}/providers/Microsoft.Consumption/budgets?api-version=2023-11-01",
+          "violationWhen": "empty-value"
+        }
+      },
+      "proves": "The Microsoft.Consumption/budgets list of the subscription is empty.",
+      "doesNotProve": "Whether budgets are defined at a management group or billing account scope, or whether alerts are routed to an active channel.",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        }
+      ],
+      "redact": [],
+      "limits": {
+        "maxRows": 20000,
+        "maxPages": 20,
+        "maxParts": 40,
+        "timeoutSec": 30
+      },
+      "requires": [
+        "Reader"
+      ]
+    },
+    {
+      "id": "CO-FIN-001",
+      "pillar": "cost",
+      "title": "Subscriptions without Cost Management exports",
+      "waf": [
+        {
+          "id": "CO:03",
+          "framework": "azure-waf",
+          "docDate": "2025-10-30",
+          "url": "https://learn.microsoft.com/azure/well-architected/cost-optimization/checklist",
+          "relation": "primary",
+          "why": "Scheduled Cost Management exports feed FinOps hubs and ongoing cost data collection."
+        }
+      ],
+      "chain": [
+        "collector"
+      ],
+      "sources": {
+        "collector": {
+          "kind": "rest-get",
+          "scope": "subscription",
+          "url": "https://management.azure.com/subscriptions/{subscriptionId}/providers/Microsoft.CostManagement/exports?api-version=2023-08-01",
+          "violationWhen": "empty-value"
+        }
+      },
+      "proves": "The Microsoft.CostManagement/exports list of the subscription is empty.",
+      "doesNotProve": "Whether exports are configured at the billing account, enrollment, or management group scope.",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        }
+      ],
+      "redact": [],
+      "limits": {
+        "maxRows": 20000,
+        "maxPages": 20,
+        "maxParts": 40,
+        "timeoutSec": 30
+      },
+      "requires": [
+        "Reader"
+      ]
+    },
+    {
+      "id": "CO-RSV-001",
+      "pillar": "cost",
+      "title": "Reservations and savings plans",
+      "waf": [
+        {
+          "id": "CO:05",
+          "framework": "azure-waf",
+          "docDate": "2025-10-30",
+          "url": "https://learn.microsoft.com/azure/well-architected/cost-optimization/checklist",
+          "relation": "primary",
+          "why": "Committed-use rates are a way to get better prices."
+        }
+      ],
+      "chain": [],
+      "noApi": "Reservations are a billing API (Microsoft.Capacity, Cost Management) that v1 does not call.",
+      "sources": {},
+      "proves": "Nothing: v1 has no source for it.",
+      "doesNotProve": "Everything; reservations and savings plans are not in Resource Graph and Cost Management is out of scope in v1."
+    },
+    {
+      "id": "CO-Q-001",
+      "pillar": "cost",
+      "title": "Budgets and spending alerts",
+      "waf": [
+        {
+          "id": "CO:03",
+          "framework": "azure-waf",
+          "docDate": "2025-10-30",
+          "url": "https://learn.microsoft.com/azure/well-architected/cost-optimization/checklist",
+          "relation": "primary",
+          "why": "Alerts at budget thresholds are part of collecting and reviewing cost data."
+        },
+        {
+          "id": "CO:04",
+          "framework": "azure-waf",
+          "docDate": "2025-10-30",
+          "url": "https://learn.microsoft.com/azure/well-architected/cost-optimization/checklist",
+          "relation": "related",
+          "why": "A budget can act as a spending guardrail."
+        }
+      ],
+      "chain": [
+        "questionnaire"
+      ],
+      "sources": {
+        "questionnaire": {
+          "id": "Q-CO-Q-001",
+          "text": {
+            "en": "Are budgets with alerts defined for each subscription or workload, and who receives the alerts?",
+            "pt-BR": "Existem orçamentos com alertas definidos para cada assinatura ou carga de trabalho, e quem recebe os alertas?"
+          }
+        }
+      },
+      "proves": "The answer of the person who knows the practice.",
+      "doesNotProve": "The amounts or the alert routing; Cost Management is not read in v1."
+    }
+  ]
+}

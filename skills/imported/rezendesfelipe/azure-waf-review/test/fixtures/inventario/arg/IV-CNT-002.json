@@ -1,0 +1,81 @@
+{
+  "note": "Synthetic Resource Graph answer of the inventory query.",
+  "violations": {
+    "pages": [
+      {
+        "rows": [
+          {
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "type": "microsoft.network/virtualnetworks",
+            "n": 2
+          },
+          {
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "type": "microsoft.network/networksecuritygroups",
+            "n": 1
+          },
+          {
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "type": "microsoft.network/azurefirewalls",
+            "n": 1
+          },
+          {
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "type": "microsoft.network/virtualnetworkgateways",
+            "n": 1
+          },
+          {
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "type": "microsoft.network/privatednszones",
+            "n": 1
+          },
+          {
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "type": "microsoft.network/privateendpoints",
+            "n": 1
+          },
+          {
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "type": "microsoft.sql/servers",
+            "n": 1
+          },
+          {
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "type": "microsoft.compute/virtualmachines",
+            "n": 6
+          },
+          {
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "type": "microsoft.network/networkinterfaces",
+            "n": 6
+          },
+          {
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "type": "microsoft.compute/disks",
+            "n": 6
+          },
+          {
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "type": "microsoft.network/virtualnetworks",
+            "n": 1
+          },
+          {
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "type": "microsoft.compute/virtualmachines",
+            "n": 100
+          },
+          {
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "type": "microsoft.network/networkinterfaces",
+            "n": 100
+          },
+          {
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "type": "microsoft.compute/disks",
+            "n": 90
+          }
+        ]
+      }
+    ]
+  }
+}

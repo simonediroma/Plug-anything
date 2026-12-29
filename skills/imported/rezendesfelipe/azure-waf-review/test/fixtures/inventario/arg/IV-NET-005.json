@@ -1,0 +1,17 @@
+{
+  "note": "Synthetic Resource Graph answer of the inventory query.",
+  "violations": {
+    "pages": [
+      {
+        "rows": [
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-data/providers/Microsoft.Network/privateEndpoints/pe-sql",
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "resourceGroup": "rg-data",
+            "targetId": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-data/providers/Microsoft.Sql/servers/sql-contoso"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "note": "Synthetic Resource Graph answer. Rows of the violations query may carry extra fields; the engine must drop them.",
+  "evaluated": {
+    "pages": [
+      {
+        "rows": [
+          {
+            "n": 6
+          }
+        ]
+      }
+    ]
+  },
+  "violations": {
+    "pages": [
+      {
+        "rows": [
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-app/providers/Microsoft.Authorization/roleAssignments/00000000-0000-0000-0000-000000000706",
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "principalId": "00000000-0000-0000-0000-000000000106",
+            "principalType": "User",
+            "roleName": "Contributor",
+            "roleDefinitionId": "/subscriptions/00000000-0000-0000-0000-000000000001/providers/Microsoft.Authorization/roleDefinitions/00000000-0000-0000-0000-000000000902",
+            "scope": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-app"
+          }
+        ]
+      }
+    ]
+  }
+}

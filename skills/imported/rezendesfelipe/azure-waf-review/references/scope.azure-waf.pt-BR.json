@@ -1,0 +1,34 @@
+{
+  "lang": "pt-BR",
+  "in": [
+    "*.jsonl",
+    "Revisão Well-Architected dos cinco pilares (Confiabilidade, Segurança, Otimização de custos, Excelência operacional e Eficiência de desempenho) sobre o que o coletor de somente leitura consegue ler: configuração por Azure Resource Graph e leituras REST fixas.",
+    "Respostas de questionário dadas pela pessoa que conhece a prática, registradas como declaração com o papel de quem respondeu."
+  ],
+  "out": [
+    "Nenhuma alteração no tenant: a revisão é somente leitura, não faz remediação, atribuição de papéis nem login.",
+    "Microsoft Entra ID (usuários, grupos, Conditional Access, PIM, MFA): não verificado na v1.",
+    "Dados de aplicação e conteúdo de plano de dados (valores de segredos, blobs, linhas de banco, logs com conteúdo de usuário): nunca lidos.",
+    "Custos em dinheiro (Cost Management), reservas e planos de economia: não verificado na v1.",
+    "O que o catálogo não cobre fica como não verificado, com o motivo; o relatório não dá nota numérica e não diz que algo está conforme."
+  ],
+  "questions": [
+    "Quais configurações do tenant se desviam das recomendações do Well-Architected que o catálogo consegue verificar?",
+    "O que ficou sem verificação, e por quê?"
+  ],
+  "assumptions": [
+    "As verificações do catálogo são uma amostra das recomendações de cada pilar, não o framework inteiro.",
+    "Os dados vêm de um coletor de somente leitura, com uma identidade dedicada (Reader e Security Reader), e passam pelo provedor do modelo mesmo com o coletor; a verificação da política da empresa sobre isso é de quem consente.",
+    "Um achado selado prova que uma linha existia em um arquivo produzido pelo coletor naquele momento; um Crítico só sai no relatório depois de o usuário confirmar a consulta com reverify."
+  ],
+  "frameworks": [
+    {
+      "id": "azure-waf",
+      "name": "Azure Well-Architected Framework",
+      "version": "checklists de 2025-10-30 a 2026-06-26 (uma data por pilar, em catalog/waf-ids.json)",
+      "date": "2026-11-25",
+      "url": "https://learn.microsoft.com/azure/well-architected/",
+      "retrievedAt": "2026-11-25"
+    }
+  ]
+}

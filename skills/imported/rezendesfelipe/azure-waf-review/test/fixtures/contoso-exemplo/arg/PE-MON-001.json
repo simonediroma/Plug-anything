@@ -1,0 +1,75 @@
+{
+  "note": "Synthetic ARG target list for monitor-metrics check.",
+  "evaluated": {
+    "pages": [
+      {
+        "rows": [
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-app/providers/Microsoft.Compute/virtualMachines/vm-web-01",
+            "name": "vm-web-01",
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "resourceGroup": "rg-app",
+            "location": "brazilsouth",
+            "resourceType": "microsoft.compute/virtualmachines"
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-app/providers/Microsoft.Compute/virtualMachines/vm-web-02",
+            "name": "vm-web-02",
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "resourceGroup": "rg-app",
+            "location": "brazilsouth",
+            "resourceType": "microsoft.compute/virtualmachines"
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-app/providers/Microsoft.Compute/virtualMachines/vm-app-01",
+            "name": "vm-app-01",
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "resourceGroup": "rg-app",
+            "location": "brazilsouth",
+            "resourceType": "microsoft.compute/virtualmachines"
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-app/providers/Microsoft.Compute/virtualMachines/vm-app-02",
+            "name": "vm-app-02",
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "resourceGroup": "rg-app",
+            "location": "brazilsouth",
+            "resourceType": "microsoft.compute/virtualmachines"
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Compute/virtualMachines/vm-test-01",
+            "name": "vm-test-01",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "location": "brazilsouth",
+            "resourceType": "microsoft.compute/virtualmachines"
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-app/providers/Microsoft.Web/serverfarms/asp-prod",
+            "name": "asp-prod",
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "resourceGroup": "rg-app",
+            "location": "brazilsouth",
+            "resourceType": "microsoft.web/serverfarms"
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Web/serverfarms/asp-np",
+            "name": "asp-np",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "location": "brazilsouth",
+            "resourceType": "microsoft.web/serverfarms"
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Web/serverfarms/asp-free",
+            "name": "asp-free",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "location": "brazilsouth",
+            "resourceType": "microsoft.web/serverfarms"
+          }
+        ]
+      }
+    ]
+  }
+}

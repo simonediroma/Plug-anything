@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "title": "Contoso Exemplo (synthetic)",
+  "nodes": [
+    { "id": "tenant", "kind": "tenant", "label": "Tenant", "parent": null },
+    { "id": "mg-root", "kind": "managementGroup", "label": "mg-contoso-exemplo", "parent": "tenant" },
+    { "id": "sub-prod", "kind": "subscription", "label": "sub-prod", "parent": "mg-root", "badges": [{ "kind": "severity", "severity": "High", "count": 2 }], "attributes": { "resources": "6" } },
+    { "id": "sub-nonprod", "kind": "subscription", "label": "sub-nonprod", "parent": "mg-root", "attributes": { "resources": "2" } },
+    { "id": "sub-hidden", "kind": "subscription", "label": "sub-03", "parent": "mg-root", "badges": [{ "kind": "info", "text": "not read" }] },
+    { "id": "rg-hub", "kind": "resourceGroup", "label": "rg-hub", "parent": "sub-prod" },
+    { "id": "rg-data", "kind": "resourceGroup", "label": "rg-data", "parent": "sub-prod" },
+    { "id": "rg-np", "kind": "resourceGroup", "label": "rg-np", "parent": "sub-nonprod" },
+    { "id": "vnet-hub", "kind": "microsoft.network/virtualnetworks", "label": "vnet-hub", "parent": "rg-hub", "attributes": { "armId": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-hub/providers/Microsoft.Network/virtualNetworks/vnet-hub" } },
+    { "id": "fw-hub", "kind": "microsoft.network/azurefirewalls", "label": "afw-hub", "parent": "rg-hub" },
+    { "id": "nsg-hub", "kind": "microsoft.network/networksecuritygroups", "label": "nsg-hub", "parent": "rg-hub", "badges": [{ "kind": "severity", "severity": "Critical", "count": 1 }] },
+    { "id": "st-prod", "kind": "microsoft.storage/storageaccounts", "label": "stcontosoprod01", "parent": "rg-data" },
+    { "id": "kv-prod", "kind": "microsoft.keyvault/vaults", "label": "kv-contoso-prod02", "parent": "rg-data" },
+    { "id": "vm-web", "kind": "microsoft.compute/virtualmachines", "label": "vm-web-02", "parent": "rg-data" },
+    { "id": "vnet-np", "kind": "microsoft.network/virtualnetworks", "label": "vnet-spoke2", "parent": "rg-np" },
+    { "id": "x-unknown", "kind": "microsoft.example/things", "label": "thing-01", "parent": "rg-np" }
+  ],
+  "edges": [
+    { "from": "vnet-hub", "to": "vnet-np", "kind": "peering", "label": "peering" },
+    { "from": "fw-hub", "to": "vnet-hub", "kind": "uses" }
+  ],
+  "levels": [
+    { "id": "L0", "title": "Landscape", "type": "tree", "kinds": ["tenant", "managementGroup", "subscription"] },
+    { "id": "L1", "title": "Subscription", "type": "containers", "per": "subscription", "groupKind": "resourceGroup" },
+    { "id": "L2", "title": "Network", "type": "containers", "kinds": ["microsoft.network/virtualnetworks", "microsoft.network/azurefirewalls", "microsoft.network/networksecuritygroups"], "groupKind": "subscription" }
+  ],
+  "notCovered": ["Resources that passed every check are not in this synthetic example."]
+}

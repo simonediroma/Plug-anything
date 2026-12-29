@@ -1,0 +1,67 @@
+{
+  "note": "Synthetic Resource Graph answer of the inventory query.",
+  "violations": {
+    "pages": [
+      {
+        "rows": [
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-hub/providers/Microsoft.Network/virtualNetworks/vnet-hub",
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "resourceGroup": "rg-hub",
+            "name": "vnet-hub",
+            "rtype": "microsoft.network/virtualnetworks"
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-spoke1/providers/Microsoft.Network/virtualNetworks/vnet-spoke1",
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "resourceGroup": "rg-spoke1",
+            "name": "vnet-spoke1",
+            "rtype": "microsoft.network/virtualnetworks"
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-spoke2/providers/Microsoft.Network/virtualNetworks/vnet-spoke2",
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-spoke2",
+            "name": "vnet-spoke2",
+            "rtype": "microsoft.network/virtualnetworks"
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-hub/providers/Microsoft.Network/networkSecurityGroups/nsg-hub",
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "resourceGroup": "rg-hub",
+            "name": "nsg-hub",
+            "rtype": "microsoft.network/networksecuritygroups"
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-hub/providers/Microsoft.Network/azureFirewalls/azfw-hub",
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "resourceGroup": "rg-hub",
+            "name": "azfw-hub",
+            "rtype": "microsoft.network/azurefirewalls"
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-hub/providers/Microsoft.Network/virtualNetworkGateways/vgw-hub",
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "resourceGroup": "rg-hub",
+            "name": "vgw-hub",
+            "rtype": "microsoft.network/virtualnetworkgateways"
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-hub/providers/Microsoft.Network/privateDnsZones/privatelink.database.windows.net",
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "resourceGroup": "rg-hub",
+            "name": "privatelink.database.windows.net",
+            "rtype": "microsoft.network/privatednszones"
+          },
+          {
+            "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-data/providers/Microsoft.Network/privateEndpoints/pe-sql",
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "resourceGroup": "rg-data",
+            "name": "pe-sql",
+            "rtype": "microsoft.network/privateendpoints"
+          }
+        ]
+      }
+    ]
+  }
+}

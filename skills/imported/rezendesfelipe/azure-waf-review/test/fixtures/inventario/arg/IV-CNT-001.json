@@ -1,0 +1,101 @@
+{
+  "note": "Synthetic Resource Graph answer of the inventory query.",
+  "violations": {
+    "pages": [
+      {
+        "rows": [
+          {
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "type": "microsoft.compute/virtualmachines",
+            "n": 100
+          },
+          {
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "type": "microsoft.network/networkinterfaces",
+            "n": 100
+          },
+          {
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-np",
+            "type": "microsoft.compute/disks",
+            "n": 90
+          },
+          {
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "resourceGroup": "rg-app",
+            "type": "microsoft.compute/virtualmachines",
+            "n": 6
+          },
+          {
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "resourceGroup": "rg-app",
+            "type": "microsoft.network/networkinterfaces",
+            "n": 6
+          },
+          {
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "resourceGroup": "rg-app",
+            "type": "microsoft.compute/disks",
+            "n": 6
+          },
+          {
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "resourceGroup": "rg-hub",
+            "type": "microsoft.network/virtualnetworks",
+            "n": 1
+          },
+          {
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "resourceGroup": "rg-hub",
+            "type": "microsoft.network/networksecuritygroups",
+            "n": 1
+          },
+          {
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "resourceGroup": "rg-hub",
+            "type": "microsoft.network/azurefirewalls",
+            "n": 1
+          },
+          {
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "resourceGroup": "rg-hub",
+            "type": "microsoft.network/virtualnetworkgateways",
+            "n": 1
+          },
+          {
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "resourceGroup": "rg-hub",
+            "type": "microsoft.network/privatednszones",
+            "n": 1
+          },
+          {
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "resourceGroup": "rg-spoke1",
+            "type": "microsoft.network/virtualnetworks",
+            "n": 1
+          },
+          {
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "resourceGroup": "rg-data",
+            "type": "microsoft.network/privateendpoints",
+            "n": 1
+          },
+          {
+            "subscriptionId": "00000000-0000-0000-0000-000000000001",
+            "resourceGroup": "rg-data",
+            "type": "microsoft.sql/servers",
+            "n": 1
+          },
+          {
+            "subscriptionId": "00000000-0000-0000-0000-000000000002",
+            "resourceGroup": "rg-spoke2",
+            "type": "microsoft.network/virtualnetworks",
+            "n": 1
+          }
+        ]
+      }
+    ]
+  }
+}

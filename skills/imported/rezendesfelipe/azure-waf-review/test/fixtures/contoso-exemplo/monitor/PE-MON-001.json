@@ -1,0 +1,133 @@
+{
+  "note": "Synthetic 90-day Azure Monitor metrics.",
+  "byResourceId": {
+    "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-app/providers/Microsoft.Compute/virtualMachines/vm-web-01": {
+      "value": [
+        {
+          "timeseries": [
+            {
+              "data": [
+                {
+                  "average": 78,
+                  "maximum": 92
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-app/providers/Microsoft.Compute/virtualMachines/vm-web-02": {
+      "value": [
+        {
+          "timeseries": [
+            {
+              "data": [
+                {
+                  "average": 35,
+                  "maximum": 55
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-app/providers/Microsoft.Compute/virtualMachines/vm-app-01": {
+      "value": [
+        {
+          "timeseries": [
+            {
+              "data": [
+                {
+                  "average": 35,
+                  "maximum": 55
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-app/providers/Microsoft.Compute/virtualMachines/vm-app-02": {
+      "value": [
+        {
+          "timeseries": [
+            {
+              "data": [
+                {
+                  "average": 35,
+                  "maximum": 55
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Compute/virtualMachines/vm-test-01": {
+      "value": [
+        {
+          "timeseries": [
+            {
+              "data": [
+                {
+                  "average": 1.5,
+                  "maximum": 4
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-app/providers/Microsoft.Web/serverfarms/asp-prod": {
+      "value": [
+        {
+          "timeseries": [
+            {
+              "data": [
+                {
+                  "average": 35,
+                  "maximum": 55
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Web/serverfarms/asp-np": {
+      "value": [
+        {
+          "timeseries": [
+            {
+              "data": [
+                {
+                  "average": 35,
+                  "maximum": 55
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/rg-np/providers/Microsoft.Web/serverfarms/asp-free": {
+      "value": [
+        {
+          "timeseries": [
+            {
+              "data": [
+                {
+                  "average": 35,
+                  "maximum": 55
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

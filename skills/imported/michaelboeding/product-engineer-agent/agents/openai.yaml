@@ -1,0 +1,4 @@
+interface:
+  display_name: "Product Engineer"
+  short_description: "Coordinate product concepts, Blender visuals and CAD"
+  default_prompt: "Use $product-engineer-agent to explore product concepts in Blender and take the selected design into CAD for a fit prototype."

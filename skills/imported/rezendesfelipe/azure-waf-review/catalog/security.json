@@ -1,0 +1,1228 @@
+{
+  "pillar": "security",
+  "checks": [
+    {
+      "id": "SE-STG-001",
+      "pillar": "security",
+      "title": "Storage accounts allow public blob access",
+      "waf": [
+        {
+          "id": "SE:06",
+          "framework": "azure-waf",
+          "docDate": "2026-06-26",
+          "url": "https://learn.microsoft.com/azure/well-architected/security/checklist",
+          "relation": "primary",
+          "why": "Anonymous reads of blobs are a network and access exposure that the account setting controls."
+        }
+      ],
+      "chain": [
+        "collector"
+      ],
+      "sources": {
+        "collector": {
+          "kind": "arg",
+          "scope": "tenant",
+          "evaluated": "resources | where type =~ 'microsoft.storage/storageaccounts' | summarize n=count()",
+          "violations": "resources | where type =~ 'microsoft.storage/storageaccounts' | where isnull(properties.allowBlobPublicAccess) or properties.allowBlobPublicAccess == true | project id, name, subscriptionId, resourceGroup, location, publicAccess=tostring(properties.allowBlobPublicAccess)"
+        }
+      },
+      "proves": "The account-level setting that allows anonymous reads of blobs is on or absent.",
+      "doesNotProve": "That any container is actually public, or that data is sensitive. An account where the setting is absent (null) is flagged because older accounts allowed anonymous reads when it was absent; whether a given account behaves that way is not read.",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "alias": "resource"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "resourceGroup",
+          "type": "string",
+          "alias": "resourceGroup"
+        },
+        {
+          "name": "location",
+          "type": "string"
+        },
+        {
+          "name": "publicAccess",
+          "type": "string",
+          "source": "properties.allowBlobPublicAccess"
+        }
+      ],
+      "redact": [],
+      "limits": {
+        "maxRows": 20000,
+        "maxPages": 20,
+        "maxParts": 40,
+        "timeoutSec": 30
+      },
+      "requires": [
+        "Reader"
+      ]
+    },
+    {
+      "id": "SE-STG-002",
+      "pillar": "security",
+      "title": "Storage accounts accept old TLS or plain HTTP",
+      "waf": [
+        {
+          "id": "SE:07",
+          "framework": "azure-waf",
+          "docDate": "2026-06-26",
+          "url": "https://learn.microsoft.com/azure/well-architected/security/checklist",
+          "relation": "primary",
+          "why": "The minimum TLS version and the HTTPS-only setting decide whether data in transit is protected by modern encryption."
+        },
+        {
+          "id": "SE:06",
+          "framework": "azure-waf",
+          "docDate": "2026-06-26",
+          "url": "https://learn.microsoft.com/azure/well-architected/security/checklist",
+          "relation": "related",
+          "why": "They also limit what traffic the account accepts."
+        }
+      ],
+      "chain": [
+        "collector"
+      ],
+      "sources": {
+        "collector": {
+          "kind": "arg",
+          "scope": "tenant",
+          "evaluated": "resources | where type =~ 'microsoft.storage/storageaccounts' | summarize n=count()",
+          "violations": "resources | where type =~ 'microsoft.storage/storageaccounts' | where properties.minimumTlsVersion in~ ('TLS1_0','TLS1_1') or properties.supportsHttpsTrafficOnly == false | project id, name, subscriptionId, resourceGroup, location, minTls=tostring(properties.minimumTlsVersion), httpsOnly=tobool(properties.supportsHttpsTrafficOnly)"
+        }
+      },
+      "proves": "The minimum TLS version is below 1.2 or secure transfer is off.",
+      "doesNotProve": "That clients actually use the old protocol, or that data at rest is unencrypted.",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "alias": "resource"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "resourceGroup",
+          "type": "string",
+          "alias": "resourceGroup"
+        },
+        {
+          "name": "location",
+          "type": "string"
+        },
+        {
+          "name": "minTls",
+          "type": "string",
+          "source": "properties.minimumTlsVersion"
+        },
+        {
+          "name": "httpsOnly",
+          "type": "bool",
+          "source": "properties.supportsHttpsTrafficOnly"
+        }
+      ],
+      "redact": [],
+      "limits": {
+        "maxRows": 20000,
+        "maxPages": 20,
+        "maxParts": 40,
+        "timeoutSec": 30
+      },
+      "requires": [
+        "Reader"
+      ]
+    },
+    {
+      "id": "SE-NET-001",
+      "pillar": "security",
+      "title": "Network security group allows management ports from the Internet",
+      "waf": [
+        {
+          "id": "SE:06",
+          "framework": "azure-waf",
+          "docDate": "2026-06-26",
+          "url": "https://learn.microsoft.com/azure/well-architected/security/checklist",
+          "relation": "primary",
+          "why": "An inbound allow rule from any source on SSH or RDP is traffic that is not isolated or filtered."
+        }
+      ],
+      "chain": [
+        "collector"
+      ],
+      "sources": {
+        "collector": {
+          "kind": "arg",
+          "scope": "tenant",
+          "evaluated": "resources | where type =~ 'microsoft.network/networksecuritygroups' | summarize n=count()",
+          "violations": "resources | where type =~ 'microsoft.network/networksecuritygroups' | mv-expand rule=properties.securityRules | where tostring(rule.properties.access) =~ 'Allow' and tostring(rule.properties.direction) =~ 'Inbound' | where tostring(rule.properties.sourceAddressPrefix) in~ ('*','Internet','0.0.0.0/0') | where tostring(rule.properties.destinationPortRange) in~ ('22','3389','*') | project id, name, subscriptionId, resourceGroup, location, ruleName=tostring(rule.name), port=tostring(rule.properties.destinationPortRange)"
+        }
+      },
+      "proves": "A rule of a network security group allows inbound traffic from *, Internet or 0.0.0.0/0 to port 22, 3389 or *.",
+      "doesNotProve": "Effective reachability after route tables, Azure Firewall or network virtual appliances; rule priority and a deny rule that comes first are not evaluated; rules written with several prefixes or several port ranges (the plural properties) are not inspected. Rows are rules while the evaluated count is network security groups, so the two numbers have different units.",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "alias": "resource"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "resourceGroup",
+          "type": "string",
+          "alias": "resourceGroup"
+        },
+        {
+          "name": "location",
+          "type": "string"
+        },
+        {
+          "name": "ruleName",
+          "type": "string",
+          "source": "rule.name"
+        },
+        {
+          "name": "port",
+          "type": "string",
+          "source": "rule.properties.destinationPortRange"
+        }
+      ],
+      "redact": [],
+      "limits": {
+        "maxRows": 20000,
+        "maxPages": 20,
+        "maxParts": 40,
+        "timeoutSec": 30
+      },
+      "requires": [
+        "Reader"
+      ]
+    },
+    {
+      "id": "SE-NET-002",
+      "pillar": "security",
+      "title": "SQL servers allow public network access",
+      "waf": [
+        {
+          "id": "SE:06",
+          "framework": "azure-waf",
+          "docDate": "2026-06-26",
+          "url": "https://learn.microsoft.com/azure/well-architected/security/checklist",
+          "relation": "primary",
+          "why": "Public network access on a database server is exposure the network layer should filter."
+        }
+      ],
+      "chain": [
+        "collector"
+      ],
+      "sources": {
+        "collector": {
+          "kind": "arg",
+          "scope": "tenant",
+          "evaluated": "resources | where type =~ 'microsoft.sql/servers' | summarize n=count()",
+          "violations": "resources | where type =~ 'microsoft.sql/servers' | where properties.publicNetworkAccess =~ 'Enabled' | project id, name, subscriptionId, resourceGroup, location, publicNetworkAccess=tostring(properties.publicNetworkAccess)"
+        }
+      },
+      "proves": "The public network access setting of the SQL server is Enabled.",
+      "doesNotProve": "Which firewall rules exist, or whether the server is reachable from the Internet in practice.",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "alias": "resource"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "resourceGroup",
+          "type": "string",
+          "alias": "resourceGroup"
+        },
+        {
+          "name": "location",
+          "type": "string"
+        },
+        {
+          "name": "publicNetworkAccess",
+          "type": "string",
+          "source": "properties.publicNetworkAccess"
+        }
+      ],
+      "redact": [],
+      "limits": {
+        "maxRows": 20000,
+        "maxPages": 20,
+        "maxParts": 40,
+        "timeoutSec": 30
+      },
+      "requires": [
+        "Reader"
+      ]
+    },
+    {
+      "id": "SE-KV-001",
+      "pillar": "security",
+      "title": "Key Vaults without purge protection",
+      "waf": [
+        {
+          "id": "SE:09",
+          "framework": "azure-waf",
+          "docDate": "2026-06-26",
+          "url": "https://learn.microsoft.com/azure/well-architected/security/checklist",
+          "relation": "primary",
+          "why": "Purge protection keeps deleted secrets and keys recoverable for the retention period."
+        }
+      ],
+      "chain": [
+        "collector"
+      ],
+      "sources": {
+        "collector": {
+          "kind": "arg",
+          "scope": "tenant",
+          "evaluated": "resources | where type =~ 'microsoft.keyvault/vaults' | summarize n=count()",
+          "violations": "resources | where type =~ 'microsoft.keyvault/vaults' | where properties.enablePurgeProtection != true | project id, name, subscriptionId, resourceGroup, location, purgeProtection=tobool(properties.enablePurgeProtection), softDelete=tobool(properties.enableSoftDelete)"
+        }
+      },
+      "proves": "Purge protection of the vault is not enabled.",
+      "doesNotProve": "Anything about the secrets, keys or access policies; their values are never read.",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "alias": "resource"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "resourceGroup",
+          "type": "string",
+          "alias": "resourceGroup"
+        },
+        {
+          "name": "location",
+          "type": "string"
+        },
+        {
+          "name": "purgeProtection",
+          "type": "bool",
+          "source": "properties.enablePurgeProtection"
+        },
+        {
+          "name": "softDelete",
+          "type": "bool",
+          "source": "properties.enableSoftDelete"
+        }
+      ],
+      "redact": [],
+      "limits": {
+        "maxRows": 20000,
+        "maxPages": 20,
+        "maxParts": 40,
+        "timeoutSec": 30
+      },
+      "requires": [
+        "Reader"
+      ]
+    },
+    {
+      "id": "SE-IAM-001",
+      "pillar": "security",
+      "title": "Owner role held by a user at subscription scope",
+      "waf": [
+        {
+          "id": "SE:05",
+          "framework": "azure-waf",
+          "docDate": "2026-06-26",
+          "url": "https://learn.microsoft.com/azure/well-architected/security/checklist",
+          "relation": "primary",
+          "why": "A standing Owner assignment to a user is broad, hard to audit access."
+        }
+      ],
+      "chain": [
+        "collector"
+      ],
+      "sources": {
+        "collector": {
+          "kind": "arg",
+          "scope": "tenant",
+          "evaluated": "authorizationresources | where type =~ 'microsoft.authorization/roleassignments' | where tostring(properties.scope) matches regex '^/subscriptions/[^/]+$' | summarize n=count()",
+          "violations": "authorizationresources | where type =~ 'microsoft.authorization/roleassignments' | where tostring(properties.scope) matches regex '^/subscriptions/[^/]+$' | where tostring(properties.roleDefinitionId) endswith '/8e3af657-a8ff-443c-a75c-2fe8c4bcb635' and tostring(properties.principalType) =~ 'User' | extend principalId=tostring(properties.principalId), principalType=tostring(properties.principalType), roleName='Owner', scope=tostring(properties.scope) | project id, subscriptionId, principalId, principalType, roleName, scope"
+        }
+      },
+      "proves": "A role assignment of Owner at subscription scope has a principal of type User.",
+      "doesNotProve": "Who the principal is (that needs Microsoft Graph), whether the assignment is eligible or active in PIM, or assignments at other scopes.",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "principalId",
+          "type": "string",
+          "source": "properties.principalId"
+        },
+        {
+          "name": "principalType",
+          "type": "enum",
+          "values": [
+            "User",
+            "Group",
+            "ServicePrincipal",
+            "ForeignGroup",
+            "Device"
+          ],
+          "source": "properties.principalType"
+        },
+        {
+          "name": "roleName",
+          "type": "string",
+          "source": "const:Owner"
+        },
+        {
+          "name": "scope",
+          "type": "string",
+          "source": "properties.scope"
+        }
+      ],
+      "redact": [],
+      "limits": {
+        "maxRows": 20000,
+        "maxPages": 20,
+        "maxParts": 40,
+        "timeoutSec": 30
+      },
+      "requires": [
+        "Reader"
+      ]
+    },
+    {
+      "id": "SE-IAM-002",
+      "pillar": "security",
+      "title": "Contributor or User Access Administrator role held by a user at subscription or resource group scope",
+      "waf": [
+        {
+          "id": "SE:05",
+          "framework": "azure-waf",
+          "docDate": "2026-06-26",
+          "url": "https://learn.microsoft.com/azure/well-architected/security/checklist",
+          "relation": "primary",
+          "why": "Standing Contributor or User Access Administrator assignments to individual users violate least privilege."
+        }
+      ],
+      "chain": [
+        "collector"
+      ],
+      "sources": {
+        "collector": {
+          "kind": "arg",
+          "scope": "tenant",
+          "evaluated": "authorizationresources | where type =~ 'microsoft.authorization/roleassignments' | where tostring(properties.scope) matches regex '^/subscriptions/[^/]+(/resourceGroups/[^/]+)?$' | summarize n=count()",
+          "violations": "authorizationresources | where type =~ 'microsoft.authorization/roleassignments' | where tostring(properties.scope) matches regex '^/subscriptions/[^/]+(/resourceGroups/[^/]+)?$' | where tostring(properties.principalType) =~ 'User' and (tostring(properties.roleDefinitionId) endswith '/b24988ac-6180-42a0-ab88-20f7382dd24c' or tostring(properties.roleDefinitionId) endswith '/18d7d88d-d35e-4fb5-a5c3-7773c20a72d9') | project id, subscriptionId, principalId=tostring(properties.principalId), principalType=tostring(properties.principalType), roleDefinitionId=tostring(properties.roleDefinitionId), scope=tostring(properties.scope)"
+        }
+      },
+      "proves": "A role assignment of Contributor or User Access Administrator at subscription or resource group scope has a principal of type User.",
+      "doesNotProve": "Who the principal is (that needs Microsoft Graph), whether the assignment is eligible or active in PIM, or assignments via groups.",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "principalId",
+          "type": "string",
+          "source": "properties.principalId"
+        },
+        {
+          "name": "principalType",
+          "type": "enum",
+          "values": [
+            "User",
+            "Group",
+            "ServicePrincipal",
+            "ForeignGroup",
+            "Device"
+          ],
+          "source": "properties.principalType"
+        },
+        {
+          "name": "roleDefinitionId",
+          "type": "string",
+          "source": "properties.roleDefinitionId"
+        },
+        {
+          "name": "scope",
+          "type": "string",
+          "source": "properties.scope"
+        }
+      ],
+      "redact": [],
+      "limits": {
+        "maxRows": 20000,
+        "maxPages": 20,
+        "maxParts": 40,
+        "timeoutSec": 30
+      },
+      "requires": [
+        "Reader"
+      ]
+    },
+    {
+      "id": "SE-IAM-003",
+      "pillar": "security",
+      "title": "Privileged role held by a service principal at subscription scope",
+      "waf": [
+        {
+          "id": "SE:05",
+          "framework": "azure-waf",
+          "docDate": "2026-06-26",
+          "url": "https://learn.microsoft.com/azure/well-architected/security/checklist",
+          "relation": "primary",
+          "why": "Standing Owner, Contributor, or User Access Administrator on a service principal at subscription scope creates broad blast radius."
+        }
+      ],
+      "chain": [
+        "collector"
+      ],
+      "sources": {
+        "collector": {
+          "kind": "arg",
+          "scope": "tenant",
+          "evaluated": "authorizationresources | where type =~ 'microsoft.authorization/roleassignments' | where tostring(properties.scope) matches regex '^/subscriptions/[^/]+$' | summarize n=count()",
+          "violations": "authorizationresources | where type =~ 'microsoft.authorization/roleassignments' | where tostring(properties.scope) matches regex '^/subscriptions/[^/]+$' | where tostring(properties.principalType) =~ 'ServicePrincipal' and (tostring(properties.roleDefinitionId) endswith '/8e3af657-a8ff-443c-a75c-2fe8c4bcb635' or tostring(properties.roleDefinitionId) endswith '/b24988ac-6180-42a0-ab88-20f7382dd24c' or tostring(properties.roleDefinitionId) endswith '/18d7d88d-d35e-4fb5-a5c3-7773c20a72d9') | project id, subscriptionId, principalId=tostring(properties.principalId), principalType=tostring(properties.principalType), roleDefinitionId=tostring(properties.roleDefinitionId), scope=tostring(properties.scope)"
+        }
+      },
+      "proves": "A role assignment of Owner, Contributor, or User Access Administrator at subscription scope has a principal of type ServicePrincipal.",
+      "doesNotProve": "Whether the service principal is a deployment pipeline that legitimately needs subscription scope, or how its credentials are managed.",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "principalId",
+          "type": "string",
+          "source": "properties.principalId"
+        },
+        {
+          "name": "principalType",
+          "type": "enum",
+          "values": [
+            "User",
+            "Group",
+            "ServicePrincipal",
+            "ForeignGroup",
+            "Device"
+          ],
+          "source": "properties.principalType"
+        },
+        {
+          "name": "roleDefinitionId",
+          "type": "string",
+          "source": "properties.roleDefinitionId"
+        },
+        {
+          "name": "scope",
+          "type": "string",
+          "source": "properties.scope"
+        }
+      ],
+      "redact": [],
+      "limits": {
+        "maxRows": 20000,
+        "maxPages": 20,
+        "maxParts": 40,
+        "timeoutSec": 30
+      },
+      "requires": [
+        "Reader"
+      ]
+    },
+    {
+      "id": "SE-IAM-004",
+      "pillar": "security",
+      "title": "Custom RBAC role definitions granting wildcard actions",
+      "waf": [
+        {
+          "id": "SE:05",
+          "framework": "azure-waf",
+          "docDate": "2026-06-26",
+          "url": "https://learn.microsoft.com/azure/well-architected/security/checklist",
+          "relation": "primary",
+          "why": "Custom roles with wildcard actions can grant overly broad permissions across resource providers."
+        }
+      ],
+      "chain": [
+        "collector"
+      ],
+      "sources": {
+        "collector": {
+          "kind": "arg",
+          "scope": "tenant",
+          "evaluated": "authorizationresources | where type =~ 'microsoft.authorization/roledefinitions' | where tostring(properties.type) =~ 'CustomRole' | summarize n=count()",
+          "violations": "authorizationresources | where type =~ 'microsoft.authorization/roledefinitions' | where tostring(properties.type) =~ 'CustomRole' | where tostring(properties.permissions) contains '\"*\"' | project id, subscriptionId, roleName=tostring(properties.roleName), roleType=tostring(properties.type)"
+        }
+      },
+      "proves": "A custom RBAC role definition contains a wildcard (*) entry in its permissions block.",
+      "doesNotProve": "Whether notActions restricts the effective permissions, what assignableScopes are set, or whether any principal is assigned the role.",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "roleName",
+          "type": "string",
+          "source": "properties.roleName"
+        },
+        {
+          "name": "roleType",
+          "type": "string",
+          "source": "properties.type"
+        }
+      ],
+      "redact": [],
+      "limits": {
+        "maxRows": 20000,
+        "maxPages": 20,
+        "maxParts": 40,
+        "timeoutSec": 30
+      },
+      "requires": [
+        "Reader"
+      ]
+    },
+    {
+      "id": "SE-IAM-005",
+      "pillar": "security",
+      "title": "Azure RBAC permissions assigned to Group principals",
+      "waf": [
+        {
+          "id": "SE:05",
+          "framework": "azure-waf",
+          "docDate": "2026-06-26",
+          "url": "https://learn.microsoft.com/azure/well-architected/security/checklist",
+          "relation": "primary",
+          "why": "Reviewing group-based RBAC assignments is needed to audit inherited access across workloads."
+        }
+      ],
+      "chain": [
+        "collector"
+      ],
+      "sources": {
+        "collector": {
+          "kind": "arg",
+          "scope": "tenant",
+          "evaluated": "authorizationresources | where type =~ 'microsoft.authorization/roleassignments' | summarize n=count()",
+          "violations": "authorizationresources | where type =~ 'microsoft.authorization/roleassignments' | where tostring(properties.principalType) =~ 'Group' | project id, subscriptionId, principalId=tostring(properties.principalId), roleDefinitionId=tostring(properties.roleDefinitionId), scope=tostring(properties.scope)"
+        }
+      },
+      "proves": "An Azure RBAC role assignment is held by a Group principal.",
+      "doesNotProve": "Who the group members are (that needs Microsoft Graph), whether the assignment is eligible or active in PIM, or whether the role is excessive for its workload.",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "principalId",
+          "type": "string",
+          "source": "properties.principalId"
+        },
+        {
+          "name": "roleDefinitionId",
+          "type": "string",
+          "source": "properties.roleDefinitionId"
+        },
+        {
+          "name": "scope",
+          "type": "string",
+          "source": "properties.scope"
+        }
+      ],
+      "redact": [],
+      "limits": {
+        "maxRows": 20000,
+        "maxPages": 20,
+        "maxParts": 40,
+        "timeoutSec": 30
+      },
+      "requires": [
+        "Reader"
+      ]
+    },
+    {
+      "id": "SE-IAM-006",
+      "pillar": "security",
+      "title": "Inactive user accounts holding Azure RBAC assignments (Microsoft Graph)",
+      "waf": [
+        {
+          "id": "SE:05",
+          "framework": "azure-waf",
+          "docDate": "2026-06-26",
+          "url": "https://learn.microsoft.com/azure/well-architected/security/checklist",
+          "relation": "primary",
+          "why": "Stale user accounts with RBAC assignments and broad group memberships increase identity exposure."
+        }
+      ],
+      "chain": [
+        "collector"
+      ],
+      "sources": {
+        "collector": {
+          "kind": "graph-read",
+          "scope": "tenant",
+          "userQuery": "authorizationresources | where type =~ 'microsoft.authorization/roleassignments' | where tostring(properties.principalType) =~ 'User' | project id, subscriptionId, principalId=tostring(properties.principalId)",
+          "inactivityDays": 90
+        }
+      },
+      "proves": "Microsoft Graph reports no recorded sign-in within 90 days for a user principal holding an Azure RBAC assignment, together with their group membership count.",
+      "doesNotProve": "Whether the account is disabled, whether non-interactive sign-ins occurred, or when the identity lacks Entra AuditLog.Read.All / User.Read.All (reported as not-verified: no-permission).",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "principalId",
+          "type": "string",
+          "alias": "resource"
+        },
+        {
+          "name": "daysSinceLastSignIn",
+          "type": "number"
+        },
+        {
+          "name": "groupCount",
+          "type": "number"
+        }
+      ],
+      "redact": [],
+      "limits": {
+        "maxRows": 5000,
+        "maxPages": 20,
+        "maxParts": 20,
+        "timeoutSec": 30
+      },
+      "requires": [
+        "Reader",
+        "Entra User.Read.All",
+        "Entra AuditLog.Read.All"
+      ]
+    },
+    {
+      "id": "SE-DEF-001",
+      "pillar": "security",
+      "title": "Defender for Cloud plans are off",
+      "waf": [
+        {
+          "id": "SE:10",
+          "framework": "azure-waf",
+          "docDate": "2026-06-26",
+          "url": "https://learn.microsoft.com/azure/well-architected/security/checklist",
+          "relation": "primary",
+          "why": "Defender plans are threat detection mechanisms integrated with the platform."
+        },
+        {
+          "id": "SE:01",
+          "framework": "azure-waf",
+          "docDate": "2026-06-26",
+          "url": "https://learn.microsoft.com/azure/well-architected/security/checklist",
+          "relation": "related",
+          "why": "Their coverage is part of the baseline that is measured."
+        }
+      ],
+      "chain": [
+        "collector",
+        "questionnaire"
+      ],
+      "sources": {
+        "collector": {
+          "kind": "arg",
+          "scope": "tenant",
+          "evaluated": "securityresources | where type =~ 'microsoft.security/pricings' | summarize n=count()",
+          "violations": "securityresources | where type =~ 'microsoft.security/pricings' | where tostring(properties.pricingTier) =~ 'Free' | project id, name, subscriptionId, tier=tostring(properties.pricingTier)"
+        },
+        "questionnaire": {
+          "id": "Q-SE-DEF-001",
+          "text": {
+            "en": "Which Microsoft Defender for Cloud plans are enabled on the production subscriptions, and who reviews its recommendations?",
+            "pt-BR": "Quais planos do Microsoft Defender for Cloud estão habilitados nas assinaturas de produção, e quem revisa as recomendações?"
+          }
+        }
+      },
+      "proves": "The pricing tier of a Defender for Cloud plan is Free.",
+      "doesNotProve": "Whether another product covers the same resources, or whether alerts are acted on.",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "alias": "resource"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "tier",
+          "type": "string",
+          "source": "properties.pricingTier"
+        }
+      ],
+      "redact": [],
+      "limits": {
+        "maxRows": 20000,
+        "maxPages": 20,
+        "maxParts": 40,
+        "timeoutSec": 30
+      },
+      "requires": [
+        "Security Reader"
+      ]
+    },
+    {
+      "id": "SE-DEF-002",
+      "pillar": "security",
+      "title": "Defender assessments unhealthy",
+      "waf": [
+        {
+          "id": "SE:01",
+          "framework": "azure-waf",
+          "docDate": "2026-06-26",
+          "url": "https://learn.microsoft.com/azure/well-architected/security/checklist",
+          "relation": "primary",
+          "why": "Unhealthy assessments show where the baseline is not met."
+        },
+        {
+          "id": "SE:10",
+          "framework": "azure-waf",
+          "docDate": "2026-06-26",
+          "url": "https://learn.microsoft.com/azure/well-architected/security/checklist",
+          "relation": "related",
+          "why": "They are a monitoring signal."
+        }
+      ],
+      "chain": [
+        "collector"
+      ],
+      "sources": {
+        "collector": {
+          "kind": "arg",
+          "scope": "tenant",
+          "evaluated": "securityresources | where type =~ 'microsoft.security/assessments' | summarize n=count()",
+          "violations": "securityresources | where type =~ 'microsoft.security/assessments' | where tostring(properties.status.code) =~ 'Unhealthy' | project id, subscriptionId, displayName=tostring(properties.displayName), severity=tostring(properties.metadata.severity)"
+        }
+      },
+      "proves": "Defender for Cloud reports the assessment as Unhealthy for the resource.",
+      "doesNotProve": "That the finding is exploitable, or that the assessment list is complete (assessments for plans that are off do not exist).",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "displayName",
+          "type": "string",
+          "source": "properties.displayName"
+        },
+        {
+          "name": "severity",
+          "type": "enum",
+          "values": [
+            "High",
+            "Medium",
+            "Low"
+          ],
+          "source": "properties.metadata.severity"
+        }
+      ],
+      "redact": [],
+      "limits": {
+        "maxRows": 20000,
+        "maxPages": 20,
+        "maxParts": 40,
+        "timeoutSec": 30
+      },
+      "requires": [
+        "Security Reader"
+      ]
+    },
+    {
+      "id": "SE-GOV-001",
+      "pillar": "security",
+      "title": "Subscription with no policy assignment",
+      "waf": [
+        {
+          "id": "SE:01",
+          "framework": "azure-waf",
+          "docDate": "2026-06-26",
+          "url": "https://learn.microsoft.com/azure/well-architected/security/checklist",
+          "relation": "primary",
+          "why": "A policy baseline is how a security baseline is applied at scale."
+        },
+        {
+          "id": "SE:04",
+          "framework": "azure-waf",
+          "docDate": "2026-06-26",
+          "url": "https://learn.microsoft.com/azure/well-architected/security/checklist",
+          "relation": "related",
+          "why": "Subscriptions are a segmentation boundary."
+        }
+      ],
+      "chain": [
+        "collector"
+      ],
+      "sources": {
+        "collector": {
+          "kind": "arg",
+          "scope": "tenant",
+          "evaluated": "resourcecontainers | where type =~ 'microsoft.resources/subscriptions' | summarize n=count()",
+          "violations": "resourcecontainers | where type =~ 'microsoft.resources/subscriptions' | join kind=leftouter (policyresources | where type =~ 'microsoft.authorization/policyassignments' | extend hitR='y' | project subscriptionId, hitR) on subscriptionId | where isempty(hitR) | project id, name, subscriptionId"
+        }
+      },
+      "proves": "No Azure Policy assignment is recorded for the subscription.",
+      "doesNotProve": "Policy that reaches the subscription some other way: an assignment at a management group (or inherited from one) has no subscriptionId and is not counted, so a subscription covered only by a management-group assignment is reported here as a FALSE POSITIVE. It also does not show the quality of the policies. If the right side of the join were cut by a limit that is not documented, subscriptions would be reported without a match for the wrong reason (not verified; manual test M-3).",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "alias": "resource"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        }
+      ],
+      "redact": [],
+      "limits": {
+        "maxRows": 20000,
+        "maxPages": 20,
+        "maxParts": 40,
+        "timeoutSec": 30
+      },
+      "requires": [
+        "Reader"
+      ]
+    },
+    {
+      "id": "SE-DEF-003",
+      "pillar": "security",
+      "title": "Subscriptions with Defender Secure Score below 70%",
+      "waf": [
+        {
+          "id": "SE:10",
+          "framework": "azure-waf",
+          "docDate": "2026-06-26",
+          "url": "https://learn.microsoft.com/azure/well-architected/security/checklist",
+          "relation": "primary",
+          "why": "Defender Secure Score aggregates posture controls across subscriptions to guide security monitoring."
+        }
+      ],
+      "chain": [
+        "collector"
+      ],
+      "sources": {
+        "collector": {
+          "kind": "arg",
+          "scope": "tenant",
+          "evaluated": "securityresources | where type =~ 'microsoft.security/securescores' | summarize n=count()",
+          "violations": "securityresources | where type =~ 'microsoft.security/securescores' | where todouble(properties.score.percentage) < 0.7 | project id, subscriptionId, displayName=tostring(properties.displayName), scorePercentage=todouble(properties.score.percentage)"
+        }
+      },
+      "proves": "Microsoft Defender for Cloud reports a Secure Score percentage below 0.7 (70%) for the subscription.",
+      "doesNotProve": "Which specific recommendations lowered the score, or whether compensating controls exist outside Defender for Cloud.",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "displayName",
+          "type": "string",
+          "source": "properties.displayName"
+        },
+        {
+          "name": "scorePercentage",
+          "type": "number",
+          "source": "todouble(properties.score.percentage)"
+        }
+      ],
+      "redact": [],
+      "limits": {
+        "maxRows": 20000,
+        "maxPages": 20,
+        "maxParts": 40,
+        "timeoutSec": 30
+      },
+      "requires": [
+        "Security Reader"
+      ]
+    },
+    {
+      "id": "SE-POL-001",
+      "pillar": "security",
+      "title": "Azure Policy non-compliant resources",
+      "waf": [
+        {
+          "id": "SE:01",
+          "framework": "azure-waf",
+          "docDate": "2026-06-26",
+          "url": "https://learn.microsoft.com/azure/well-architected/security/checklist",
+          "relation": "primary",
+          "why": "Azure Policy compliance states measure adherence to the organization's security baseline."
+        },
+        {
+          "id": "SE:08",
+          "framework": "azure-waf",
+          "docDate": "2026-06-26",
+          "url": "https://learn.microsoft.com/azure/well-architected/security/checklist",
+          "relation": "related",
+          "why": "Non-compliant states highlight resources that deviate from hardening policies."
+        }
+      ],
+      "chain": [
+        "collector"
+      ],
+      "sources": {
+        "collector": {
+          "kind": "arg",
+          "scope": "tenant",
+          "evaluated": "policyresources | where type =~ 'microsoft.policyinsights/policystates' | summarize n=count()",
+          "violations": "policyresources | where type =~ 'microsoft.policyinsights/policystates' | where tostring(properties.complianceState) =~ 'NonCompliant' | project id, subscriptionId, complianceState=tostring(properties.complianceState), policyAssignmentName=tostring(properties.policyAssignmentName), resourceId=tostring(properties.resourceId)"
+        }
+      },
+      "proves": "Azure Policy records a NonCompliant policy state for the resource and assignment.",
+      "doesNotProve": "Whether the policy is configured in Audit or Deny mode, or whether an exemption is pending.",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "complianceState",
+          "type": "string",
+          "source": "properties.complianceState"
+        },
+        {
+          "name": "policyAssignmentName",
+          "type": "string",
+          "source": "properties.policyAssignmentName"
+        },
+        {
+          "name": "resourceId",
+          "type": "string",
+          "source": "properties.resourceId"
+        }
+      ],
+      "redact": [],
+      "limits": {
+        "maxRows": 20000,
+        "maxPages": 20,
+        "maxParts": 40,
+        "timeoutSec": 30
+      },
+      "requires": [
+        "Reader"
+      ]
+    },
+    {
+      "id": "SE-MI-001",
+      "pillar": "security",
+      "title": "Compute, Data Factory, and Container Registry resources without Managed Identity",
+      "waf": [
+        {
+          "id": "SE:05",
+          "framework": "azure-waf",
+          "docDate": "2026-06-26",
+          "url": "https://learn.microsoft.com/azure/well-architected/security/checklist",
+          "relation": "primary",
+          "why": "Managed identities eliminate hardcoded service credentials for Azure-to-Azure authentication."
+        },
+        {
+          "id": "SE:09",
+          "framework": "azure-waf",
+          "docDate": "2026-06-26",
+          "url": "https://learn.microsoft.com/azure/well-architected/security/checklist",
+          "relation": "related",
+          "why": "Using managed identities reduces secret sprawl in workloads and pipelines."
+        }
+      ],
+      "chain": [
+        "collector"
+      ],
+      "sources": {
+        "collector": {
+          "kind": "arg",
+          "scope": "tenant",
+          "evaluated": "resources | where type in~ ('microsoft.compute/virtualmachines','microsoft.datafactory/factories','microsoft.containerregistry/registries') | summarize n=count()",
+          "violations": "resources | where type in~ ('microsoft.compute/virtualmachines','microsoft.datafactory/factories','microsoft.containerregistry/registries') | where isnull(identity.type) or tostring(identity.type) =~ 'None' | project id, name, subscriptionId, resourceGroup, location, identityType=tostring(identity.type)"
+        }
+      },
+      "proves": "The resource has no system-assigned or user-assigned Managed Identity configured.",
+      "doesNotProve": "Whether the workload needs to access other Azure services, or whether it uses workload identity or another credential store.",
+      "outputFields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "alias": "resource"
+        },
+        {
+          "name": "subscriptionId",
+          "type": "string",
+          "alias": "subscription"
+        },
+        {
+          "name": "resourceGroup",
+          "type": "string",
+          "alias": "resourceGroup"
+        },
+        {
+          "name": "location",
+          "type": "string"
+        },
+        {
+          "name": "identityType",
+          "type": "string",
+          "source": "identity.type"
+        }
+      ],
+      "redact": [],
+      "limits": {
+        "maxRows": 20000,
+        "maxPages": 20,
+        "maxParts": 40,
+        "timeoutSec": 30
+      },
+      "requires": [
+        "Reader"
+      ]
+    },
+    {
+      "id": "SE-Q-001",
+      "pillar": "security",
+      "title": "Identity controls in Microsoft Entra ID",
+      "waf": [
+        {
+          "id": "SE:05",
+          "framework": "azure-waf",
+          "docDate": "2026-06-26",
+          "url": "https://learn.microsoft.com/azure/well-architected/security/checklist",
+          "relation": "primary",
+          "why": "Conditional Access, MFA and privileged access are identity practices Azure RBAC data does not show."
+        }
+      ],
+      "chain": [
+        "questionnaire"
+      ],
+      "sources": {
+        "questionnaire": {
+          "id": "Q-SE-Q-001",
+          "text": {
+            "en": "Is multi-factor authentication enforced for all administrators, and is privileged access time-limited (for example PIM)?",
+            "pt-BR": "A autenticação multifator é exigida de todos os administradores, e o acesso privilegiado tem prazo (por exemplo, PIM)?"
+          }
+        }
+      },
+      "proves": "The answer of the person who knows the practice.",
+      "doesNotProve": "The actual configuration; Microsoft Entra ID is not read in v1."
+    }
+  ]
+}
