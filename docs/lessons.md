@@ -199,3 +199,8 @@ Consolidated patterns and errors to avoid. Seeded from the translator prototype 
 ## From CR-10 (2026-12-24)
 
 - **Measure a free tier before building on it:** NVIDIA's trial answered 524/504 to every production call in two re-tests (2026-12-23), so a fallback designed for refusals became the only path, at 9–43 min of waiting per run. One cheap re-test on a single skill would have shown it; the reference set now runs on OpenRouter (≈ $0.01 per skill, text + behaviour on both models).
+
+## From the M6 bundled-rules follow-up (2026-12-29)
+
+- **`--custom-rules` replaces, it does not add:** in `cisco-ai-skill-scanner` 2.3.3, a custom YARA folder is compiled instead of the bundled YARA rules, so our one rule silently switched off the bundled ones (reverse shell no longer flagged by the static layer). A trusted rule pack (`--trusted-rule-pack`, `pack.yaml` schema v2 declaring each rule with the same category as its YARA meta) is added to them. Read the scanner's source, not only `--help`, when a flag's name does not say "replace" or "add".
+- **A scanner-config test must run the scanner:** an argv test passed with the wrong flag. `pipeline/test/scan-rules.test.ts` scans one sample only a bundled rule flags and one only ours flags; pr-checks runs it with `REQUIRE_SKILL_SCANNER=1`, so a missing scanner fails instead of skipping.

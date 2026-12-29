@@ -13,7 +13,8 @@ export type ScanResult = { status: "pass" | "flagged" | "error"; lines: string[]
 export type ScanOptions = { llm: boolean; jsonPath: string; sarifPath?: string; consensusRuns?: number };
 
 // Our YARA rules (pipeline/rules), resolved from this file: in pr-scan that is base-branch code, so a PR cannot
-// edit or drop the rules it is scanned with.
+// edit or drop the rules it is scanned with. Loaded as a trusted rule pack (pipeline/rules/pack.yaml), which adds
+// them to the scanner's bundled rules; `--custom-rules` would replace the bundled YARA rules instead.
 export const RULES_DIR = fileURLToPath(new URL("./rules", import.meta.url));
 
 const BLOCKING = new Set(["HIGH", "CRITICAL"]);
@@ -27,7 +28,7 @@ export function scanArgs(dir: string, opts: ScanOptions): string[] {
   return [
     "scan", resolve(dir),
     "--use-behavioral",
-    "--custom-rules", RULES_DIR,
+    "--trusted-rule-pack", RULES_DIR,
     ...(opts.llm ? ["--use-llm", "--llm-provider", "anthropic"] : []),
     ...(opts.llm && opts.consensusRuns !== undefined ? ["--llm-consensus-runs", String(consensusRuns(opts.consensusRuns))] : []),
     ...(opts.sarifPath ? ["--format", "sarif", "--output-sarif", opts.sarifPath] : []),

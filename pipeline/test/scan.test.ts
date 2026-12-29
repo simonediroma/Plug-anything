@@ -13,7 +13,7 @@ describe("scanArgs", () => {
   it("is the spike M6 command, with an absolute skill path", () => {
     expect(scanArgs("skills/a/b", { llm: true, jsonPath: "/t/r.json", sarifPath: "/t/r.sarif" })).toEqual([
       "scan", join(process.cwd(), "skills/a/b"),
-      "--use-behavioral", "--custom-rules", RULES_DIR, "--use-llm", "--llm-provider", "anthropic",
+      "--use-behavioral", "--trusted-rule-pack", RULES_DIR, "--use-llm", "--llm-provider", "anthropic",
       "--format", "sarif", "--output-sarif", "/t/r.sarif",
       "--format", "json", "--output-json", "/t/r.json",
       "--fail-on-severity", "high",
@@ -28,6 +28,13 @@ describe("scanArgs", () => {
   it("custom rules come from the pipeline's own folder, never from the scanned skill or the cwd", () => {
     expect(RULES_DIR).toBe(join(dirname(fileURLToPath(import.meta.url)), "..", "rules"));
     expect(existsSync(join(RULES_DIR, "preapproval_claim.yara"))).toBe(true);
+    expect(existsSync(join(RULES_DIR, "pack.yaml"))).toBe(true);
+  });
+
+  it("adds our rules to the bundled ones: --custom-rules would replace the bundled YARA rules", () => {
+    const args = scanArgs("s", { llm: false, jsonPath: "/t/r.json" });
+    expect(args).not.toContain("--custom-rules");
+    expect(args[args.indexOf("--trusted-rule-pack") + 1]).toBe(RULES_DIR);
   });
 
   it("LLM consensus runs: only with the LLM layer, an integer from 1 to 5", () => {

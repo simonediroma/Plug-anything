@@ -46,10 +46,11 @@
 ## Current Session
 
 **Last session:** 2026-12-29
-**Branch:** `claude/gifted-einstein-svypkk`
-**Current PR:** #79 CR-12, M30
+**Branch:** `claude/plug-m6-bundled-plus-custom-rules`
+**Current PR:** M6 follow-up (bundled + custom scanner rules)
 
 **Next session — start here:**
+M6 follow-up 2026-12-29 on `claude/plug-m6-bundled-plus-custom-rules` (PR open, do not merge without review): `--custom-rules` replaced the scanner's bundled YARA rules; `pipeline/scan.ts` now uses `--trusted-rule-pack pipeline/rules` (`pipeline/rules/pack.yaml`, schema v2), which adds ours to the bundled ones (pr-scan and redteam use it). Red team static only: 6/20 → 7/20, controls 10/10 (`docs/spike-M6.md`). `pipeline/test/scan-rules.test.ts` runs the real scanner in pr-checks (`REQUIRE_SKILL_SCANNER=1`). **PR #80 (import pre-checks) must switch to the same flag** (reuse `scanArgs`/`RULES_DIR`) when it rebases on this.
 CR-12 / M30 implemented 2026-12-29: `GET /ard/agents` and `POST /ard/explore` (`worker/src/hub/ard/browse.ts`). #70 merged and deployed 2026-12-29; the ARD conformance tool passes on pluganything.com (manifest and search), after a Cloudflare Configuration Rule turned Browser Integrity Check off on the agent routes (it answered 403 to `Python-urllib`). A new agent-facing path prefix must be added to that rule.
 M13 first sources 2026-12-29 (branch `claude/plug-m13-first-sources`): owner created the GitHub App `pluganything-importer`, set `IMPORTER_APP_ID`/`IMPORTER_APP_PRIVATE_KEY` and turned on auto-merge. `pipeline/import/sources.json` gets 4 MIT-licensed repos (root LICENSE checked by raw fetch 2026-12-29): `hidao80/agent-skills`, `AgentCTO/claude-skills`, `michaelboeding/skills`, `rezendesfelipe/agent-skills`. `anthropics/skills` left out: no root LICENSE and `license: Complete terms in LICENSE.txt` in SKILL.md, so the importer would discard every skill. Next: merge, run Actions → Curated import, check the summary (discards by reason) and that the opened PRs pass `skills` + `PR scan`; then mark M13 `[x]`.
 CR-11 (ARD / AI Catalog) written, integrated (spec v4.2) and implemented 2026-12-23 on `claude/gifted-einstein-svypkk`: M26–M29. Owner confirmed the CR-11 decisions 2026-12-23. Owner steps after merge and deploy: `docs/deploy-setup.md` → "ARD and external evaluations" (signing key, check the live files, start the external measurements, PR to `github/agentfinder-catalog` for our skills). `POST /ard/search` was tested only with a fake Vectorize/Workers AI: run the ARD conformance tool against production after the deploy.
