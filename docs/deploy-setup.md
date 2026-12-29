@@ -136,6 +136,24 @@ Changing a model: add its price to `PRICES` in `worker/src/lib/llm.ts` (a model 
 
 After the M16 deploy (migration 0007 moves existing scores to `skill_scores` under `anthropic:claude-haiku-5-5`): set `OPENAI_API_KEY`, run Re-test on the 3 embodied skills, check the spend per model (`SELECT model, SUM(cost_usd) FROM test_runs WHERE finished_at >= date('now','start of month') GROUP BY model`), then the rest of the catalog. Re-ingesting an already-tested version does not start runs on new models; only Re-test does.
 
+## ARD and external evaluations (M26–M29, CR-11)
+
+After the deploy that includes migration `0010_external_runs.sql`:
+
+1. Signing key (optional; without it manifests are unsigned): `npm run --silent ard-key | npx wrangler secret put ARD_SIGNING_KEY`. The key is not shown and is not kept anywhere else. To rotate it, run the command again; the cached catalog can carry old signatures for up to an hour.
+2. Check the live files with the official tool (`ards-project/ard-spec`, `conformance/bin/conformance-test`): `publisher pluganything.com`, then `registry https://pluganything.com/ard`.
+3. Measure the external skills. Start with one and check its cost in `external_runs.cost_usd` before the rest; all runs share the $20 monthly cap with our own tests:
+
+   ```bash
+   curl -X POST https://pluganything.com/admin/external-test -H "Authorization: Bearer $INGEST_TOKEN" \
+     -d '{"ids":["github/awesome-copilot/skills/email-drafter"]}'
+   ```
+
+   `{}` enqueues the whole list; a version already measured or waiting is skipped unless `"force": true`. Results appear on `/evaluations`.
+4. Get into GitHub's Agent Finder: it does not crawl our files. Its index is the public catalog `github/agentfinder-catalog`: skills are added by pull request (one JSON file per skill under `catalog/simonediroma/`, see its `CONTRIBUTING.md`), and MCP servers are imported from the GitHub MCP Registry (`api.mcp.github.com`), not from the general public MCP Registry (checked 2026-12-23).
+
+To refresh the list: `npm run discover`, review the diff, put what is not a marketing skill under `exclude` in `pipeline/external/config.json`, run it again, open a PR. A changed skill is a new version and is "not measured yet" until step 3 runs again.
+
 ## Company instance (M22, CR-9)
 
 The same Worker runs as a self-hosted company instance. Three Worker variables turn it on; the public hub leaves them unset:

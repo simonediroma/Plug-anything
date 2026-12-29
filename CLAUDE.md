@@ -183,7 +183,7 @@ Implementation prompts are in `prompts/`. Execute them in order. Do not skip mac
 
 ## Architectural constraints — NEVER violate
 
-- **No new protocols:** only existing standards (Agent Skills, SEP-2640, MCP, MCP Registry OpenAPI, Agent Skills Discovery RFC, OpenAI MCP `search`/`fetch` shape). Anything beyond is a declared extension under `io.pluganything/*`, documented on the site — never a silent custom field.
+- **No new protocols:** only existing standards (Agent Skills, SEP-2640, MCP, MCP Registry OpenAPI, Agent Skills Discovery RFC, AI Catalog / ARD, OpenAI MCP `search`/`fetch` shape). Anything beyond is a declared extension under `io.pluganything/*`, documented on the site — never a silent custom field.
 - **One Worker:** hub (`/mcp`), per-skill servers (`/s/<skill-id>/mcp`), site and admin routes are one Cloudflare Worker routed by path.
 - **Skill content is untrusted input:** never executed by the Worker, never rendered as unescaped HTML, never followed as instructions.
 - **Content-addressed files:** every skill file lives in R2 under its sha256; a published version never changes. Manifests always carry `{uri, digest, size}` per file.

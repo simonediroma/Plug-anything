@@ -452,3 +452,46 @@ A company runs its own Plug-Anything instance: the same code, deployed in the co
 - [x] Config change (`REFERENCE_MODELS` → two `openrouter:` refs, `REFERENCE_FALLBACKS` empty; 2026-12-25)
 
 **Jira:** not connected — this entry is authoritative
+
+---
+
+## CR-11 — new — Agentic Resource Discovery: be found, publish measured evaluations, evaluate skills hosted elsewhere
+
+**Date:** 2026-12-23
+**Status:** APPLIED (spec v4.2, 2026-12-23) — implemented in M26–M29
+**Related:** M9 (registry and discovery), CR-7 (scores per model), CR-9 (company instance). Sources: AI Catalog 0.9 (release candidate), ARD v1.0 (2026-12-17).
+
+**Original requirement (from PRD)**
+- Discovery channels: MCP Registry sub-registry, Agent Skills Discovery index, `search`/`fetch` (§7).
+- We measure only skills in our own catalog (§3). We do not compete on catalog size (§8).
+
+**Problem / opportunity**
+- ARD gives agents one way to find skills, MCP servers and agents across publishers, and public finders already run (GitHub, Hugging Face, Ora). Our hub published neither of the two files they read (404 on 2026-12-23).
+- ARD overlaps with our `search`, but its `score` is relevance only and it leaves quality to third-party attestations. We found no finder publishing measured scores per skill.
+
+**Changed requirement**
+1. **Be found (M26).** One document at `/.well-known/ai-catalog.json` and `/.well-known/ard.json`: the hub, its search endpoint and every skill.
+2. **Publish scores as attestations (M27).** Each measured skill links an evaluation document by digest: model, tasks, scores with and without, date. Signed with `did-web-v1` when the owner sets a key.
+3. **ARD search (M28).** `POST /ard/search` over our own skills, ranked by relevance only.
+4. **Evaluate skills hosted elsewhere (M29).** Find marketing skills through the finders, pin them to a commit, measure them within the existing cap and publish link + scores. Their text is never stored or re-served.
+
+**Decisions**
+- DECIDED (owner, 2026-12-23): do all four points and reopen the spec.
+- DECIDED (owner, 2026-12-23): every finished external result is published, losses included; an author can ask for removal through an issue.
+- DECIDED (owner, 2026-12-23): external skills are listed with license "not detected" too, because nothing is redistributed (link and scores only). The license rule of §9 still applies to anything entering the catalog.
+- ASSUMED: external measurements start only by hand (admin route), never on a schedule.
+- DECIDED (owner, 2026-12-23): on a company instance the new routes stay behind SSO; agent tokens do not open them, and external evaluations are off.
+
+**Impact**
+- Macros affected: M9 (cache helper takes a content type), M16 (scores also read with their date; monthly spend includes external runs), M12 (site nav, robots, sitemap, llms.txt).
+- Migration: `0010_external_runs.sql`.
+- PRD sections updated: §3, §7, §8, §9, §10, §11.
+- Risks: AI Catalog may change before 1.0; publishing the files does not guarantee indexing; text-only tests undersell skills built around tools; authors may dispute a published result.
+
+**Action taken**
+- [x] PRD sections updated by hand following `/cdp:integrate` (spec v4.2, 2026-12-23)
+- [x] Macro prompts: `prompts/M26_ard_manifest.md`, `M27_evaluation_attestations.md`, `M28_ard_search.md`, `M29_external_evaluations.md`
+- [x] Implemented on `claude/gifted-einstein-svypkk`
+- [ ] Owner steps in `docs/deploy-setup.md` → "ARD and external evaluations"
+
+**Jira:** not connected — this entry is authoritative

@@ -50,7 +50,7 @@ const KNOWN: [RegExp, string, string, string][] = [
   [/HeadlessChrome|Playwright|Puppeteer|PhantomJS|Selenium/i, "headless-browser", "unknown", "agent"],
 ];
 
-const AGENT_PATHS = /^\/(\.well-known\/|llms\.txt$|mcp\/?$|s\/.+\/mcp$|v0(\.1)?\/)/;
+const AGENT_PATHS = /^\/(\.well-known\/|llms\.txt$|mcp\/?$|mcp\/server-card$|ard\/|attestations\/|s\/.+\/mcp$|v0(\.1)?\/)/;
 
 // Directories, health checks and probes that only test whether a server answers. Matched on User-Agent or MCP client name.
 const MONITOR =
@@ -112,6 +112,7 @@ export function resourceOf(req: Request, url: URL): [string | null, string] {
   if ((m = p.match(/^\/skills\/(.+?)(\.md)?$/))) return ["instruction", m[1]!];
   if ((m = p.match(/^\/\.well-known\/agent-skills\/([^/]+)\/SKILL\.md$/))) return ["instruction", m[1]!];
   if (p.startsWith("/.well-known/")) return ["catalog", p.slice(13)];
+  if (p === "/mcp/server-card" || p.startsWith("/ard/") || p.startsWith("/attestations/") || p === "/evaluations/ai-catalog.json") return ["catalog", p.slice(1)];
   if (/^\/v0(\.1)?\//.test(p) || /^\/s\/.+\/server\.json$/.test(p)) return ["catalog", p];
   if (p === "/llms.txt") return ["llms", "llms.txt"];
   if (p.endsWith(".md") || /text\/markdown/i.test(req.headers.get("accept") ?? "")) return ["markdown", ""];

@@ -1,0 +1,48 @@
+{
+  "limit": 20,
+  "perRepo": 5,
+  "minScore": 60,
+  "finders": [
+    {
+      "name": "GitHub Agent Finder",
+      "url": "https://agentfinder.github.com/api/v1/search"
+    },
+    {
+      "name": "Hugging Face Discover",
+      "url": "https://huggingface-hf-discover.hf.space/search"
+    }
+  ],
+  "queries": [
+    "write a cold email sequence",
+    "seo audit of a web page",
+    "write landing page copy",
+    "social media content calendar",
+    "keyword research for seo",
+    "write ad copy for google or meta ads",
+    "email newsletter campaign",
+    "brand voice and marketing copywriting",
+    "competitor analysis for marketing",
+    "product launch go to market plan",
+    "write a blog post for content marketing",
+    "conversion rate optimization of a page"
+  ],
+  "exclude": {
+    "urn:air:github.com:langchain-ai:lca-managed-agents:brand-guidelines": "unfinished template",
+    "urn:air:github.com:microsoft:finops-toolkit:rate-optimization-portfolio": "cloud cost management, not marketing",
+    "urn:air:github.com:openai:skills:notion-research-documentation": "research notes, not marketing",
+    "urn:air:github.com:jetbrains:kotlin-web-site:create-landing-page": "bound to one website codebase",
+    "urn:air:github.com:clickhouse:clickhouse:alexey-blog": "one person's voice",
+    "google/skills": "app development and API setup, not marketing",
+    "qdrant/landing_page": "bound to one website codebase",
+    "neondatabase/electric": "bound to one website codebase",
+    "makenotion/notion-cookbook": "research notes, not marketing",
+    "langchain-ai/lca-deepagents": "bound to a course demo database",
+    "urn:air:github.com:microsoft:vscode-docs:review-blog": "bound to one website codebase",
+    "NVIDIA/nemoclaw-community": "generic research demo, not marketing",
+    "microsoft/amplifier-smart-tool-creator": "tool design, not marketing",
+    "microsoft/cat-agent-skills": "support and SharePoint, not marketing",
+    "urn:air:github.com:microsoft:dataverse-business-skills:account-briefing-generator": "CRM briefing, not marketing",
+    "urn:air:github.com:resend:design-skills:resend-brand": "one company's brand",
+    "JetBrains/context": "code search, not marketing"
+  }
+}

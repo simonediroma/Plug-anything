@@ -1,5 +1,6 @@
 import { getSkill, getVersionFiles } from "../catalog/store";
 import { contributorCredential } from "../keys/store";
+import { invalidateRegistryCache } from "../hub/registry/cache";
 import { callLlm, callLlmTools, LlmError, type Credential, type Usage } from "../lib/llm";
 import { generateScenarios, runBehaviour, type AskTools } from "./behaviour/loop";
 import { SCENARIOS, scenariosFromEvals } from "./behaviour/scenario";
@@ -28,12 +29,12 @@ export type TestJob = {
 };
 type JobMessage = Pick<Message<TestJob>, "body" | "attempts" | "ack" | "retry">;
 
-const MAX_ATTEMPTS = 4; // wrangler.toml max_retries = 3
+export const MAX_ATTEMPTS = 4; // wrangler.toml max_retries = 3
 // CR-8: a provider refusing or unable to serve the model; with a fallback configured, the run moves to it.
-const REFUSALS = new Set([401, 403, 404, 429]);
+export const REFUSALS = new Set([401, 403, 404, 429]);
 // CR-8 follow-up: request timeouts (408, our own fetch timeout as 504, Cloudflare's 524 when NVIDIA takes > 100 s) mean
 // the provider is unavailable: with a fallback they are retried once, then the run moves to it. Other 5xx are unchanged.
-const UNAVAILABLE = new Set([408, 504, 524]);
+export const UNAVAILABLE = new Set([408, 504, 524]);
 const RETRY_ONCE_MS = 1000;
 // Output tokens per provider call, the same on every provider and for every call of the runner (plan, independent tasks,
 // verifier, answers, judge, skill use, scenarios, tool turns): a ceiling on each call's own maxTokens, so a reasoning
@@ -104,6 +105,11 @@ function setStatus(env: Env, runId: string, status: string) {
   return env.DB.prepare("UPDATE test_runs SET status = ? WHERE id = ?").bind(status, runId).run();
 }
 
+// CR-11: the AI Catalog carries scores, so its cached body goes when one lands. Best effort: the run stands without it.
+export async function catalogChanged(env: Env): Promise<void> {
+  await invalidateRegistryCache(env).catch(() => console.error("test run: catalog cache not invalidated"));
+}
+
 // Measured scores are informational for the index: a failed metadata refresh must not fail the run.
 async function refreshIndex(env: Env, skillId: string) {
   try {
@@ -139,13 +145,13 @@ async function fallBack(env: Env, job: TestJob, from: ModelRef, to: ModelRef, wh
   await insertRun(env, next);
 }
 
-const ORIGINS = { evals: "author", generated: "generated-from-skill", independent: "generated-independent" } as const;
+export const ORIGINS = { evals: "author", generated: "generated-from-skill", independent: "generated-independent" } as const;
 
 // CR-7: a skill without author-written evals gets independent tasks (description + category), checked by a verifier
 // that reads the same context as the run (SKILL.md + linked references). If fewer than TASKS survive or the reply is
 // unusable, the run falls back to tasks generated from the skill, labelled as such, with the reason on the plan.
 // Provider errors are not swallowed: they keep their retry rules.
-async function planWithoutEvals(
+export async function planWithoutEvals(
   ask: Ask,
   skill: { id: string; description: string },
   skillMd: string,
@@ -315,6 +321,7 @@ export async function handleTestJob(env: Env, msg: JobMessage): Promise<void> {
         `UPDATE skills SET status = CASE WHEN ?1 = 'text' THEN 'verified' ELSE status END, updated_at = ?2 WHERE id = ?3 AND current_version = ?4`,
       ).bind(kind, done, job.skillId, job.versionDigest),
     ]);
+    await catalogChanged(env);
     if (!behaviour) {
       await refreshIndex(env, job.skillId);
       // The reference model, not its fallback: the behaviour run tries the reference provider first too.

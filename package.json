@@ -11,7 +11,9 @@
     "import": "tsx pipeline/import/cli.ts",
     "ingest": "node scripts/ingest.ts",
     "conformance": "node scripts/conformance.ts",
-    "redteam": "tsx pipeline/redteam.ts"
+    "redteam": "tsx pipeline/redteam.ts",
+    "discover": "tsx pipeline/external/cli.ts",
+    "ard-key": "node scripts/ard-key.ts"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.12.1",

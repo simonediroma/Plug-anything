@@ -87,6 +87,20 @@ Following the Agent Skills Discovery RFC (v0.2.0):
 
 Skill names are unique across the catalog (the PR checks enforce it), so `<name>` identifies one skill. Files are served as data, never rendered.
 
+### AI Catalog and ARD
+
+Following AI Catalog 0.9 and Agentic Resource Discovery (ARD) v1.0:
+
+- `{{APP_URL}}/.well-known/ai-catalog.json` and `{{APP_URL}}/.well-known/ard.json` — the same document: the hub, its search endpoint, the evaluations of skills hosted elsewhere, and every skill with its digest. Measured skills carry their scores as an attestation (see [Declared extensions](/docs/extensions)).
+- `{{APP_URL}}/ard/search` — ARD search, `POST {"query": {"text": "…", "filter": {…}}, "pageSize": 10}`. `score` is relevance to the query, not quality. Filters: ARD core terms, `publisher`, and `$` paths of the ARD filter profile. The hub does not query other registries. `{{APP_URL}}/ard/explore` answers 501.
+- `{{APP_URL}}/attestations/skills/<file>` — the evaluation document of a skill version.
+- `{{APP_URL}}/mcp/server-card` — the hub's MCP Server Card (SEP-2127, experimental).
+- `{{APP_URL}}/.well-known/did.json` — the key that signs our manifests; 404 when they are not signed.
+
+### Evaluations of skills hosted elsewhere
+
+We also measure skills we do not host. `{{APP_URL}}/evaluations` shows every finished result, good or bad, with a link to the exact version tested; `{{APP_URL}}/evaluations/ai-catalog.json` is the same as an AI Catalog, with one attestation per measured skill at `{{APP_URL}}/attestations/external/<file>`. These skills have not passed our catalog's checks.
+
 ## Trust
 
 Skill content is third-party and untrusted. The hub never runs it; your host decides what to load and what to approve.

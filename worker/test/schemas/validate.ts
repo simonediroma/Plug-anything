@@ -50,6 +50,7 @@ export function validate(root: Schema, schema: Schema, value: unknown, at = "$")
   if (t === "array" && schema.items) (value as unknown[]).forEach((v, i) => errs.push(...validate(root, schema.items as Schema, v, `${at}[${i}]`)));
   for (const s of (schema.allOf ?? []) as Schema[]) errs.push(...validate(root, s, value, at));
   if (Array.isArray(schema.anyOf) && !(schema.anyOf as Schema[]).some((s) => validate(root, s, value, at).length === 0)) errs.push(`${at}: matches no anyOf branch`);
+  if (Array.isArray(schema.oneOf) && (schema.oneOf as Schema[]).filter((s) => validate(root, s, value, at).length === 0).length !== 1) errs.push(`${at}: matches not exactly one oneOf branch`);
   if (schema.not && validate(root, schema.not as Schema, value, at).length === 0) errs.push(`${at}: matches a "not" schema`);
   return errs;
 }
