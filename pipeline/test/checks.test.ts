@@ -1,9 +1,9 @@
-import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { IMPORTER_LOGIN } from "../../worker/src/catalog/provenance";
-import { checkSkill, detectLicense, skillIdOf } from "../checks";
+import { checkSkill, detectLicense, skillIdOf, suitePaths } from "../checks";
 
 const FIXTURES = join(import.meta.dirname, "fixtures/skills/cooking");
 const fx = (name: string) => join(FIXTURES, name);
@@ -21,6 +21,15 @@ function licenseServer(files: Record<string, string>) {
 
 const MIT_TEXT = "MIT License\n\nCopyright (c) 2026 Acme\n\nPermission is hereby granted, free of charge, to any person obtaining a copy";
 const COMMIT = "0123456789abcdef0123456789abcdef01234567";
+
+// M17: the repo's suites wait for the owner's approval (approvedBy). Until it is recorded, "not approved yet" for a suite
+// that is unapproved on disk is the only extra failure the repo's skills may have.
+const REPO = join(import.meta.dirname, "../..");
+const pending = suitePaths(REPO)
+  .map((p) => JSON.parse(readFileSync(join(REPO, p), "utf8")) as { name: string; approvedBy?: string })
+  .filter((s) => s.approvedBy === undefined)
+  .map((s) => s.name);
+const awaitingApproval = (errors: string[]) => errors.filter((e) => !pending.some((n) => e === `SKILL.md: benchmark suite "${n}" is not approved yet`));
 
 describe("checkSkill", () => {
   it("passes a valid skill", async () => {
@@ -165,7 +174,7 @@ describe("unique skill names (the registry serves one server per name)", () => {
   });
 
   it("the repo's own skills have unique names", async () => {
-    expect(await checkSkill("meta-skill/create-a-skill", { fetch: noFetch })).toEqual([]); // run from the repo root, as in CI
+    expect(awaitingApproval(await checkSkill("meta-skill/create-a-skill", { fetch: noFetch }))).toEqual([]); // run from the repo root, as in CI
   });
 });
 
@@ -243,6 +252,6 @@ describe("embodied skills", () => {
   // The demos wait for a real human review: until the owner records reviewedBy, the review check is their only failure.
   it.each(["skills/cooking/fry-an-egg", "skills/martial-arts/kung-fu"])("demo %s passes every check but the human review", async (dir) => {
     const errors = await checkSkill(join(import.meta.dirname, "../..", dir), { fetch: noFetch });
-    expect(errors.filter((e) => !e.includes("add reviewedBy"))).toEqual([]);
+    expect(awaitingApproval(errors.filter((e) => !e.includes("add reviewedBy")))).toEqual([]);
   });
 });

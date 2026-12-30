@@ -201,6 +201,14 @@ describe("measured tests", () => {
         tokens_without: 3 * 1200,
         run_id: job.runId,
         measured_at: expect.any(String),
+        // M17: suite columns stay NULL on scores that are not from a suite.
+        runs: null,
+        with_low: null,
+        with_high: null,
+        without_low: null,
+        without_high: null,
+        pass_all_with: null,
+        pass_all_without: null,
       },
     ]);
     expect(env.VECTORIZE.upsert).toHaveBeenLastCalledWith([expect.objectContaining({ id: ID, metadata: { status: "verified" } })]);

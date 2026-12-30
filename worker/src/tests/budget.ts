@@ -8,10 +8,11 @@ export function monthStart(now: Date, offset = 0): Date {
 
 // Spend = sum of project-key test_runs.cost_usd this UTC month (BYOK runs are paid by the contributor): no separate counter.
 export async function spentThisMonth(env: Env, now: Date): Promise<number> {
-  // External evaluations (CR-11) are project-key spend too: same cap.
+  // External evaluations (CR-11) are project-key spend too: same cap. Suite runs (M17) meter each unit on its own row.
   const row = await env.DB.prepare(
     `SELECT (SELECT COALESCE(SUM(cost_usd), 0) FROM test_runs WHERE key_mode = 'project' AND finished_at >= ?1)
-          + (SELECT COALESCE(SUM(cost_usd), 0) FROM external_runs WHERE finished_at >= ?1) AS spent`,
+          + (SELECT COALESCE(SUM(cost_usd), 0) FROM external_runs WHERE finished_at >= ?1)
+          + (SELECT COALESCE(SUM(cost_usd), 0) FROM suite_units WHERE key_mode = 'project' AND finished_at >= ?1) AS spent`,
   )
     .bind(monthStart(now).toISOString())
     .first<{ spent: number }>();
@@ -56,3 +57,27 @@ export function estimateBehaviourCost(model: string, contextChars: number, scena
   return (input * p.input + output * p.output) / 1_000_000;
 }
 
+
+// M17 suite unit upper bound: one item run once with the skill and, unless the baseline is reused, once without. Same
+// terms as estimateCost / estimateBehaviourCost per task or scenario, with no planning (suite items are fixed): text =
+// agent call, judge (twice) and skill use (twice) with the skill, agent call and judge (twice) without; behaviour = a tool
+// loop of `turns` turns per side, up to 8 single-assertion judge calls per side (twice), skill use (twice).
+export function estimateSuiteUnitCost(
+  kind: "text" | "behaviour",
+  model: string,
+  contextChars: number,
+  withoutToo: boolean,
+  provider: Provider = "anthropic",
+  turns = 10,
+): number {
+  const ctx = Math.ceil(contextChars / 4);
+  const side = (skill: number) =>
+    kind === "text"
+      ? { input: skill + 500 + 2 * 5000, output: 4000 + 2 * 2000 }
+      : { input: turns * (skill + 300 + 1000 + turns * 600) + 16 * 3000, output: turns * 1000 + 16 * 2000 };
+  const use = kind === "text" ? { input: 2 * (ctx + 5000), output: 2 * 2000 } : { input: 2 * (ctx + turns * 1000 + 1000), output: 2 * 2000 };
+  const w = side(ctx);
+  const wo = withoutToo ? side(0) : { input: 0, output: 0 };
+  const p = price(provider, model);
+  return ((w.input + use.input + wo.input) * p.input + (w.output + use.output + wo.output) * p.output) / 1_000_000;
+}
