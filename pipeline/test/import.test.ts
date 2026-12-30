@@ -7,7 +7,9 @@ import { IMPORTER_LOGIN, parseProvenance } from "../../worker/src/catalog/proven
 import { checkSkill } from "../checks";
 import { github } from "../import/github";
 import { batchSizes, planImport, prBody, rankSources, readCatalog, summary, writePlan, type Plan } from "../import/importer";
+import type { Precheck } from "../import/prechecks";
 import { parseSources } from "../import/sources";
+import type { BundleFile } from "../../worker/src/catalog/manifest";
 
 const MIT = "MIT License\n\nCopyright (c) 2026 Acme\n\nPermission is hereby granted, free of charge, to any person obtaining a copy";
 const GPL = "GNU GENERAL PUBLIC LICENSE Version 3";
@@ -78,12 +80,19 @@ function repoRoot(): string {
   return root;
 }
 
-async function plan(repos: Record<string, FakeRepo>, opts: { root?: string; openPrs?: { login: string; files: string[] }[]; max?: number } = {}) {
+// Stands in for agentskills validate + the static scan (real tools: prechecks.test.ts). Records what it was given.
+type Checked = { name: string; files: BundleFile[] };
+const passAll = (seen: Checked[] = []): Precheck => (name, files) => (seen.push({ name, files }), null);
+
+async function plan(
+  repos: Record<string, FakeRepo>,
+  opts: { root?: string; openPrs?: { login: string; files: string[] }[]; max?: number; precheck?: Precheck } = {},
+) {
   const root = opts.root ?? repoRoot();
   const fetchFn = fakeGithub(repos, opts.openPrs);
   const gh = github(fetchFn, { self: "self/repo" });
   const sources = Object.keys(repos).map((repo) => ({ repo, path: "skills" }));
-  const result = await planImport({ sources, gh, catalog: await readCatalog(root, gh), now: NOW, max: opts.max });
+  const result = await planImport({ sources, gh, catalog: await readCatalog(root, gh), now: NOW, max: opts.max, precheck: opts.precheck ?? passAll() });
   return { root, fetchFn, result };
 }
 
@@ -245,6 +254,37 @@ describe("planImport", () => {
     expect(fetchFn.mock.calls.some(([u]) => String(u).includes("/many/r/"))).toBe(false);
   });
 
+  it("runs the PR checks on the skill as it will land: injected license, LICENSE and PROVENANCE.json, folder named after the skill", async () => {
+    const seen: Checked[] = [];
+    await plan({ "acme/skills": { files: tea } }, { precheck: passAll(seen) });
+    expect(seen.map((c) => c.name)).toEqual(["brew-tea"]);
+    const byPath = new Map(seen[0]!.files.map((f) => [f.path, new TextDecoder().decode(f.bytes)]));
+    expect([...byPath.keys()].sort()).toEqual(["LICENSE", "PROVENANCE.json", "SKILL.md", "references/steps.md"]);
+    expect(byPath.get("SKILL.md")).toBe(skillMd("brew-tea", "license: MIT\n"));
+  });
+
+  it.each([
+    ["invalid_frontmatter", "unexpected fields: triggers"],
+    ["scan", "MDBLOCK_PYTHON_SUBPROCESS"],
+  ] as const)("discards with reason %s, reported in the summary, and keeps the name free", async (reason, detail) => {
+    const precheck: Precheck = (name) => (name === "brew-tea" ? { reason, detail } : null);
+    const { result } = await plan(
+      { "acme/skills": { stars: 9, files: tea }, "beta/skills": { files: { "skills/other/SKILL.md": skillMd("brew-tea", "license: MIT\ncompatibility: x\n"), LICENSE: MIT } } },
+      { precheck: (name, files) => (new TextDecoder().decode(files.find((f) => f.path === "SKILL.md")!.bytes).includes("compatibility") ? null : precheck(name, files)) },
+    );
+    expect(result.discards).toEqual([{ repo: "acme/skills", path: "skills/brew-tea", reason, detail }]);
+    // A discarded candidate does not take the name or the digest: the next source's brew-tea is imported.
+    expect(result.imported.map((s) => s.dir)).toEqual(["skills/imported/beta/brew-tea"]);
+    expect(summary(result)).toContain(`| ${reason} | 1 |`);
+    expect(summary(result)).toContain(`${reason} — \`${detail}\``);
+  });
+
+  it("does not run the PR checks on a candidate already discarded or skipped", async () => {
+    const seen: Checked[] = [];
+    await plan({ "gpl/skills": { files: { ...tea, LICENSE: GPL } } }, { precheck: passAll(seen) });
+    expect(seen).toEqual([]);
+  });
+
   it("only reads skills below the source's subdirectory", async () => {
     const { result } = await plan({ "acme/skills": { files: { ...tea, "other/x-y/SKILL.md": skillMd("x-y"), "SKILL.md": skillMd("root") } } });
     expect(result.imported.map((s) => s.dir)).toEqual(["skills/imported/acme/brew-tea"]);
@@ -276,7 +316,7 @@ describe("planImport", () => {
   it("works with an empty source list", async () => {
     const root = repoRoot();
     const gh = github(fakeGithub({}), { self: "self/repo" });
-    const result = await planImport({ sources: [], gh, catalog: await readCatalog(root, gh), now: NOW });
+    const result = await planImport({ sources: [], gh, catalog: await readCatalog(root, gh), now: NOW, precheck: passAll() });
     expect(result).toMatchObject({ sources: 0, candidates: 0, imported: [], batches: [] });
     expect(summary(result)).toMatch(/No sources in pipeline\/import\/sources\.json/);
   });
