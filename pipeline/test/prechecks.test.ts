@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { frontmatterDetail, prechecks, type Precheck } from "../import/prechecks";
-import { scanArgs } from "../scan";
+import { RULES_DIR, scanArgs } from "../scan";
 
 const FIXTURES = join(import.meta.dirname, "fixtures/import");
 const files = (name: string) =>
@@ -54,12 +54,13 @@ describe("pr-checks parity", () => {
     expect(pins(importYml)).toBe(pins(prChecks));
   });
 
-  it("the static scan without custom rules has pr-checks' flags", () => {
+  it("the static scan has pr-checks' flags plus our rule pack (added to the bundled rules, as in pr-scan)", () => {
     const flags = /skill-scanner scan "\$dir" ([^|]+?) \|\|/.exec(prChecks)![1]!.split(" ");
-    const args = scanArgs("d", { llm: false, customRules: false, jsonPath: "/t/r.json" });
-    expect(args.filter((a, i) => !["--format", "json", "--output-json", "/t/r.json"].includes(a) && i > 1)).toEqual(flags);
+    const args = scanArgs("d", { llm: false, jsonPath: "/t/r.json" });
+    const rest = args.filter((a, i) => !["--format", "json", "--output-json", "/t/r.json", "--trusted-rule-pack", RULES_DIR].includes(a) && i > 1);
+    expect(rest).toEqual(flags);
+    expect(args).toContain("--trusted-rule-pack");
     expect(args).not.toContain("--custom-rules");
-    expect(scanArgs("d", { llm: false, jsonPath: "/t/r.json" })).toContain("--custom-rules");
   });
 });
 

@@ -10,8 +10,7 @@ import { oneLine } from "./plagiarism";
 type Finding = { rule_id?: string; severity?: string; title?: string; file_path?: string | null };
 export type ScanJson = { findings?: Finding[]; llm_usage?: { total_tokens?: number } };
 export type ScanResult = { status: "pass" | "flagged" | "error"; lines: string[]; tokens: number; ruleIds: string[] };
-// customRules: ignored since the trusted rule pack (bundled rules plus ours); removed in the next commit.
-export type ScanOptions = { llm: boolean; jsonPath: string; sarifPath?: string; consensusRuns?: number; customRules?: boolean };
+export type ScanOptions = { llm: boolean; jsonPath: string; sarifPath?: string; consensusRuns?: number };
 
 // Our YARA rules (pipeline/rules), resolved from this file: in pr-scan that is base-branch code, so a PR cannot
 // edit or drop the rules it is scanned with. Loaded as a trusted rule pack (pipeline/rules/pack.yaml), which adds

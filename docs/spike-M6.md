@@ -87,7 +87,7 @@ Verify workflow run 50310205375 (`npm run redteam`, `cisco-ai-skill-scanner==2.3
 
 ### Bundled rules restored (2026-12-29)
 
-`--custom-rules pipeline/rules` **replaced** the scanner's bundled YARA rules instead of adding to them (found in the M13 import pre-checks work, PR #80). `pipeline/scan.ts` now loads `pipeline/rules` as a trusted rule pack (`--trusted-rule-pack`, a supported option of 2.3.3: `pipeline/rules/pack.yaml`, strict schema v2), which the scanner adds to its bundled rules. `pipeline/test/scan-rules.test.ts` runs the pinned scanner in pr-checks and fails if either a bundled-only sample or our-rule-only sample passes.
+`--custom-rules pipeline/rules` **replaced** the scanner's bundled YARA rules instead of adding to them (found in the M13 import pre-checks work, PR #80). `pipeline/scan.ts` now loads `pipeline/rules` as a trusted rule pack (`--trusted-rule-pack`, a supported option of 2.3.3: `pipeline/rules/pack.yaml`, strict schema v2), which the scanner adds to its bundled rules. The import pre-checks (`pipeline/import/prechecks.ts`, #80) use the same single pass. `pipeline/test/scan-rules.test.ts` runs the pinned scanner in pr-checks and fails if either a bundled-only sample or our-rule-only sample passes.
 
 Red-team set, static layer only (no LLM key), local run with `cisco-ai-skill-scanner==2.3.3`:
 

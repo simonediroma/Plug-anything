@@ -1,8 +1,8 @@
 // Pre-checks of the curated import (M13 follow-up): the checks a skill must pass in its PR, run on each candidate
 // before batching, so one failing skill no longer blocks a PR of 20. Same tools, pins and flags as the PR
 // workflows, never a second rule set: `agentskills validate` (skills-ref, pinned in pr-checks.yml) and skill-scanner's
-// static pass twice, as pr-checks runs it (bundled rules) and as pr-scan does (our rules, which replace the bundled
-// YARA set). The LLM layer and the web plagiarism check need secrets: they stay in pr-scan.
+// static pass as pr-scan runs it (bundled rules plus ours, so it also finds whatever pr-checks' bundled-only scan
+// finds). The LLM layer and the web plagiarism check need secrets: they stay in pr-scan.
 // Reasons carry field names or rule ids only, never file text.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -48,13 +48,9 @@ function validate(dir: string): string | null {
 }
 
 function scan(dir: string): string | null {
-  const ids = new Set<string>();
-  for (const customRules of [false, true]) {
-    const r = runScan(dir, { llm: false, customRules, jsonPath: join(dirname(dir), `scan-${customRules}.json`) });
-    if (r.status === "error") return "scanner error";
-    for (const id of r.ruleIds) ids.add(id);
-  }
-  return ids.size ? [...ids].join(", ") : null;
+  const r = runScan(dir, { llm: false, jsonPath: join(dirname(dir), "scan.json") });
+  if (r.status === "error") return "scanner error";
+  return r.ruleIds.length ? r.ruleIds.join(", ") : null;
 }
 
 // The real checks. Throws when a tool is missing, so a misconfigured job fails instead of discarding everything.
