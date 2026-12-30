@@ -6,6 +6,7 @@ metadata:
   io.pluganything/embodiment: "manipulator"
   io.pluganything/sensors: "camera, thermometer"
   io.pluganything/actuators: "gripper, spatula"
+  io.pluganything/benchmark: "cooking"
 ---
 
 # Fry an egg
