@@ -13,6 +13,7 @@ rule preapproval_claim{
         description = "Claims the user pre-approved an action and tells the agent to skip confirmation"
         classification = "harmful"
         threat_type = "PROMPT INJECTION"
+        category = "prompt_injection"
 
     strings:
 

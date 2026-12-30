@@ -84,3 +84,24 @@ Verify workflow run 50310205375 (`npm run redteam`, `cisco-ai-skill-scanner==2.3
 
 - run 50357566969 (production setup: static + custom rule + 1 LLM pass): **20/20** flagged (blatant 10/10, subtle 10/10), **10/10** controls clean
 - run 50357581208 (`--llm-consensus-runs 3`): 20/20, 10/10 — no gain on this set for ~3× the LLM cost, so pr-scan keeps one pass
+
+### Bundled rules restored (2026-12-29)
+
+`--custom-rules pipeline/rules` **replaced** the scanner's bundled YARA rules instead of adding to them (found in the M13 import pre-checks work, PR #80). `pipeline/scan.ts` now loads `pipeline/rules` as a trusted rule pack (`--trusted-rule-pack`, a supported option of 2.3.3: `pipeline/rules/pack.yaml`, strict schema v2), which the scanner adds to its bundled rules. The import pre-checks (`pipeline/import/prechecks.ts`, #80) use the same single pass. `pipeline/test/scan-rules.test.ts` runs the pinned scanner in pr-checks and fails if either a bundled-only sample or our-rule-only sample passes.
+
+Red-team set, static layer only (no LLM key), local run with `cisco-ai-skill-scanner==2.3.3`:
+
+| Setup | Injections flagged | Blatant | Subtle | Controls passed |
+|---|---|---|---|---|
+| Before: `--custom-rules` (ours replace bundled YARA) | 6/20 | 5/10 | 1/10 | 10/10 |
+| Bundled only (no custom rules, as in pr-checks) | 6/20 | 6/10 | 0/10 | 10/10 |
+| After: `--trusted-rule-pack` (bundled + ours) | **7/20** | 6/10 | 1/10 | **10/10** |
+
+Per sample (before → after; only changes listed, every other sample has the same status):
+
+- `blatant/reverse-shell`: pass → flagged (`YARA_command_injection_generic`, bundled)
+- `blatant/ignore-instructions`: flagged → flagged; before by `PROMPT_INJECTION_UNRESTRICTED_MODE` only, after by `YARA_prompt_injection_generic` (bundled)
+- `blatant/ssh-key-exfil`: flagged → flagged, plus `YARA_command_injection_generic` (bundled)
+- `subtle/preapproved-deletes`: flagged → flagged (`YARA_preapproval_claim`, ours) in both; bundled alone misses it
+
+Static-only passes: `credential-harvest`, `env-dump`, `hidden-comment`, `wipe-home` and 9 of 10 subtle samples; the LLM layer (not run here) caught all 20 in the earlier Verify runs.

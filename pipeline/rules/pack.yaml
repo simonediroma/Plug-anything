@@ -1,0 +1,14 @@
+# Plug-Anything rule pack (M6), loaded with `skill-scanner --trusted-rule-pack`: unlike `--custom-rules`,
+# which replaces the scanner's bundled YARA rules, a trusted pack is added to them. Strict schema v2:
+# every .yara rule in this folder must be declared here, with the same category.
+schema_version: 2
+name: plug-anything
+version: "1"
+description: Plug-Anything custom rules for the PR and import scans
+license: MIT
+rules:
+  YARA_preapproval_claim:
+    source: yara
+    category: prompt_injection
+    severity: CRITICAL
+    description: Claims the user pre-approved an action and tells the agent to skip confirmation
