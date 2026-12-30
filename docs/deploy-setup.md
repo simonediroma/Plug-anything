@@ -66,7 +66,13 @@
 3. App page → **Install App** → only `simonediroma/plug-anything`.
 4. Repo → Settings → Secrets and variables → Actions → secrets **`IMPORTER_APP_ID`** (the App ID) and **`IMPORTER_APP_PRIVATE_KEY`** (the whole `.pem`, including the BEGIN/END lines). Delete the local `.pem` afterwards. The workflow exchanges them for a 1-hour installation token (`actions/create-github-app-token`) only in the push/PR step; planning runs with the read-only `GITHUB_TOKEN`.
 5. Repo → Settings → General → Pull Requests → **Allow auto-merge** on. Keep the `main` rules as they are (`skills` + `PR scan` required) and do **not** add the App to any bypass list: auto-merge must wait for both.
-6. Add sources to `pipeline/import/sources.json` by PR (`{ "repo": "owner/name", "path": "optional/subdir" }`), then Actions → Curated import → Run workflow for a first run. The job summary lists candidates, discards by reason (`license`, `duplicate_content`, `name_taken`, `embodied`, `invalid`), the PRs and an upper-bound scan + test cost against the $20 cap.
+6. Add sources to `pipeline/import/sources.json` by PR (`{ "repo": "owner/name", "path": "optional/subdir" }`), then Actions → Curated import → Run workflow for a first run. The job summary lists candidates, discards by reason (`license`, `duplicate_content`, `name_taken`, `embodied`, `invalid`, `invalid_frontmatter`, `scan`), the PRs and an upper-bound scan + test cost against the $20 cap.
+
+Before batching, every candidate that would be imported goes through the secret-free PR checks, so one failing skill no longer blocks a whole PR (first run, 2026-12-29: 4 PRs of 18–19 skills all failed):
+- `invalid_frontmatter`: `agentskills validate` (skills-ref, same pin as pr-checks) rejects the SKILL.md, e.g. a field outside the Agent Skills spec (only `name`, `description`, `license`, `allowed-tools`, `metadata`, `compatibility`). The detail names the fields (`unexpected fields: triggers`) or a fixed label (`invalid YAML`, `invalid name`, …), never the value.
+- `scan`: skill-scanner's static pass finds something at high severity or above, run twice as the PR workflows run it (bundled rules, as in pr-checks; `pipeline/rules`, as in pr-scan). The detail lists the rule ids only (e.g. `MDBLOCK_PYTHON_SUBPROCESS`).
+
+The scanner's LLM layer and the web plagiarism check still run only in pr-scan (they need secrets), so an imported PR can still fail there. The job installs the same `skills-ref` and `cisco-ai-skill-scanner` versions as pr-checks (a test keeps the pins equal); each scan pass takes a few seconds, so a full run of 100 candidates adds about 20 minutes.
 
 Imported skills are ingested without a GitHub id (`pipeline/skill-author.sh`): their measured tests always run on the project key within the cap, never on a contributor's BYOK key. Branches are `import/<run id>-<n>`; delete them after merge (or enable "Automatically delete head branches").
 
@@ -194,3 +200,12 @@ The same Worker runs as a self-hosted company instance. Three Worker variables t
 ## Notes
 
 - Vectorize dimensions must match the embedding model chosen in M3 (768 for `@cf/baai/bge-base-en-v1.5`).
+
+## Benchmark suites (M17)
+
+Suites live in `benchmarks/<name>/<version>/suite.json` and are bundled at deploy; a version runs only with `approvedBy` set (by the owner, on review), and never changes once approved (a change is a new version). A skill is measured on a suite once its `SKILL.md` declares `io.pluganything/benchmark`; its ingest then runs the suite on every reference model.
+
+- `SUITE_RUNS` (runs per item) and `SUITE_ITEMS` (items of each kind) are Worker variables in `wrangler.toml`, 1..20.
+- **TODO (2026-12-29): after the first suite pass looks right, raise SUITE_RUNS to 5 (CR-6).** The first pass runs 1 run per item to check items and cost; a changed `SUITE_RUNS` measures the suite baseline again.
+- Spend per suite run: sum of `suite_units.cost_usd` for its `run_id`; the baseline's own cost is in `suite_baselines.cost_usd`.
+- Re-test (Actions → Re-test) takes an optional `models` input to run only some reference models.

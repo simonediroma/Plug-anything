@@ -15,6 +15,7 @@ import { estimateCost } from "../../worker/src/tests/budget";
 import { detectLicense, LICENSE_FILES, originLicense, readFolder } from "../checks";
 import { oneLine } from "../plagiarism";
 import type { Github, TreeEntry } from "./github";
+import type { Precheck } from "./prechecks";
 import type { Source } from "./sources";
 
 export const MAX_PER_RUN = 100; // skills per weekly run (CR-4)
@@ -25,7 +26,7 @@ const TEST_MODEL = "claude-haiku-5-5"; // wrangler.toml [vars] TEST_MODEL (spike
 const TEST_TASKS = 3;
 const MONTHLY_CAP_USD = 20; // wrangler.toml [vars] TEST_MONTHLY_CAP_USD
 
-export type Reason = "license" | "duplicate_content" | "name_taken" | "embodied" | "invalid";
+export type Reason = "license" | "duplicate_content" | "name_taken" | "embodied" | "invalid" | "invalid_frontmatter" | "scan";
 export type Discard = { repo: string; path: string; reason: Reason; detail: string };
 export type ImportedSkill = { id: string; dir: string; repo: string; commit: string; path: string; files: BundleFile[]; costUsd: number };
 export type Plan = {
@@ -113,6 +114,7 @@ async function convert(
   licenseText: string | undefined,
   gh: Github,
   catalog: Catalog,
+  precheck: Precheck,
 ): Promise<ImportedSkill | Discard | { skipped: string }> {
   const discard = (reason: Reason, detail: string): Discard => ({ repo: c.repo, path: c.dir, reason, detail });
   const prefix = c.dir ? `${c.dir}/` : "";
@@ -161,9 +163,6 @@ async function convert(
   if (catalog.digests.has(digest)) return discard("duplicate_content", `same content as a skill already in the catalog (${digest})`);
   if (catalog.names.has(meta.name)) return discard("name_taken", `name "${meta.name}" is already used`);
 
-  catalog.ids.add(id);
-  catalog.names.add(meta.name);
-  catalog.digests.add(digest);
   const provenance: Provenance = {
     onBehalfOf: IMPORTER_LOGIN,
     createdByAgent: "importer",
@@ -172,6 +171,13 @@ async function convert(
   };
   const costUsd = costOf(files);
   files.push({ path: "PROVENANCE.json", bytes: new TextEncoder().encode(`${JSON.stringify(provenance, null, 2)}\n`) });
+  // The PR checks, on the folder as it will land; last, as they are the slowest.
+  const failed = precheck(meta.name, files);
+  if (failed) return discard(failed.reason, failed.detail);
+
+  catalog.ids.add(id);
+  catalog.names.add(meta.name);
+  catalog.digests.add(digest);
   return { id, dir: `skills/${id}`, repo: c.repo, commit: c.commit, path: c.dir, files, costUsd };
 }
 
@@ -191,7 +197,7 @@ function candidates(source: Source, commit: string, tree: TreeEntry[]): Candidat
   }));
 }
 
-export async function planImport(opts: { sources: Source[]; gh: Github; catalog: Catalog; now: Date; max?: number }): Promise<Plan> {
+export async function planImport(opts: { sources: Source[]; gh: Github; catalog: Catalog; now: Date; max?: number; precheck: Precheck }): Promise<Plan> {
   const { gh, catalog } = opts;
   const max = opts.max ?? MAX_PER_RUN;
   const plan: Plan = { sources: opts.sources.length, candidates: 0, skipped: [], deferred: 0, discards: [], imported: [], batches: [], errors: [] };
@@ -229,7 +235,7 @@ export async function planImport(opts: { sources: Source[]; gh: Github; catalog:
         plan.deferred++;
         continue;
       }
-      const r = await convert(c, spdx, licenseText, gh, catalog);
+      const r = await convert(c, spdx, licenseText, gh, catalog, opts.precheck);
       if ("skipped" in r) plan.skipped.push(r.skipped);
       else if ("reason" in r) plan.discards.push(r);
       else plan.imported.push(r);
@@ -240,6 +246,15 @@ export async function planImport(opts: { sources: Source[]; gh: Github; catalog:
   return plan;
 }
 
+// Where each file of a skill folder goes; refuses a path outside the folder.
+export function folderWrites(target: string, files: BundleFile[]): { path: string; bytes: Uint8Array }[] {
+  return files.map((f) => {
+    const path = resolve(target, f.path);
+    if (!path.startsWith(resolve(target) + sep)) throw new Error(`${target}: ${f.path} is outside the skill folder`);
+    return { path, bytes: f.bytes };
+  });
+}
+
 // Writes every imported folder; refuses (before writing anything) a folder that exists or a path outside it.
 export function writePlan(root: string, plan: Plan): void {
   const base = resolve(root, "skills/imported");
@@ -248,11 +263,7 @@ export function writePlan(root: string, plan: Plan): void {
     const target = resolve(root, s.dir);
     if (!target.startsWith(base + sep)) throw new Error(`${s.dir} is outside skills/imported/`);
     if (existsSync(target)) throw new Error(`${s.dir} already exists`);
-    for (const f of s.files) {
-      const path = resolve(target, f.path);
-      if (!path.startsWith(target + sep)) throw new Error(`${s.dir}: ${f.path} is outside the skill folder`);
-      writes.push({ path, bytes: f.bytes });
-    }
+    writes.push(...folderWrites(target, s.files));
   }
   for (const w of writes) {
     mkdirSync(dirname(w.path), { recursive: true });

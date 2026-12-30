@@ -10,12 +10,14 @@ import { generateIndependentPlan } from "./independent";
 import { generatePlan, planFromEvals, TASKS, type Ask, type Meter, type Plan } from "./plan";
 import { buildSkillContext, type FileReaders, type SkillContext } from "./context";
 import { runTest } from "./run";
+import { handleSuiteUnit, startSuiteRun, suiteFor } from "./suites/run";
 
 // keyMode is the mode requested at enqueue; the consumer picks the key at run time (a contributor key may be added or
 // deleted meanwhile) and records the mode actually used on test_runs. Keys are never in queue messages.
 // kind (CR-5): "behaviour" = simulated-tools test of an embodied skill; absent in jobs queued before CR-5 = "text".
 // model (CR-7): the reference-set entry (`provider:model`) this job measures; absent in jobs queued before M16 =
 // the Anthropic TEST_MODEL they were queued for.
+// unit (M17): a job of a benchmark-suite run (tests/suites/run.ts).
 // fallback (CR-8): set when this job is the REFERENCE_FALLBACKS ref of a refused reference model (`from`), run as its own
 // row (the refused run `fromRunId` keeps its own usage), with our reason; such a job never falls back again.
 export type TestJob = {
@@ -26,6 +28,8 @@ export type TestJob = {
   kind?: "text" | "behaviour";
   model?: string;
   fallback?: { from: string; fromRunId: string; reason: string };
+  // M17: one (item, run index) of a suite run; runId is the suite run's. without = this unit also measures the baseline.
+  unit?: { item: number; run: number; without: boolean };
 };
 type JobMessage = Pick<Message<TestJob>, "body" | "attempts" | "ack" | "retry">;
 
@@ -53,7 +57,7 @@ function insertRun(env: Env, job: TestJob) {
 }
 
 // Same order as text jobs: a failed send leaves no row, so nothing claims a test that never ran.
-async function enqueueBehaviour(env: Env, skillId: string, versionDigest: string, model: string): Promise<void> {
+export async function enqueueBehaviour(env: Env, skillId: string, versionDigest: string, model: string): Promise<void> {
   try {
     const job: TestJob = { runId: crypto.randomUUID(), skillId, versionDigest, keyMode: "project", kind: "behaviour", model };
     await env.TEST_JOBS.send(job);
@@ -65,9 +69,10 @@ async function enqueueBehaviour(env: Env, skillId: string, versionDigest: string
 
 // One text job per model of the reference set (CR-7), each its own run, checked against the cap when it starts.
 // Enqueue before recording: a failed send leaves no row, so nothing claims a test that never ran.
-export async function enqueueTest(env: Env, skillId: string, versionDigest: string): Promise<string[]> {
+// `only` (M17, /admin/retest) narrows the set to some of its refs.
+export async function enqueueTest(env: Env, skillId: string, versionDigest: string, only?: string[]): Promise<string[]> {
   const runIds: string[] = [];
-  for (const m of referenceModels(env)) {
+  for (const m of referenceModels(env).filter((r) => !only || only.includes(r.ref))) {
     const job: TestJob = { runId: crypto.randomUUID(), skillId, versionDigest, keyMode: "project", model: m.ref };
     await env.TEST_JOBS.send(job);
     await insertRun(env, job);
@@ -84,7 +89,7 @@ export async function enqueueTestIfNew(env: Env, skillId: string, versionDigest:
 }
 
 // Every file of the stored version, read from R2 by its manifest digest only.
-async function versionReaders(env: Env, digest: string): Promise<FileReaders> {
+export async function versionReaders(env: Env, digest: string): Promise<FileReaders> {
   const readers: FileReaders = new Map();
   for (const file of await getVersionFiles(env, digest)) {
     readers.set(file.path, async () => {
@@ -111,7 +116,7 @@ export async function catalogChanged(env: Env): Promise<void> {
 }
 
 // Measured scores are informational for the index: a failed metadata refresh must not fail the run.
-async function refreshIndex(env: Env, skillId: string) {
+export async function refreshIndex(env: Env, skillId: string) {
   try {
     const [vector] = await env.VECTORIZE.getByIds([skillId]);
     if (vector) await env.VECTORIZE.upsert([{ ...vector, metadata: { ...vector.metadata, status: "verified" } }]);
@@ -165,8 +170,56 @@ export async function planWithoutEvals(
   }
 }
 
+// Every call is metered, failures included (lesson M7); agent calls also count their tokens with/without the skill.
+// CR-8 follow-up: replies the provider stopped at the cap are counted, so a cut reply never reads as the model's.
+// retry429: with a fallback, a 429 or a timeout is retried once (metered) before the run moves to the fallback (CR-8).
+export function meteredCalls(cred: Credential, model: string, retry429: boolean) {
+  const usage = { spent: 0, cut: 0, tokens: { in: 0, out: 0, with: 0, without: 0 } };
+  const meter = (u: Usage, tag?: Meter) => {
+    if (u.truncated) usage.cut++;
+    usage.spent += u.costUsd;
+    usage.tokens.in += u.inputTokens;
+    usage.tokens.out += u.outputTokens;
+    if (tag) usage.tokens[tag] += u.inputTokens + u.outputTokens;
+  };
+  const retryOnce = async <T>(call: () => Promise<T>): Promise<T> => {
+    try {
+      return await call();
+    } catch (e) {
+      if (!retry429 || !(e instanceof LlmError) || (e.status !== 429 && !UNAVAILABLE.has(e.status))) throw e;
+      usage.spent += e.costUsd;
+      await new Promise((r) => setTimeout(r, RETRY_ONCE_MS));
+      return call();
+    }
+  };
+  const ask: Ask = async ({ meter: tag, onTruncated, ...req }) => {
+    try {
+      const res = await retryOnce(() => callLlm(cred, { ...req, model, maxTokens: Math.min(req.maxTokens, MAX_OUTPUT_TOKENS) }));
+      meter(res, tag);
+      if (res.truncated) onTruncated?.();
+      return res.text;
+    } catch (e) {
+      if (e instanceof LlmError) usage.spent += e.costUsd;
+      throw e;
+    }
+  };
+  const askTools: AskTools = async ({ meter: tag, ...req }) => {
+    try {
+      const res = await retryOnce(() => callLlmTools(cred, { ...req, model, maxTokens: Math.min(req.maxTokens, MAX_OUTPUT_TOKENS) }));
+      meter(res, tag);
+      return res;
+    } catch (e) {
+      if (e instanceof LlmError) usage.spent += e.costUsd;
+      throw e;
+    }
+  };
+  const cutNote = () => (usage.cut === 0 ? null : `${usage.cut} repl${usage.cut === 1 ? "y" : "ies"} cut at the ${MAX_OUTPUT_TOKENS}-token cap`);
+  return { ask, askTools, usage, cutNote };
+}
+
 export async function handleTestJob(env: Env, msg: JobMessage): Promise<void> {
   const job = msg.body;
+  if (job.unit) return handleSuiteUnit(env, msg);
   await insertRun(env, job);
   const run = await env.DB.prepare("SELECT status, key_mode, cost_usd FROM test_runs WHERE id = ?")
     .bind(job.runId)
@@ -210,6 +263,10 @@ export async function handleTestJob(env: Env, msg: JobMessage): Promise<void> {
   const cred: Credential = byok ?? { provider: ref.provider, apiKey };
   const model = byok?.model ?? ref.model;
   const modelRef = `${cred.provider}:${model}`;
+  // M17: a skill that names an approved suite with items of this kind is measured on them, N runs each (no fallback:
+  // a suite run never mixes providers, and the public set has none since CR-10).
+  const suite = suiteFor(skillMd!, behaviour ? "behaviour" : "text");
+  if (suite) return startSuiteRun(env, msg, { ref, model, modelRef, byok: byok !== null, context, suite });
   const now = new Date();
   // Project-key estimates only, on the job's own provider prices: BYOK runs are outside our cap.
   const estimate = byok
@@ -229,51 +286,11 @@ export async function handleTestJob(env: Env, msg: JobMessage): Promise<void> {
   await env.DB.prepare("UPDATE test_runs SET status = 'running', key_mode = ?, model = ?, context_files = ? WHERE id = ?")
     .bind(byok ? "byok" : "project", modelRef, contextFiles, job.runId)
     .run();
-  // Every call is metered, failures included (lesson M7); agent calls also count their tokens with/without the skill.
-  let spent = 0;
-  const tokens = { in: 0, out: 0, with: 0, without: 0 };
-  // CR-8 follow-up: replies the provider stopped at the cap, recorded on the run so a cut reply never reads as the model's.
-  let cutReplies = 0;
-  const cutNote = () => (cutReplies === 0 ? null : `${cutReplies} repl${cutReplies === 1 ? "y" : "ies"} cut at the ${MAX_OUTPUT_TOKENS}-token cap`);
-  const meter = (u: Usage, tag?: Meter) => {
-    if (u.truncated) cutReplies++;
-    spent += u.costUsd;
-    tokens.in += u.inputTokens;
-    tokens.out += u.outputTokens;
-    if (tag) tokens[tag] += u.inputTokens + u.outputTokens;
-  };
   // CR-8: with a fallback, a 429 or a timeout is retried once here (metered) before the run moves to the fallback.
-  const retryOnce = async <T>(call: () => Promise<T>): Promise<T> => {
-    try {
-      return await call();
-    } catch (e) {
-      if (!fallback || !(e instanceof LlmError) || (e.status !== 429 && !UNAVAILABLE.has(e.status))) throw e;
-      spent += e.costUsd;
-      await new Promise((r) => setTimeout(r, RETRY_ONCE_MS));
-      return call();
-    }
-  };
-  const ask: Ask = async ({ meter: tag, onTruncated, ...req }) => {
-    try {
-      const res = await retryOnce(() => callLlm(cred, { ...req, model, maxTokens: Math.min(req.maxTokens, MAX_OUTPUT_TOKENS) }));
-      meter(res, tag);
-      if (res.truncated) onTruncated?.();
-      return res.text;
-    } catch (e) {
-      if (e instanceof LlmError) spent += e.costUsd;
-      throw e;
-    }
-  };
-  const askTools: AskTools = async ({ meter: tag, ...req }) => {
-    try {
-      const res = await retryOnce(() => callLlmTools(cred, { ...req, model, maxTokens: Math.min(req.maxTokens, MAX_OUTPUT_TOKENS) }));
-      meter(res, tag);
-      return res;
-    } catch (e) {
-      if (e instanceof LlmError) spent += e.costUsd;
-      throw e;
-    }
-  };
+  const calls = meteredCalls(cred, model, fallback !== undefined);
+  const { ask, askTools, usage } = calls;
+  const tokens = usage.tokens;
+  const cutNote = calls.cutNote;
 
   try {
     let result: { scoreWith: number; scoreWithout: number; skillUse: number | null; skillUseNote: string | null };
@@ -306,7 +323,7 @@ export async function handleTestJob(env: Env, msg: JobMessage): Promise<void> {
       env.DB.prepare(
         `UPDATE test_runs SET status = 'done', score_with = ?, score_without = ?, plan = ?, task_origin = ?, skill_use = ?, reason = ?,
            cost_usd = cost_usd + ?, tokens_in = tokens_in + ?, tokens_out = tokens_out + ?, finished_at = ? WHERE id = ?`,
-      ).bind(result.scoreWith, result.scoreWithout, plan, origin, result.skillUse, reasons(job, [result.skillUseNote, cutNote()].filter(Boolean).join("; ") || null), spent, tokens.in, tokens.out, done,
+      ).bind(result.scoreWith, result.scoreWithout, plan, origin, result.skillUse, reasons(job, [result.skillUseNote, cutNote()].filter(Boolean).join("; ") || null), usage.spent, tokens.in, tokens.out, done,
         job.runId),
       // One score per (version, model, kind), only while this version is current: a newer version starts unverified.
       env.DB.prepare(
@@ -354,7 +371,7 @@ export async function handleTestJob(env: Env, msg: JobMessage): Promise<void> {
       `UPDATE test_runs SET status = ?, reason = COALESCE(?, reason), cost_usd = cost_usd + ?, tokens_in = tokens_in + ?, tokens_out = tokens_out + ?,
          finished_at = ? WHERE id = ?`,
     )
-      .bind(retry ? "queued" : "failed", reason === null ? null : reasons(job, [reason, cutNote()].filter(Boolean).join("; ")), spent, tokens.in, tokens.out, new Date().toISOString(), job.runId)
+      .bind(retry ? "queued" : "failed", reason === null ? null : reasons(job, [reason, cutNote()].filter(Boolean).join("; ")), usage.spent, tokens.in, tokens.out, new Date().toISOString(), job.runId)
       .run();
     if (retry) msg.retry({ delaySeconds: 60 });
     else msg.ack();

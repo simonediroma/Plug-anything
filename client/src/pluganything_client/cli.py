@@ -1,4 +1,4 @@
-"""pluganything-client test <skill-id> --model provider:model [--model ...] [--hub URL] [--json FILE]
+"""pluganything-client test <skill-id> --model provider:model [--model ...] [--hub URL] [--json FILE] [--runs N]
 
 Results stay on this machine: nothing is sent to the hub (CR-8, option D1).
 """
@@ -13,8 +13,8 @@ from typing import Mapping
 
 import httpx
 
-from .hub import FetchRefused, fetch_skill
-from .method import build_context, plan_for, run_test
+from .hub import FetchRefused, fetch_skill, fetch_suite
+from .method import benchmark_ref, build_context, plan_for, run_suite, run_test, suite_text_items
 from .providers import KEY_ENV, InvalidKey, ProviderError, call, key_for, parse_ref
 
 DEFAULT_HUB = "https://pluganything.com"
@@ -28,12 +28,16 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     test.add_argument("--model", action="append", required=True, help="provider:model, repeatable; providers: " + ", ".join(KEY_ENV))
     test.add_argument("--hub", default=DEFAULT_HUB, help=f"hub base URL (default {DEFAULT_HUB})")
     test.add_argument("--json", type=Path, help="also write the results to this local file")
+    # The hub's SUITE_RUNS, mirrored: 1 for the first pass (TODO 2026-12-29: 5 when the hub raises it, CR-6).
+    test.add_argument("--runs", type=int, default=1, help="runs per item of a benchmark suite, 1-20 (default 1, as the hub for now)")
     test.add_argument(
         "--trust-env",
         action="store_true",
         help="honour proxy variables and ~/.netrc (off by default, so no netrc credential reaches the hub)",
     )
     args = parser.parse_args(argv)
+    if not 1 <= args.runs <= 20:
+        test.error("--runs must be between 1 and 20")
     try:
         args.refs = [parse_ref(m) for m in args.model]
     except ValueError as e:
@@ -41,7 +45,8 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     return args
 
 
-def run_model(client: httpx.Client, provider: str, model: str, key: str, files: dict[str, bytes]) -> dict:
+def run_model(client: httpx.Client, provider: str, model: str, key: str, files: dict[str, bytes], suite: dict | None = None, runs: int = 5) -> dict:
+    """suite = {"origin", "items"} when the skill names a benchmark suite (M17): its text items, `runs` times each."""
     tokens = {"with": 0, "without": 0}
 
     def ask(*, system, prompt, max_tokens, meter=None):
@@ -50,6 +55,9 @@ def run_model(client: httpx.Client, provider: str, model: str, key: str, files: 
             tokens[meter] += reply.input_tokens + reply.output_tokens
         return reply.text
 
+    if suite is not None:
+        scores = run_suite(ask, build_context(files), suite["items"], runs)
+        return {"taskOrigin": suite["origin"], "tasks": suite["items"], **scores, "tokensWith": tokens["with"], "tokensWithout": tokens["without"]}
     plan = plan_for(ask, files)
     scores = run_test(ask, build_context(files), plan)
     return {"taskOrigin": plan["origin"], "tasks": plan["tasks"], **scores, "tokensWith": tokens["with"], "tokensWithout": tokens["without"]}
@@ -57,11 +65,19 @@ def run_model(client: httpx.Client, provider: str, model: str, key: str, files: 
 
 def report(ref: str, r: dict) -> str:
     use = "not measured" if r["skillUse"] is None else f"{r['skillUse']:.2f}"
+    if "runs" in r:
+        iv = lambda i: "interval not available: fewer than 2 items" if i is None else f"{i[0]}-{i[1]}"
+        score = f"  score      with {r['scoreWith']} ({iv(r['withInterval'])}) / without {r['scoreWithout']} ({iv(r['withoutInterval'])}) (% of assertions passed, 95% interval over items)"
+        one = "; 1 run per item: the interval shows the spread between items only" if r["runs"] == 1 else ""
+        tasks = f"  tasks      {len(r['tasks'])} x {r['runs']} run{'' if r['runs'] == 1 else 's'}, origin: {r['taskOrigin']} (text items only{one})"
+    else:
+        score = f"  score      with {r['scoreWith']} / without {r['scoreWithout']} (% of assertions passed)"
+        tasks = f"  tasks      {len(r['tasks'])}, origin: {r['taskOrigin']}"
     return "\n".join(
         [
             ref,
-            f"  score      with {r['scoreWith']} / without {r['scoreWithout']} (% of assertions passed)",
-            f"  tasks      {len(r['tasks'])}, origin: {r['taskOrigin']}",
+            score,
+            tasks,
             f"  skill use  {use} (evidence only, never part of the score)",
             f"  tokens     with {r['tokensWith']} / without {r['tokensWithout']} (calls to the tested model with and without the skill)",
         ]
@@ -84,6 +100,19 @@ def main(argv: list[str] | None = None, *, transport: httpx.BaseTransport | None
         except (RuntimeError, httpx.HTTPError, OSError, KeyError, TypeError, AttributeError) as e:
             print(f"error: could not read the skill from the hub ({type(e).__name__}: {e})", file=err)
             return 1
+        # M17: a skill that names a benchmark suite is measured on the suite's text items, as the hub does.
+        suite = None
+        try:
+            ref = benchmark_ref(skill.frontmatter)
+            if ref is not None:
+                origin, items = suite_text_items(fetch_suite(client, args.hub, *ref), *ref)
+                suite = {"origin": origin, "items": items}
+        except FetchRefused as e:
+            print(f"refused: {e}. Nothing was run.", file=err)
+            return 2
+        except (ValueError, RuntimeError, httpx.HTTPError) as e:
+            print(f"error: could not read the benchmark suite ({type(e).__name__}: {e})", file=err)
+            return 1
         print(f"Skill {skill.skill_id} @ {skill.version_digest} from {args.hub.rstrip('/')}")
         print("Local result: nothing is sent to the hub, and it is never shown there as a score.\n")
 
@@ -98,7 +127,7 @@ def main(argv: list[str] | None = None, *, transport: httpx.BaseTransport | None
                 print(f"skipped {ref}: set {KEY_ENV[provider]} to test it", file=err)
                 continue
             try:
-                r = run_model(client, provider, model, key, skill.files)
+                r = run_model(client, provider, model, key, skill.files, suite, args.runs)
             except (ProviderError, ValueError) as e:
                 print(f"failed {ref}: {e}", file=err)
                 continue

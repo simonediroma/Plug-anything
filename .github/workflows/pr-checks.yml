@@ -34,6 +34,12 @@ jobs:
       - name: Listed MCP servers (config/servers.json)
         run: npx tsx pipeline/servers.ts config/servers.json
 
+      # M17: benchmark suites (format, owner approval, approved versions never change or disappear).
+      - name: Benchmark suites (benchmarks/)
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: npm run -s pipeline -- --suites "$BASE"
+
       - name: Changed skill folders
         env:
           BASE: ${{ github.event.pull_request.base.sha }}

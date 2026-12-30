@@ -26,6 +26,7 @@ Options:
 - `--model provider:model` — repeatable. The model name is written as the provider writes it (`nvidia:meta/llama-3.3-70b-instruct`, `openrouter:anthropic/claude-haiku-5-5`).
 - `--hub URL` — another hub, such as a company instance (default `https://pluganything.com`). HTTPS only; `http://localhost` for a local hub.
 - `--json FILE` — also write the results to a local file.
+- `--runs N` — runs per item of a benchmark suite, 1–20 (default 1, as the hub for now; it moves to 5 when the hub does).
 - `--trust-env` — honour `HTTPS_PROXY`/`HTTP_PROXY`, `SSL_CERT_FILE` and `~/.netrc`. Off by default, so a netrc entry can never add credentials to the hub request. Turn it on behind a corporate proxy or a custom CA.
 
 | Provider | Key variable | Endpoint |
@@ -45,6 +46,7 @@ Requests use the same parameters as the hub's runner: low effort on Anthropic (`
 For each model:
 
 - **Tasks.** The first 3 text tasks in the skill's `evals/evals.json` (origin `author`), or, if the skill has none, 3 tasks the tested model writes from the skill (origin `generated-from-skill`). Generated tasks change from run to run, so their scores move too.
+- **Benchmark suites.** A skill that names a suite (`io.pluganything/benchmark` in its frontmatter) is measured on that suite's text items instead, read from the hub (`/benchmarks/<name>/suite.json`), each run `--runs` times with and without the skill (origin `suite:<name>@<version>`). The score is the mean with a 95 % interval over items, computed as the hub does. Behaviour items need the hub's simulated world and are not run locally. With fewer than 2 text items there is no interval; with 1 run per item the interval shows the spread between items only. 10 items × 5 runs is 250 calls per model.
 - **With / without.** Each task runs once with the skill (`SKILL.md` plus the `references/` files it links, up to 64 KiB) and once without. The score is the share of assertions passed, judged by the same model; an invalid judge reply is asked for once more.
 - **Skill use.** The share of the skill's applicable steps the answer with the skill follows. It is shown next to the score and never changes it.
 - **Tokens.** Input plus output tokens of the calls with and without the skill. Planning and judging calls are not counted.

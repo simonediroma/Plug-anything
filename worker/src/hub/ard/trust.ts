@@ -34,6 +34,8 @@ export function evaluationBody({ subject, skill, scores }: Evaluated): string {
         tokensWithout: s.tokensWithout,
         measuredAt: s.measuredAt,
         ...(s.note ? { note: s.note } : {}),
+        // M17: a benchmark-suite score also carries its runs, intervals and pass^k.
+        ...(s.suite ? { suite: s.suite } : {}),
       })),
     },
   });

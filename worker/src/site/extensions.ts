@@ -7,6 +7,7 @@ export const EXTENSIONS = [
   { id: "io.pluganything/model" },
   { id: "io.pluganything/format" },
   { id: "io.pluganything/evaluation" },
+  { id: "io.pluganything/benchmark" },
 ] as const;
 
 // M18: optional `search` and `fetch` arguments (spec §9 "Model and format in search/fetch").
