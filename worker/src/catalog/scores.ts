@@ -21,6 +21,10 @@ export type Score = {
   // CR-8: the model is priced 0 on a provider's free tier. Read from today's PRICES, not stored with the run: a model
   // that later gets a price loses the label on its older scores (documented in docs/deploy-setup.md).
   freeTier?: true;
+  // M17: a benchmark-suite score: runs per item, the 95 % interval over items of each side (percent), and for
+  // behaviour pass^k (share of items passed in every run). Absent on other scores, so their outputs do not change.
+  // An interval is null when it is not available (fewer than 2 items), never zero-width.
+  suite?: { runs: number; withInterval: [number, number] | null; withoutInterval: [number, number] | null; passAllWith?: number; passAllWithout?: number };
 };
 
 export type ScoreRow = {
@@ -35,7 +39,25 @@ export type ScoreRow = {
   tokens_with: number | null;
   tokens_without: number | null;
   measured_at: string;
+  runs?: number | null;
+  with_low?: number | null;
+  with_high?: number | null;
+  without_low?: number | null;
+  without_high?: number | null;
+  pass_all_with?: number | null;
+  pass_all_without?: number | null;
 };
+
+const pair = (lo: number | null | undefined, hi: number | null | undefined): [number, number] | null => (lo == null || hi == null ? null : [lo, hi]);
+const suiteOf = (r: ScoreRow): Score["suite"] | undefined =>
+  r.runs == null
+    ? undefined
+    : {
+        runs: r.runs,
+        withInterval: pair(r.with_low, r.with_high),
+        withoutInterval: pair(r.without_low, r.without_high),
+        ...(r.pass_all_with != null && r.pass_all_without != null ? { passAllWith: r.pass_all_with, passAllWithout: r.pass_all_without } : {}),
+      };
 
 export const toScore = (r: ScoreRow): Score => ({
   model: r.model,
@@ -49,6 +71,7 @@ export const toScore = (r: ScoreRow): Score => ({
   tokensWithout: r.tokens_without,
   ...(r.kind === "behaviour" ? { note: BEHAVIOUR_NOTE } : {}),
   ...(isFreeTier(r.model) ? { freeTier: true as const } : {}),
+  ...(suiteOf(r) ? { suite: suiteOf(r) } : {}),
 });
 
 // With its date, for the evaluation documents and the evaluations page (CR-11). Kept apart from Score, which `search`
@@ -85,12 +108,24 @@ export function originLabel(origin: string): string {
 export function scoreCells(s: Score) {
   const unit = s.kind === "behaviour" ? "scenario" : "task";
   const tokens = s.tokensWith === null || s.tokensWithout === null ? "not measured" : `${s.tokensWith} with / ${s.tokensWithout} without`;
+  // M17: suite scores carry their interval, runs and, for behaviour, pass^k.
+  const q = s.suite;
+  const interval = (v: number, i: [number, number] | null | undefined) =>
+    !q ? String(v) : i ? `${v} (95% interval ${i[0]}–${i[1]})` : `${v} (interval not available: fewer than 2 items)`;
+  const runs = q ? ` × ${q.runs} run${q.runs === 1 ? "" : "s"}` : "";
+  // With 1 run per item the interval says nothing about run-to-run variation: the row says so.
+  const oneRun = q?.runs === 1 ? "; 1 run per item: the interval shows the spread between items only" : "";
+  const all = (share: number) => `${Math.round(share * s.tasks)}/${s.tasks}`;
+  const passK =
+    q?.passAllWith !== undefined
+      ? `; ${q.runs === 1 ? "passed in its single run" : `passed in all ${q.runs} runs`}: ${all(q.passAllWith)} with, ${all(q.passAllWithout!)} without`
+      : "";
   return {
     model: s.model,
     kind: s.kind === "behaviour" ? `behaviour (${BEHAVIOUR_NOTE})` : "text",
-    with: String(s.with),
-    without: String(s.without),
-    tasks: `${s.tasks} ${unit}${s.tasks === 1 ? "" : "s"}, ${originLabel(s.taskOrigin)}`,
+    with: interval(s.with, q?.withInterval),
+    without: interval(s.without, q?.withoutInterval),
+    tasks: `${s.tasks} ${unit}${s.tasks === 1 ? "" : "s"}${runs}, ${originLabel(s.taskOrigin)}${passK}${oneRun}`,
     skillUse: s.skillUse === null ? "not measured" : `${Math.round(s.skillUse * 100)}%`,
     // CR-8: a model priced 0 on a free tier says so next to its token cost.
     tokens: tokens + (s.freeTier ? " (free tier)" : ""),

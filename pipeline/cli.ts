@@ -1,12 +1,37 @@
 // Usage: npm run pipeline -- [--author <github-login>] [--sources] <skill folder>...
+//        npm run pipeline -- --suites <base commit>
 // --sources also checks the skill for plagiarism against the URLs cited in PROVENANCE.json.
+// --suites checks benchmarks/ (M17) against the PR's base commit: format, approval, approved versions unchanged.
 // Exits 1 if any skill fails; each failure is printed with its reasons.
-import { checkSkill, hasScripts } from "./checks";
+import { execFileSync } from "node:child_process";
+import { checkSkill, checkSuites, hasScripts } from "./checks";
 import { checkCitedSources, plagiarismTargets, readSkillText } from "./plagiarism";
 import { reportLines, writeSummary, type SkillReport } from "./report";
 
+// Suite files of the base commit, read with git (data only, never executed).
+function gitShow(base: string, path: string): string | null {
+  try {
+    return execFileSync("git", ["show", `${base}:${path}`], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  } catch {
+    return null;
+  }
+}
+
+async function suites(base: string): Promise<void> {
+  if (!/^[0-9a-f]{7,40}$/.test(base)) throw new Error("--suites needs the base commit sha");
+  const removed = execFileSync("git", ["diff", "--name-only", "--diff-filter=D", base, "HEAD", "--", "benchmarks/"], { encoding: "utf8" })
+    .split("\n")
+    .filter((p) => p.endsWith("/suite.json"));
+  const errors = await checkSuites(process.cwd(), (p) => gitShow(base, p), removed);
+  const lines = errors.length ? errors.map((e) => `✗ ${e}`) : ["✓ benchmark suites"];
+  for (const l of lines) console.log(l);
+  writeSummary("Benchmark suites", lines);
+  if (errors.length) process.exit(1);
+}
+
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
+  if (args[0] === "--suites") return suites(args[1] ?? "");
   let author: string | undefined;
   let sources = false;
   const dirs: string[] = [];

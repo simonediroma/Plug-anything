@@ -199,3 +199,11 @@ Consolidated patterns and errors to avoid. Seeded from the translator prototype 
 ## From CR-10 (2026-12-24)
 
 - **Measure a free tier before building on it:** NVIDIA's trial answered 524/504 to every production call in two re-tests (2026-12-23), so a fallback designed for refusals became the only path, at 9–43 min of waiting per run. One cheap re-test on a single skill would have shown it; the reference set now runs on OpenRouter (≈ $0.01 per skill, text + behaviour on both models).
+
+## From M17 (2026-12-29)
+
+- **Split a long paid run into short jobs:** 10 items × 5 runs × 2 sides is 200+ calls, far past one consumer invocation. One queue job per (item, run) keeps each as short as today's runs; the serial consumer (`max_concurrency = 1`) makes the fan-in (count of done units) race-free, and a unit row keyed by (run, item, run index) makes redelivery a no-op.
+- **Meter where the spend happens:** unit spend lives on `suite_units` with its own `finished_at`, counted by `spentThisMonth`; the parent run keeps cost 0, so nothing is counted twice and spend in progress is already under the cap.
+- **Correlated runs need the interval over items:** runs of the same item are not independent; the 95 % interval uses each item's mean (Student t, n−1 df). Mirror the maths in `client/` and test both on the same inputs.
+- **Pin what the pipeline cannot guarantee:** pr-checks runs PR code, so "an approved version never changes" is also enforced by the Worker, which pins each suite version's digest (JCS) on first run.
+- **A metadata change is a new version:** declaring a suite in `SKILL.md` re-ingests the skill and starts paid runs on every reference model (ingest ignores the Re-test `models` subset). So suites merge first with no skill naming them, then one skill declares its suite to measure real cost, then the rest.

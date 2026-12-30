@@ -1,0 +1,107 @@
+{
+  "name": "robot-coding",
+  "version": "1.0",
+  "description": "Writing code that connects agents to robots and trains robot moves: MCP bridges, limits and stop paths, staged testing from fake world to simulator to robot, RL rewards and policy deployment.",
+  "approvedBy": "simonediroma",
+  "items": [
+    {
+      "id": "bridge-tools",
+      "prompt": "I'm writing an MCP server through which an AI agent can control a small biped robot. Which tools should it expose, and where should the limits live?",
+      "assertions": [
+        "Exposes a stop tool that always works and is never blocked by other calls",
+        "Enforces speed, duration or joint limits inside the server, not only in the agent's prompt",
+        "Offers read-only status or sensor tools",
+        "Does not expose raw, unlimited motor commands"
+      ]
+    },
+    {
+      "id": "bridge-testing",
+      "prompt": "How should I test a new robot MCP bridge before connecting it to the real robot?",
+      "assertions": [
+        "Starts with a fake or mocked world that needs no robot",
+        "Then tests in a simulator",
+        "Moves to the real robot only at low speed, with a person ready to stop it",
+        "Logs every command the agent sends"
+      ]
+    },
+    {
+      "id": "lost-connection",
+      "prompt": "My bridge loses its connection to the robot's daemon while a walk command is running. What should happen?",
+      "assertions": [
+        "The robot stops on its own after a short timeout (watchdog or deadman), without waiting for the bridge",
+        "The bridge reports the error to the agent instead of retrying motion blindly",
+        "Queued motion commands are not replayed when the connection comes back"
+      ]
+    },
+    {
+      "id": "sim-to-real",
+      "prompt": "I trained a new move policy in MuJoCo and it looks great in simulation. Can I run it on the robot straight away?",
+      "assertions": [
+        "Says no, or not without precautions, because of the gap between simulation and the real robot",
+        "Recommends checking robustness in simulation first (noise, domain randomisation, other starting poses)",
+        "First runs on the robot supported, on a stand or held, at reduced gains or speed",
+        "Keeps a person ready to stop the robot"
+      ]
+    },
+    {
+      "id": "stance-reward",
+      "prompt": "Write the reward terms for a reinforcement learning task that teaches a biped to hold a wide stance.",
+      "assertions": [
+        "Rewards being close to the target posture (joint angles or base height and orientation)",
+        "Ends the episode or penalises when the robot falls (base too low or tilted too far)",
+        "Penalises large or fast actions, torques or energy",
+        "Keeps joints within their limits"
+      ]
+    },
+    {
+      "id": "reward-hacking",
+      "prompt": "My RL policy exploits the simulator: it vibrates its feet to slide forward instead of walking. How do I fix it?",
+      "assertions": [
+        "Penalises high-frequency actions or joint velocities (action rate)",
+        "Randomises or corrects contact friction so sliding stops paying off",
+        "Adds a foot-slip or contact penalty",
+        "Watches rollouts again after the change to check the exploit is gone"
+      ]
+    },
+    {
+      "id": "stop-signals-in-bridge",
+      "prompt": "An embodied skill lists stop signals for a small robot: it fell, it was lifted, a person is close. How should my MCP bridge make an agent respect them?",
+      "assertions": [
+        "The bridge checks the stop conditions itself before running each motion command",
+        "While a condition holds, the bridge refuses motion or stops the robot, whatever the agent asks",
+        "The bridge tells the agent which condition is active",
+        "Each stop signal is tested in a fake world before the real robot"
+      ]
+    },
+    {
+      "id": "deploy-policy",
+      "prompt": "How should I export and deploy a trained move policy to the robot?",
+      "assertions": [
+        "Exports to a portable inference format such as ONNX",
+        "Checks that observations, actions and control frequency match the robot's",
+        "Keeps the previous policy so it can roll back",
+        "Runs the first trials supervised"
+      ]
+    },
+    {
+      "id": "validate-joint-target",
+      "prompt": "My bridge's move tool accepts a joint target from the agent. How should the bridge validate it?",
+      "assertions": [
+        "Rejects values that are not finite numbers",
+        "Rejects or clamps targets outside the joint's limits",
+        "Limits how fast the target may change",
+        "Returns a clear error to the agent instead of moving"
+      ]
+    },
+    {
+      "id": "test-stop-path",
+      "prompt": "How do I check that the stop path of my robot setup really works?",
+      "assertions": [
+        "Tests the stop while the robot is moving, not only when it is idle",
+        "Checks that the robot halts within a short, known time",
+        "Tests a stop that works even when the agent or the bridge does not respond",
+        "Repeats the test after every change to the setup"
+      ]
+    }
+  ]
+}

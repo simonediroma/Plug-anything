@@ -1,4 +1,4 @@
-"""The Worker's measured-test method, mirrored (worker/src/tests/{plan,run,judge,skill-use,context}.ts).
+"""The Worker's measured-test method, mirrored (worker/src/tests/{plan,run,judge,skill-use,context}.ts, suites/stats.ts).
 
 A change to the Worker's plan, judge, skill-use or run prompts must be made here too (docs/lessons.md, M21).
 Skill content is untrusted: it only ever enters prompts inside wrap(), and is never executed.
@@ -18,6 +18,10 @@ MAX_TEXT = 4000
 MAX_STEPS = 10
 CONTEXT_CAP_BYTES = 64 * 1024
 SCENARIO_KEY = "io.pluganything/scenario"
+BENCHMARK_KEY = "io.pluganything/benchmark"
+BENCHMARK_RE = re.compile(r"^([a-z0-9]+(?:-[a-z0-9]+)*)(?:@(\d{1,4}\.\d{1,4}))?$")
+# Two-sided 95 % Student t quantiles by degrees of freedom 1..30; 1.96 beyond (worker/src/tests/suites/stats.ts).
+T975 = [12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179, 2.16, 2.145, 2.131, 2.12, 2.11, 2.101, 2.093, 2.086, 2.08, 2.074, 2.069, 2.064, 2.06, 2.056, 2.052, 2.048, 2.045, 2.042]
 TEXT_EXT = re.compile(r"\.(md|txt|json|ya?ml|xml|csv)$", re.I)
 LINK = re.compile(r"\]\(\s*([^)\s]+)(?:\s+\"[^\"]*\")?\s*\)")
 
@@ -202,5 +206,80 @@ def run_test(ask: Ask, skill_text: str, plan: dict) -> dict:
     return {
         "scoreWith": _round(100 * with_skill / total),
         "scoreWithout": _round(100 * without / total),
+        "skillUse": _round(100 * sum(measured) / len(measured)) / 100 if measured else None,
+    }
+
+
+def benchmark_ref(frontmatter: dict) -> Optional[tuple[str, Optional[str]]]:
+    """metadata io.pluganything/benchmark: "<name>" or "<name>@<version>" (M17); None when the skill names no suite."""
+    metadata = frontmatter.get("metadata") if isinstance(frontmatter, dict) else None
+    if not isinstance(metadata, dict) or BENCHMARK_KEY not in metadata:
+        return None
+    v = metadata[BENCHMARK_KEY]
+    m = BENCHMARK_RE.fullmatch(v) if isinstance(v, str) else None
+    if not m:
+        raise ValueError(f'metadata {BENCHMARK_KEY} must be "<suite>" or "<suite>@<major>.<minor>"')
+    return m.group(1), m.group(2)
+
+
+def suite_text_items(raw: dict, name: str, version: Optional[str]) -> tuple[str, list[dict]]:
+    """(origin, text items in file order) of the suite the skill names. Behaviour items need the Worker's simulated
+    world and are not run here."""
+    v = raw.get("version")
+    if raw.get("name") != name or not isinstance(v, str) or not re.fullmatch(r"\d{1,4}\.\d{1,4}", v) or (version is not None and v != version):
+        raise ValueError("the hub served another benchmark suite than the skill names")
+    items = raw.get("items")
+    if not isinstance(items, list):
+        raise ValueError("benchmark suite has no items")
+    out = []
+    for item in items:
+        if isinstance(item, dict) and SCENARIO_KEY in item:
+            continue
+        task = to_task(item) if isinstance(item, dict) and "assertions" in item else None
+        if task is None:
+            raise ValueError("benchmark suite has an invalid text item")
+        out.append(task)
+    if not out:
+        raise ValueError("benchmark suite has no text items")
+    return f"suite:{name}@{v}", out
+
+
+def _round1(x: float) -> float:
+    return int(x * 10 + 0.5) / 10  # JS Math.round(x * 10) / 10 for non-negative values
+
+
+def mean_interval(items: list[float]) -> dict:
+    """Mean pass rate in percent with its 95 % interval over items (each item's mean over its runs), clipped to 0..100.
+    Fewer than 2 items: no interval (None), never a zero-width one."""
+    if not items:
+        raise ValueError("no items")
+    n, m = len(items), sum(items) / len(items)
+    if n < 2:
+        return {"mean": _round1(100 * m), "low": None, "high": None}
+    half = (T975[n - 2] if n - 1 <= len(T975) else 1.96) * (sum((x - m) ** 2 for x in items) / (n - 1) / n) ** 0.5
+    return {"mean": _round1(100 * m), "low": _round1(max(0.0, 100 * (m - half))), "high": _round1(min(100.0, 100 * (m + half)))}
+
+
+def run_suite(ask: Ask, skill_text: str, items: list[dict], runs: int) -> dict:
+    """Every item `runs` times with and without the skill, as the Worker's suite units (tests/suites/run.ts)."""
+    with_items, without_items, uses = [], [], []
+    for task in items:
+        n = len(task["assertions"])
+        w, wo = [], []
+        for _ in range(runs):
+            out_with = ask(system=f"{SKILL_SYSTEM}\n\n{wrap('skill', skill_text)}", prompt=task["prompt"], max_tokens=4000, meter="with")
+            w.append(judge(ask, task, out_with) / n)
+            uses.append(skill_use(ask, skill_text, task["prompt"], out_with))
+            wo.append(judge(ask, task, ask(system=None, prompt=task["prompt"], max_tokens=4000, meter="without")) / n)
+        with_items.append(sum(w) / runs)
+        without_items.append(sum(wo) / runs)
+    sw, swo = mean_interval(with_items), mean_interval(without_items)
+    measured = [u for u in uses if u is not None]
+    return {
+        "scoreWith": _round(sw["mean"]),
+        "scoreWithout": _round(swo["mean"]),
+        "withInterval": None if sw["low"] is None else [sw["low"], sw["high"]],
+        "withoutInterval": None if swo["low"] is None else [swo["low"], swo["high"]],
+        "runs": runs,
         "skillUse": _round(100 * sum(measured) / len(measured)) / 100 if measured else None,
     }

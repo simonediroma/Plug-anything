@@ -266,3 +266,71 @@ describe("SEO", () => {
     expect(await res.text()).toContain('data-cf-beacon="{&quot;token&quot;:&quot;abc123&quot;}"');
   });
 });
+
+describe("GET /benchmarks/:name — suite ranking (M17)", () => {
+  const SUITE = {
+    name: "walking",
+    version: "1.0",
+    description: "Walking <tasks>.",
+    approvedBy: "simonediroma",
+    items: [{ id: "t1", prompt: "P", assertions: ["a"] }],
+  };
+  async function seedSuite(id: string, model: string, scoreWith: number, version = "1.0") {
+    await seedScore(id, { model, with: scoreWith, without: 30, tasks: 1, origin: `suite:walking@${version}` });
+    await env.DB.prepare("UPDATE skill_scores SET runs = 5, with_low = ?, with_high = ?, without_low = 20, without_high = 40 WHERE skill_id = ?")
+      .bind(scoreWith - 5, scoreWith + 5, id)
+      .run();
+  }
+  beforeEach(async () => {
+    const { config } = await import("../src/tests/suites/bundled");
+    const { BUNDLED } = await import("../src/tests/suites/bundled");
+    config.files = [SUITE, { ...SUITE, version: "2.0", approvedBy: undefined }];
+    onTestFinished(() => {
+      config.files = BUNDLED;
+    });
+  });
+
+  it("ranks skills by measured score within the same suite version and model, with interval and runs", async () => {
+    await addSkill("walking/slow");
+    await addSkill("walking/fast");
+    await addSkill("walking/other-model");
+    await addSkill("walking/no-suite", { verified: true });
+    await seedSuite("walking/slow", "anthropic:claude-haiku-5-5", 60);
+    await seedSuite("walking/fast", "anthropic:claude-haiku-5-5", 90);
+    await seedSuite("walking/other-model", "openai:gpt-5-mini", 95);
+    const body = await page("/benchmarks/walking");
+    expect(body).toContain("<h1>Benchmark suite walking</h1>");
+    expect(body).toContain("Walking &lt;tasks&gt;.");
+    // One table per (version, model, kind), each with a caption and header cells.
+    expect(body).toContain("<caption>walking@1.0 on anthropic:claude-haiku-5-5, text</caption>");
+    expect(body).toContain("<caption>walking@1.0 on openai:gpt-5-mini, text</caption>");
+    expect(body).toContain('<th scope="col">Rank</th>');
+    const haiku = body.slice(body.indexOf("claude-haiku-5-5, text"), body.indexOf("gpt-5-mini, text"));
+    expect(haiku.indexOf("walking/fast")).toBeLessThan(haiku.indexOf("walking/slow"));
+    expect(haiku).toContain("90 (95% interval 85–95)");
+    expect(haiku).toContain("1 task × 5 runs, benchmark suite walking@1.0");
+    expect(body).not.toContain("no-suite");
+    // Only approved versions are listed.
+    expect(body).toContain("Version 1.0: 1 text item, approved by simonediroma.");
+    expect(body).not.toContain("Version 2.0");
+  });
+
+  it("has a Markdown twin with the same ranking", async () => {
+    await addSkill("walking/fast");
+    await seedSuite("walking/fast", "anthropic:claude-haiku-5-5", 90);
+    const res = await get("/benchmarks/walking.md");
+    expect(res.status).toBe(200);
+    const md = await res.text();
+    expect(md).toContain("# Benchmark suite walking");
+    expect(md).toContain("| 1 | [fast](http://localhost:8787/skills/walking/fast) | 90 (95% interval 85–95) | 30 (95% interval 20–40) |");
+  });
+
+  it("serves the suite file (latest approved, or a named approved version), and 404s unknown suites", async () => {
+    expect(await (await get("/benchmarks/walking/suite.json")).json()).toEqual(SUITE);
+    expect((await get("/benchmarks/walking/1.0/suite.json")).status).toBe(200);
+    expect((await get("/benchmarks/walking/2.0/suite.json")).status).toBe(404); // not approved
+    const res = await get("/benchmarks/baking");
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: { code: "not_found", message: "No such benchmark suite" } });
+  });
+});
